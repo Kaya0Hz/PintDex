@@ -6,6 +6,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:flutter/material.dart';
@@ -34,191 +35,214 @@ class BeerDetailPage extends StatelessWidget {
         final image = beer.imagePath.isEmpty ? null : File(beer.imagePath);
         final recentDrinks = beer.drinkHistory.reversed.take(5).toList();
         final olderDrinks = beer.drinkHistory.reversed.skip(5).toList();
+        final gap = SizedBox(height: isPhoneLayout ? 14 : 18);
+        final actionCount = image == null ? 2 : 3;
 
-          return Scaffold(
-            backgroundColor: const Color(0xFF0D0806),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () => _recordDrink(context, beer),
-              icon: const Icon(Icons.local_drink_rounded),
-              label: const Text('Drink again'),
-            ),
-            body: CustomScrollView(
-              slivers: [
-                SliverAppBar(
-                  expandedHeight: isPhoneLayout ? 250 : 340,
-                  pinned: true,
-                  stretch: true,
-                  backgroundColor: const Color(0xFF20140D),
-                actions: [
-                  if (image != null)
-                    IconButton(
-                      tooltip: 'View photo',
-                      onPressed: () => showImagePreview(context, image.path, title: beer.title),
-                      icon: const Icon(Icons.zoom_out_map_rounded),
-                    ),
-                  IconButton(
-                    tooltip: beer.favorite ? 'Unfavorite' : 'Favorite',
-                    onPressed: () => repository.toggleFavorite(beer.id),
-                    icon: Icon(beer.favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Edit beer',
-                    onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
-                    ),
-                    icon: const Icon(Icons.edit_rounded),
-                  ),
-                ],
-                flexibleSpace: FlexibleSpaceBar(
-                  title: Text(beer.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  background: image == null
-                      ? Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: const [Color(0xFF4C2F1D), Color(0xFF21140C)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: const Center(child: _DetailMedallion(size: 108)),
-                        )
-                      : GestureDetector(
-                          onTap: () => showImagePreview(context, image.path, title: beer.title),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Hero(tag: image.path, child: Image.file(image, fit: BoxFit.cover)),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [Colors.transparent, Colors.black.withValues(alpha: 0.72)],
+        void openEditor() => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
+            );
+
+        return Scaffold(
+          backgroundColor: const Color(0xFF1C1C1C),
+          floatingActionButton: NeonButton(
+            label: 'Drink again',
+            glyph: NeonGlyph.drink,
+            filled: true,
+            onPressed: () => _recordDrink(context, beer),
+          ),
+          body: GrungeBackground(
+            dim: 0.35,
+            // ListTiles (in the expansion tiles) need a Material above the cement wall.
+            child: Material(
+              type: MaterialType.transparency,
+              child: CustomScrollView(
+                slivers: [
+                  SliverAppBar(
+                    expandedHeight: isPhoneLayout ? 250 : 340,
+                    pinned: true,
+                    stretch: true,
+                    backgroundColor: const Color(0xFF121212),
+                    iconTheme: IconThemeData(color: NeonTone.green.color),
+                    actions: [
+                      if (image != null)
+                        NeonIconButton(
+                          glyph: NeonGlyph.gallery,
+                          tooltip: 'View photo',
+                          onPressed: () => showImagePreview(context, image.path, title: beer.title),
+                        ),
+                      IconButton(
+                        tooltip: beer.favorite ? 'Unfavorite' : 'Favorite',
+                        onPressed: () => repository.toggleFavorite(beer.id),
+                        icon: Image.asset(
+                          beer.favorite ? 'assets/favorites-yes-v1.png' : 'assets/favorites-not-v1.png',
+                          width: 30,
+                          height: 30,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          cacheWidth: 120,
+                        ),
+                      ),
+                      NeonIconButton(glyph: NeonGlyph.edit, tooltip: 'Edit beer', onPressed: openEditor),
+                      const SizedBox(width: 4),
+                    ],
+                    flexibleSpace: FlexibleSpaceBar(
+                      // End padding keeps the collapsed title clear of the actions.
+                      titlePadding: EdgeInsetsDirectional.only(start: 56, end: actionCount * 48.0 + 8, bottom: 10),
+                      title: SprayHeader(beer.title, tone: NeonTone.purple, height: 34),
+                      background: image == null
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.asset(
+                                  'assets/top-title-background-v1.png',
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.medium,
+                                  cacheWidth: 1000,
+                                ),
+                                const _HeaderShade(),
+                                Align(
+                                  alignment: const Alignment(0, -0.15),
+                                  child: Image.asset(
+                                    'assets/hops-icon-v2.png',
+                                    width: isPhoneLayout ? 124 : 160,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.high,
+                                    cacheWidth: 480,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-                ),
-                SliverPadding(
-                padding: EdgeInsets.fromLTRB(isPhoneLayout ? 14 : 20, isPhoneLayout ? 14 : 20, isPhoneLayout ? 14 : 20, 96),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate(
-                    [
-                      BeerLabelCard(
-                        beer: beer,
-                        frontOnly: false,
-                        onToggleFavorite: () => repository.toggleFavorite(beer.id),
-                        onEdit: () => showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
-                        ),
-                        onDrink: () => _recordDrink(context, beer),
-                      ),
-                      SizedBox(height: isPhoneLayout ? 14 : 18),
-                      _SectionTitle('Ratings'),
-                      const SizedBox(height: 12),
-                      _DetailRow(label: 'Sweetness', value: beer.sweetnessRating, compact: isPhoneLayout),
-                      SizedBox(height: isPhoneLayout ? 10 : 12),
-                      _DetailRow(label: 'Bitterness', value: beer.bitternessRating, compact: isPhoneLayout),
-                      SizedBox(height: isPhoneLayout ? 10 : 12),
-                      _DetailRow(label: 'Body', value: beer.bodyRating, compact: isPhoneLayout),
-                      SizedBox(height: isPhoneLayout ? 10 : 12),
-                      _DetailRow(label: 'Acidity', value: beer.acidityRating, compact: isPhoneLayout),
-                      SizedBox(height: isPhoneLayout ? 10 : 12),
-                      _DetailRow(label: 'Overall', value: beer.overallRating, compact: isPhoneLayout),
-                        _InfoCard(title: 'Notes', value: beer.notes, compact: isPhoneLayout),
-                        _InfoCard(title: 'Brewery', value: beer.brewery, compact: isPhoneLayout),
-                        SizedBox(height: isPhoneLayout ? 10 : 12),
-                        _InfoCard(title: 'Purchase location', value: beer.purchaseLocation, compact: isPhoneLayout),
-                        SizedBox(height: isPhoneLayout ? 10 : 12),
-                        _InfoCard(title: 'Purchase type', value: beer.purchaseLocationType.label, compact: isPhoneLayout),
-                        SizedBox(height: isPhoneLayout ? 10 : 12),
-                        _InfoCard(title: 'Price per unit', value: formatMoney(beer.pricePerUnit), compact: isPhoneLayout),
-                        if (settings.showAdvancedBeerInfo) ...[
-                          SizedBox(height: isPhoneLayout ? 14 : 18),
-                          _SectionTitle('Beer details'),
-                          const SizedBox(height: 12),
-                          _InfoCard(title: 'Style', value: beer.style, compact: isPhoneLayout),
-                          SizedBox(height: isPhoneLayout ? 10 : 12),
-                          _InfoCard(title: 'ABV', value: beer.abv == null ? '' : '${beer.abv!.toStringAsFixed(1)}%', compact: isPhoneLayout),
-                          SizedBox(height: isPhoneLayout ? 10 : 12),
-                          _InfoCard(title: 'IBU', value: beer.ibu == null ? '' : beer.ibu!.toStringAsFixed(0), compact: isPhoneLayout),
-                        ],
-                       if (settings.showPurchaseDetails) ...[
-                         SizedBox(height: isPhoneLayout ? 14 : 18),
-                         _SectionTitle('Purchase details'),
-                         const SizedBox(height: 12),
-                         ExpansionTile(
-                          tilePadding: EdgeInsets.zero,
-                          childrenPadding: const EdgeInsets.only(bottom: 8),
-                          title: const Text('More purchase details'),
-                           subtitle: Text(beer.purchaseDate == null ? 'No purchase date saved' : formatDate(context, beer.purchaseDate)),
-                          children: [
-                             _InfoCard(title: 'Total cost', value: formatMoney(beer.totalCost), compact: isPhoneLayout),
-                             const SizedBox(height: 12),
-                             _InfoCard(title: 'Purchase date', value: formatDate(context, beer.purchaseDate), compact: isPhoneLayout),
-                          ],
-                        ),
-                      ],
-                      if (settings.showDrinkHistory) ...[
-                         SizedBox(height: isPhoneLayout ? 14 : 18),
-                         _SectionTitle('Drink history'),
-                       ],
-                       SizedBox(height: isPhoneLayout ? 10 : 12),
-                       _InfoCard(title: 'Times drunk', value: beer.timesDrunk.toString(), compact: isPhoneLayout),
-                       SizedBox(height: isPhoneLayout ? 10 : 12),
-                       _InfoCard(title: 'Last drank', value: beer.lastDrank == null ? 'Not set' : formatDateTime(context, beer.lastDrank!), compact: isPhoneLayout),
-                       if (settings.showDrinkHistory) ...[
-                         SizedBox(height: isPhoneLayout ? 10 : 12),
-                         if (beer.drinkHistory.isEmpty)
-                          const _EmptyHistoryCard()
-                        else ...[
-                          Column(
-                            children: [
-                              for (final drink in recentDrinks) ...[
-                                _DrinkHistoryTile(
-                                  when: drink,
-                                  onDelete: () => repository.removeDrink(beer.id, drink),
-                                ),
-                                const SizedBox(height: 10),
                               ],
-                            ],
+                            )
+                          : GestureDetector(
+                              onTap: () => showImagePreview(context, image.path, title: beer.title),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Hero(tag: image.path, child: Image.file(image, fit: BoxFit.cover)),
+                                  const _HeaderShade(),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(isPhoneLayout ? 14 : 20, isPhoneLayout ? 14 : 20, isPhoneLayout ? 14 : 20, 110),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate(
+                        [
+                          BeerLabelCard(
+                            beer: beer,
+                            frontOnly: false,
+                            onToggleFavorite: () => repository.toggleFavorite(beer.id),
+                            onEdit: openEditor,
+                            onDrink: () => _recordDrink(context, beer),
                           ),
-                          if (olderDrinks.isNotEmpty)
-                            ExpansionTile(
-                              tilePadding: EdgeInsets.zero,
-                              title: Text('Older drinks (${olderDrinks.length})'),
-                              childrenPadding: const EdgeInsets.only(bottom: 8),
+                          gap,
+                          GrungePanel(
+                            title: 'Ratings',
+                            child: _RatingTable([
+                              ('Sweetness', beer.sweetnessRating),
+                              ('Bitterness', beer.bitternessRating),
+                              ('Body', beer.bodyRating),
+                              ('Acidity', beer.acidityRating),
+                              ('Overall', beer.overallRating),
+                            ]),
+                          ),
+                          gap,
+                          GrungePanel(
+                            title: 'Notes',
+                            tone: NeonTone.purple,
+                            child: _InfoList(
+                              [
+                                ('Notes', beer.notes),
+                                ('Brewery', beer.brewery),
+                                ('Purchase location', beer.purchaseLocation),
+                                ('Purchase type', beer.purchaseLocationType.label),
+                                ('Price per unit', formatMoney(beer.pricePerUnit)),
+                              ],
+                              tone: NeonTone.purple,
+                            ),
+                          ),
+                          if (settings.showAdvancedBeerInfo) ...[
+                            gap,
+                            GrungePanel(
+                              title: 'Beer details',
+                              child: _InfoList([
+                                ('Style', beer.style),
+                                ('ABV', beer.abv == null ? '' : '${beer.abv!.toStringAsFixed(1)}%'),
+                                ('IBU', beer.ibu == null ? '' : beer.ibu!.toStringAsFixed(0)),
+                              ]),
+                            ),
+                          ],
+                          if (settings.showPurchaseDetails) ...[
+                            gap,
+                            GrungePanel(
+                              title: 'Purchase details',
+                              tone: NeonTone.purple,
+                              child: _NeonExpansion(
+                                title: 'More purchase details',
+                                subtitle: beer.purchaseDate == null ? 'No purchase date saved' : formatDate(context, beer.purchaseDate),
+                                tone: NeonTone.purple,
+                                children: [
+                                  _InfoList(
+                                    [
+                                      ('Total cost', formatMoney(beer.totalCost)),
+                                      ('Purchase date', formatDate(context, beer.purchaseDate)),
+                                    ],
+                                    tone: NeonTone.purple,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          gap,
+                          GrungePanel(
+                            title: settings.showDrinkHistory ? 'Drink history' : null,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const SizedBox(height: 6),
-                                Column(
-                                  children: [
-                                    for (final drink in olderDrinks) ...[
+                                _InfoList([
+                                  ('Times drunk', beer.timesDrunk.toString()),
+                                  ('Last drank', beer.lastDrank == null ? 'Not set' : formatDateTime(context, beer.lastDrank!)),
+                                ]),
+                                if (settings.showDrinkHistory) ...[
+                                  const NeonDivider(),
+                                  if (beer.drinkHistory.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(vertical: 6),
+                                      child: Text('No drink history yet.', style: TextStyle(color: _valueColor)),
+                                    )
+                                  else ...[
+                                    for (final drink in recentDrinks)
                                       _DrinkHistoryTile(
                                         when: drink,
                                         onDelete: () => repository.removeDrink(beer.id, drink),
                                       ),
-                                      const SizedBox(height: 10),
-                                    ],
+                                    if (olderDrinks.isNotEmpty)
+                                      _NeonExpansion(
+                                        title: 'Older drinks (${olderDrinks.length})',
+                                        children: [
+                                          for (final drink in olderDrinks)
+                                            _DrinkHistoryTile(
+                                              when: drink,
+                                              onDelete: () => repository.removeDrink(beer.id, drink),
+                                            ),
+                                        ],
+                                      ),
                                   ],
-                                ),
+                                ],
                               ],
                             ),
+                          ),
                         ],
-                      ],
-                    ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
@@ -249,69 +273,114 @@ class BeerDetailPage extends StatelessWidget {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+const Color _valueColor = Color(0xFFE5D7BC);
 
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(text, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900));
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.label, required this.value, this.compact = false});
-
-  final String label;
-  final int value;
-  final bool compact;
+/// Darkens the bottom of the header so the sprayed title stays readable.
+class _HeaderShade extends StatelessWidget {
+  const _HeaderShade();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(compact ? 12 : 16),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF19120E),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF5A4028)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: compact ? 14 : null)),
-          ),
-          BeerBottleRating(value: value, onChanged: (_) {}, size: compact ? 22 : 26, spacing: compact ? 4 : 6),
-        ],
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.45, 1],
+          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.78)],
+        ),
       ),
     );
   }
 }
 
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.title, required this.value, this.compact = false});
+/// Rating rows sharing one label column, so every row's bottles line up and
+/// scale down by the same amount on narrow screens.
+class _RatingTable extends StatelessWidget {
+  const _RatingTable(this.ratings);
 
-  final String title;
-  final String value;
-  final bool compact;
+  final List<(String, int)> ratings;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(compact ? 12 : 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF18110D),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF5A4028)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: compact ? 12 : null)),
-          const SizedBox(height: 6),
-          Text(value.isEmpty ? 'Not set' : value, maxLines: compact ? 2 : null, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: const Color(0xFFE5D7BC), height: 1.25)),
+    final labelStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15, color: _valueColor);
+    return Table(
+      columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        for (var i = 0; i < ratings.length; i++)
+          TableRow(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(right: 12, bottom: i == ratings.length - 1 ? 0 : 12),
+                child: Text(ratings[i].$1, maxLines: 1, style: labelStyle),
+              ),
+              Padding(
+                padding: EdgeInsets.only(bottom: i == ratings.length - 1 ? 0 : 12),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: BeerBottleRating(value: ratings[i].$2, onChanged: (_) {}, size: 22, spacing: 4),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Label/value pairs split by sprayed dividers; empty values read "Not set".
+class _InfoList extends StatelessWidget {
+  const _InfoList(this.items, {this.tone = NeonTone.green});
+
+  final List<(String, String)> items;
+  final NeonTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const NeonDivider(height: 6, margin: EdgeInsets.symmetric(vertical: 8)),
+          Text(
+            items[i].$1,
+            style: textTheme.labelLarge?.copyWith(fontFamily: 'Army Rust', letterSpacing: 1.1, color: tone.color),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            items[i].$2.isEmpty ? 'Not set' : items[i].$2,
+            style: textTheme.bodyMedium?.copyWith(color: _valueColor, height: 1.25),
+          ),
         ],
+      ],
+    );
+  }
+}
+
+/// [ExpansionTile] restyled for the dark panels.
+class _NeonExpansion extends StatelessWidget {
+  const _NeonExpansion({required this.title, this.subtitle, this.tone = NeonTone.green, required this.children});
+
+  final String title;
+  final String? subtitle;
+  final NeonTone tone;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 4),
+        iconColor: tone.color,
+        collapsedIconColor: tone.color,
+        title: Text(title, style: TextStyle(color: tone.color)),
+        subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(color: _valueColor)),
+        children: children,
       ),
     );
   }
@@ -325,64 +394,13 @@ class _DrinkHistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF18110D),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF5A4028)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.history_rounded),
-          const SizedBox(width: 12),
-          Expanded(child: Text(formatDateTime(context, when))),
-          IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline_rounded)),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyHistoryCard extends StatelessWidget {
-  const _EmptyHistoryCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF18110D),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF5A4028)),
-      ),
-      child: const Text('No drink history yet.'),
-    );
-  }
-}
-
-class _DetailMedallion extends StatelessWidget {
-  const _DetailMedallion({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(size * 0.18),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(colors: [Color(0xFFBB8A46), Color(0xFF6A4524)]),
-        border: Border.all(color: const Color(0xFFF3D49A), width: 1.4),
-      ),
-      child: Container(
-        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF24160E)),
-        padding: EdgeInsets.all(size * 0.12),
-        child: Image.asset('assets/beer-icon.png', fit: BoxFit.contain, cacheWidth: 150),
-      ),
+    return Row(
+      children: [
+        const NeonIcon(NeonGlyph.clock, size: 22),
+        const SizedBox(width: 12),
+        Expanded(child: Text(formatDateTime(context, when), style: const TextStyle(color: _valueColor))),
+        NeonIconButton(glyph: NeonGlyph.close, tone: NeonTone.purple, size: 22, tooltip: 'Delete drink', onPressed: onDelete),
+      ],
     );
   }
 }
