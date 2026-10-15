@@ -25,6 +25,7 @@
 - Started the pub/label visual direction for the new UI
 - Added a true desktop split shelf view with a right-hand summary/detail pane
 - Restyled stats and settings cards to match the darker tavern theme
+- Stats page now matches the home screen: cement wall, spray-framed panels, mini neon counters, neon rating bar, ranked top beers (also fixes "1 drinks")
 
 ## [0.1.3] — 2026-10-15
 
