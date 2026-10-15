@@ -4,6 +4,7 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
+import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -106,29 +107,30 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   Future<void> _showImageSourceSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      backgroundColor: const Color(0xFF151515),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_camera_rounded),
-              title: const Text('Take photo'),
+              leading: const NeonIcon(NeonGlyph.camera),
+              title: const Text('Take photo', style: TextStyle(fontFamily: _typewriter, color: _paper)),
               onTap: () async {
                 Navigator.of(context).pop();
                 await _pickImageFromSource(ImageSource.camera);
               },
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('Choose photo'),
+              leading: const NeonIcon(NeonGlyph.gallery),
+              title: const Text('Choose photo', style: TextStyle(fontFamily: _typewriter, color: _paper)),
               onTap: () async {
                 Navigator.of(context).pop();
                 await _pickImageFromSource(ImageSource.gallery);
               },
             ),
             ListTile(
-              leading: const Icon(Icons.close_rounded),
-              title: const Text('Cancel'),
+              leading: const NeonIcon(NeonGlyph.close, tone: NeonTone.purple),
+              title: const Text('Cancel', style: TextStyle(fontFamily: _typewriter, color: _paper)),
               onTap: () => Navigator.of(context).pop(),
             ),
           ],
@@ -301,316 +303,313 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final image = _image ?? (widget.initial?.imagePath.isNotEmpty == true ? XFile(widget.initial!.imagePath) : null);
 
     return SafeArea(
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF140D09),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 56,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(999),
+      child: Theme(
+        data: _editorTheme(Theme.of(context)),
+        child: _GrungeSheetFrame(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 12,
+              right: 12,
+              top: 12,
+              bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _DragHandle(),
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SprayHeader(widget.initial == null ? 'Add beer' : 'Edit beer', tone: NeonTone.purple, height: 50),
+                  ),
+                  const SizedBox(height: 8),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'Mount the label, jot the notes, and score the pour.',
+                      style: TextStyle(fontFamily: _typewriter, fontSize: 14, height: 1.3, color: _paper),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  widget.initial == null ? 'Add beer' : 'Edit beer',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900, color: const Color(0xFFF3E2BF)),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Mount the label, jot the notes, and score the pour.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: const Color(0xFFE0C89C)),
-                ),
-                _SectionCard(
-                  title: 'Beer',
-                  children: [
-                    TextField(
-                      controller: _titleController,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Beer title',
-                        hintText: 'Optional manual name',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                  const SizedBox(height: 14),
+                  GrungePanel(
+                    title: 'Beer',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final type in BeerType.values.where((entry) => entry != BeerType.all))
-                          ChoiceChip(
-                            label: Text(type.label),
-                            selected: _type == type,
-                            onSelected: (_) => setState(() => _type = type),
+                        TextField(
+                          controller: _titleController,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Beer title',
+                            hintText: 'Optional manual name',
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final type in BeerType.values.where((entry) => entry != BeerType.all))
+                              _NeonChoiceChip(
+                                label: type.label,
+                                selected: _type == type,
+                                onSelected: () => setState(() => _type = type),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 150,
-                      child: AspectRatio(
-                        aspectRatio: 180 / 304,
-                        child: _ImagePickerTile(
-                          image: image,
-                          onTap: _pickImage,
-                          imageScale: _imageScale,
-                          imageOffsetX: _imageOffsetX,
-                          imageOffsetY: _imageOffsetY,
-                          onImageTransformChanged: (scale, offsetX, offsetY) {
-                            setState(() {
-                              _imageScale = scale;
-                              _imageOffsetX = offsetX;
-                              _imageOffsetY = offsetY;
-                            });
-                          },
-                          onResetImageTransform: image == null
-                              ? null
-                              : () => setState(() {
-                                  _resetImageTransform();
-                                }),
-                          onPreview: image == null ? null : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _breweryController,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(labelText: 'Brewery'),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _styleController,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(labelText: 'Style'),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _abvController,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  decoration: const InputDecoration(labelText: 'ABV', hintText: 'e.g. 6.5'),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _ibuController,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  decoration: const InputDecoration(labelText: 'IBU', hintText: 'e.g. 45'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _notesController,
-                            maxLength: 60,
-                            maxLines: 1,
-                            decoration: const InputDecoration(
-                              labelText: 'Notes',
-                              hintText: 'Up to 60 characters for the card.',
+                  ),
+                  const SizedBox(height: 12),
+                  GrungePanel(
+                    title: 'Label & specs',
+                    tone: NeonTone.purple,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 118,
+                          child: AspectRatio(
+                            aspectRatio: 180 / 304,
+                            child: _ImagePickerTile(
+                              image: image,
+                              onTap: _pickImage,
+                              imageScale: _imageScale,
+                              imageOffsetX: _imageOffsetX,
+                              imageOffsetY: _imageOffsetY,
+                              onImageTransformChanged: (scale, offsetX, offsetY) {
+                                setState(() {
+                                  _imageScale = scale;
+                                  _imageOffsetX = offsetX;
+                                  _imageOffsetY = offsetY;
+                                });
+                              },
+                              onResetImageTransform: image == null
+                                  ? null
+                                  : () => setState(() {
+                                        _resetImageTransform();
+                                      }),
+                              onPreview: image == null ? null : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _SectionCard(
-                        title: 'Ratings',
-                        children: [
-                          _RatingEditor(label: 'Sweetness', value: _sweetnessRating, onChanged: (value) => setState(() => _sweetnessRating = value), compact: true),
-                          const SizedBox(height: 8),
-                          _RatingEditor(label: 'Bitterness', value: _bitternessRating, onChanged: (value) => setState(() => _bitternessRating = value), compact: true),
-                          const SizedBox(height: 8),
-                          _RatingEditor(label: 'Body', value: _bodyRating, onChanged: (value) => setState(() => _bodyRating = value), compact: true),
-                          const SizedBox(height: 8),
-                          _RatingEditor(label: 'Acidity', value: _acidityRating, onChanged: (value) => setState(() => _acidityRating = value), compact: true),
-                          const SizedBox(height: 8),
-                          _RatingEditor(label: 'Overall', value: _overallRating, onChanged: (value) => setState(() => _overallRating = value), compact: true),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 168,
-                      child: _SectionCard(
-                        title: 'Flavors',
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
                             children: [
-                              for (var i = 0; i < 3; i++)
-                                Padding(
-                                  padding: EdgeInsets.only(right: i == 2 ? 0 : 6),
-                                  child: _FlavorSlotTile(
-                                    flavorKey: i < _selectedFlavorProfiles.length ? _selectedFlavorProfiles[i] : null,
-                                    onTap: i < _selectedFlavorProfiles.length
-                                        ? () => setState(() => _selectedFlavorProfiles.removeAt(i))
-                                        : null,
-                                    width: 40,
-                                    height: 50,
+                              TextField(
+                                controller: _breweryController,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(labelText: 'Brewery'),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _styleController,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(labelText: 'Style'),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _abvController,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      decoration: const InputDecoration(labelText: 'ABV', hintText: 'e.g. 6.5'),
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _ibuController,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      decoration: const InputDecoration(labelText: 'IBU', hintText: 'e.g. 45'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _notesController,
+                                maxLength: 60,
+                                maxLines: 1,
+                                decoration: const InputDecoration(
+                                  labelText: 'Notes',
+                                  hintText: 'Up to 60 characters for the card.',
                                 ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Center(
-                            child: OutlinedButton.icon(
-                              onPressed: _openFlavorPicker,
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('Choose'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _GuideTile(
-                  title: 'Quick guide',
-                  items: const [
-                    'Sweetness: how sweet or caramel-like it tastes.',
-                    'Bitterness: hop bite and dry finish.',
-                    'Body: how thick, heavy, or full it feels.',
-                    'Acidity: tart, bright, or tangy edge.',
-                  ],
-                ),
-                const SizedBox(height: 18),
-                _SectionCard(
-                  title: 'Purchase details',
-                  children: [
-                    DropdownButtonFormField<String>(
-                      key: ValueKey(_purchaseSelection),
-                      // ignore: deprecated_member_use
-                      value: _purchaseSelection,
-                      decoration: const InputDecoration(labelText: 'Bought at'),
-                      items: _purchaseSelectionItems(),
-                      onChanged: _onPurchaseSelectionChanged,
-                    ),
-                    if (_purchaseSelection == _customPurchaseSelection) ...[
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _purchaseLocationController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'Custom bought at', hintText: 'Store, pub, taproom, or venue name'),
-                      ),
-                      if (_canSaveCustomPurchaseLocation) ...[
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: OutlinedButton.icon(
-                            onPressed: _saveCustomPurchaseLocation,
-                            icon: const Icon(Icons.playlist_add_rounded),
-                            label: const Text('Save to list'),
-                          ),
                         ),
                       ],
-                    ],
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<ProductFormat>(
-                      // ignore: deprecated_member_use
-                      value: _productFormat,
-                      decoration: const InputDecoration(labelText: 'Serving size'),
-                      items: ProductFormat.values
-                          .map((format) => DropdownMenuItem(value: format, child: Text(format.label)))
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _productFormat = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _pricePerUnitController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: const InputDecoration(labelText: 'Price per unit', hintText: 'e.g. 2.50'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: _totalCostController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: const InputDecoration(labelText: 'Total cost', hintText: 'e.g. 12.99'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: _pickPurchaseDate,
-                      icon: const Icon(Icons.event_rounded),
-                      label: Text(_purchaseDate == null ? 'Set purchase date' : 'Purchase date: ${MaterialLocalizations.of(context).formatMediumDate(_purchaseDate!)}'),
-                    ),
-                    if (_purchaseDate != null) ...[
-                      const SizedBox(height: 8),
-                      TextButton(onPressed: () => setState(() => _purchaseDate = null), child: const Text('Clear date')),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF5B4720),
-                    foregroundColor: const Color(0xFFF7E6C2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: Color(0xFFD1A14A)),
                     ),
                   ),
-                  onPressed: _saving ? null : _save,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_rounded),
-                  label: Text(_saving ? 'Saving...' : 'Save beer'),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  GrungePanel(
+                    title: 'Ratings',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _RatingEditor(label: 'Sweetness', value: _sweetnessRating, onChanged: (value) => setState(() => _sweetnessRating = value)),
+                        const SizedBox(height: 8),
+                        _RatingEditor(label: 'Bitterness', value: _bitternessRating, onChanged: (value) => setState(() => _bitternessRating = value)),
+                        const SizedBox(height: 8),
+                        _RatingEditor(label: 'Body', value: _bodyRating, onChanged: (value) => setState(() => _bodyRating = value)),
+                        const SizedBox(height: 8),
+                        _RatingEditor(label: 'Acidity', value: _acidityRating, onChanged: (value) => setState(() => _acidityRating = value)),
+                        const SizedBox(height: 8),
+                        _RatingEditor(label: 'Overall', value: _overallRating, onChanged: (value) => setState(() => _overallRating = value), highlight: true),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GrungePanel(
+                    title: 'Flavors',
+                    tone: NeonTone.purple,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 0; i < 3; i++)
+                              Padding(
+                                padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
+                                child: _FlavorSlotTile(
+                                  flavorKey: i < _selectedFlavorProfiles.length ? _selectedFlavorProfiles[i] : null,
+                                  onTap: i < _selectedFlavorProfiles.length
+                                      ? () => setState(() => _selectedFlavorProfiles.removeAt(i))
+                                      : null,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: NeonButton(
+                            label: 'Choose',
+                            glyph: NeonGlyph.add,
+                            tone: NeonTone.purple,
+                            onPressed: _openFlavorPicker,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const _GuideTile(
+                    title: 'Quick guide',
+                    items: [
+                      'Sweetness: how sweet or caramel-like it tastes.',
+                      'Bitterness: hop bite and dry finish.',
+                      'Body: how thick, heavy, or full it feels.',
+                      'Acidity: tart, bright, or tangy edge.',
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  GrungePanel(
+                    title: 'Purchase details',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          key: ValueKey(_purchaseSelection),
+                          // ignore: deprecated_member_use
+                          value: _purchaseSelection,
+                          style: _fieldText,
+                          decoration: const InputDecoration(labelText: 'Bought at'),
+                          items: _purchaseSelectionItems(),
+                          onChanged: _onPurchaseSelectionChanged,
+                        ),
+                        if (_purchaseSelection == _customPurchaseSelection) ...[
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _purchaseLocationController,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(labelText: 'Custom bought at', hintText: 'Store, pub, taproom, or venue name'),
+                          ),
+                          if (_canSaveCustomPurchaseLocation) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: NeonButton(
+                                label: 'Save to list',
+                                glyph: NeonGlyph.add,
+                                tone: NeonTone.purple,
+                                onPressed: _saveCustomPurchaseLocation,
+                              ),
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<ProductFormat>(
+                          // ignore: deprecated_member_use
+                          value: _productFormat,
+                          style: _fieldText,
+                          decoration: const InputDecoration(labelText: 'Serving size'),
+                          items: ProductFormat.values
+                              .map((format) => DropdownMenuItem(value: format, child: Text(format.label)))
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _productFormat = value);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _pricePerUnitController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'Price per unit', hintText: 'e.g. 2.50'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: _totalCostController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'Total cost', hintText: 'e.g. 12.99'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        NeonButton(
+                          // Army Rust has no ':' glyph, so no colon after the label.
+                          label: _purchaseDate == null ? 'Set purchase date' : 'Bought ${MaterialLocalizations.of(context).formatMediumDate(_purchaseDate!)}',
+                          glyph: NeonGlyph.calendar,
+                          tone: NeonTone.purple,
+                          expand: true,
+                          onPressed: _pickPurchaseDate,
+                        ),
+                        if (_purchaseDate != null) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(onPressed: () => setState(() => _purchaseDate = null), child: const Text('Clear date')),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  NeonButton(
+                    label: _saving ? 'Saving...' : 'Save beer',
+                    glyph: NeonGlyph.save,
+                    filled: true,
+                    expand: true,
+                    busy: _saving,
+                    onPressed: _save,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -622,6 +621,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     final result = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (context) => _FlavorPickerSheet(initial: _selectedFlavorProfiles),
     );
     if (result != null && mounted) {
@@ -654,37 +654,191 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   }
 }
 
+const String _typewriter = 'Special Elite';
+const String _stencil = 'Army Rust';
+
+/// Off-white body text on the dark boards.
+const Color _paper = Color(0xFFEDEDE6);
+
+/// Secondary text and idle outlines.
+const Color _muted = Color(0xFFA9A9A2);
+const Color _edge = Color(0xFF4A4A46);
+
+/// Same face and size as text typed into the fields.
+const TextStyle _fieldText = TextStyle(fontFamily: _typewriter, fontSize: 16, color: _paper);
+
+/// Fill for inputs and tiles sitting on a cracked board.
+const Color _ink = Color(0xE6101010);
+
+/// Lighter purple for small text, where the spray purple is too dark to read.
+const Color _purpleText = Color(0xFFC79BFF);
+
+/// Neon inputs, chips and menus for everything inside the editor sheets.
+ThemeData _editorTheme(ThemeData base) {
+  final green = NeonTone.green.color;
+  final purple = NeonTone.purple.color;
+  OutlineInputBorder border(Color color, [double width = 1.4]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  return base.copyWith(
+    colorScheme: base.colorScheme.copyWith(
+      primary: green,
+      onPrimary: NeonTone.green.onColor,
+      secondary: purple,
+      onSecondary: NeonTone.purple.onColor,
+      tertiary: green,
+      onSurface: _paper,
+      onSurfaceVariant: _muted,
+      outline: _edge,
+      outlineVariant: _edge,
+    ),
+    canvasColor: const Color(0xFF151515),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: green,
+      selectionColor: green.withValues(alpha: 0.35),
+      selectionHandleColor: green,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: _ink,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      labelStyle: const TextStyle(fontFamily: _typewriter, color: _muted),
+      floatingLabelStyle: TextStyle(fontFamily: _typewriter, color: green),
+      hintStyle: TextStyle(fontFamily: _typewriter, color: _muted.withValues(alpha: 0.7)),
+      counterStyle: const TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
+      border: border(_edge),
+      enabledBorder: border(_edge),
+      focusedBorder: border(green, 2),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: _purpleText,
+        textStyle: const TextStyle(fontFamily: _typewriter, fontSize: 14),
+      ),
+    ),
+    expansionTileTheme: ExpansionTileThemeData(
+      iconColor: green,
+      collapsedIconColor: _muted,
+      shape: const Border(),
+      collapsedShape: const Border(),
+    ),
+  );
+}
+
+/// Cement wall behind the sheet with a neon top edge, like the home shelf.
+class _GrungeSheetFrame extends StatelessWidget {
+  const _GrungeSheetFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.vertical(top: Radius.circular(28));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border(top: BorderSide(color: NeonTone.green.color, width: 2)),
+        boxShadow: [BoxShadow(color: NeonTone.green.color.withValues(alpha: 0.25), blurRadius: 18)],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: GrungeBackground(
+          dim: 0.35,
+          // Transparent Material so ink, ListTiles and ExpansionTiles paint
+          // above the cement instead of behind it.
+          child: Material(type: MaterialType.transparency, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _DragHandle extends StatelessWidget {
+  const _DragHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 56,
+        height: 5,
+        decoration: BoxDecoration(
+          color: NeonTone.green.color.withValues(alpha: 0.8),
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+    );
+  }
+}
+
+class _NeonChoiceChip extends StatelessWidget {
+  const _NeonChoiceChip({required this.label, required this.selected, required this.onSelected});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final green = NeonTone.green.color;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onSelected(),
+      backgroundColor: const Color(0xFF161616),
+      selectedColor: green,
+      side: BorderSide(color: selected ? green : _edge, width: 1.4),
+      labelStyle: TextStyle(
+        fontFamily: _typewriter,
+        fontWeight: FontWeight.w700,
+        color: selected ? NeonTone.green.onColor : _paper,
+      ),
+    );
+  }
+}
+
 class _RatingEditor extends StatelessWidget {
-  const _RatingEditor({required this.label, required this.value, required this.onChanged, this.compact = false});
+  const _RatingEditor({required this.label, required this.value, required this.onChanged, this.highlight = false});
 
   final String label;
   final int value;
   final ValueChanged<int> onChanged;
-  final bool compact;
+
+  /// Outlines the row in neon, for the headline score.
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final green = NeonTone.green.color;
+    return Row(
       children: [
-        Text(
-          label,
-          style: compact
-              ? Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)
-              : Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        SizedBox(height: compact ? 6 : 10),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: compact ? 6 : 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF19120E),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF5A4028)),
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: _stencil, fontSize: 14, letterSpacing: 1, color: highlight ? green : _paper),
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: BeerBottleRating(value: value, onChanged: onChanged, size: 18, spacing: 2),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: _ink,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: highlight ? green : _edge, width: highlight ? 1.6 : 1.2),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: BeerBottleRating(value: value, onChanged: onChanged, size: 19, spacing: 2),
+            ),
           ),
         ),
       ],
@@ -693,16 +847,18 @@ class _RatingEditor extends StatelessWidget {
 }
 
 class _FlavorSlotTile extends StatelessWidget {
-  const _FlavorSlotTile({required this.flavorKey, this.onTap, this.width = 52, this.height = 62});
+  const _FlavorSlotTile({required this.flavorKey, this.onTap});
+
+  static const double width = 64;
+  static const double height = 76;
 
   final String? flavorKey;
   final VoidCallback? onTap;
-  final double width;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
     final filled = flavorKey != null;
+    final green = NeonTone.green.color;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -710,12 +866,10 @@ class _FlavorSlotTile extends StatelessWidget {
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: filled ? const Color(0xFF241811) : Colors.transparent,
+          color: _ink,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: filled ? const Color(0xFFD1A14A) : const Color(0xFF6E6255),
-            width: filled ? 1.6 : 1.0,
-          ),
+          border: Border.all(color: filled ? green : _edge, width: filled ? 1.8 : 1.2),
+          boxShadow: filled ? [BoxShadow(color: green.withValues(alpha: 0.25), blurRadius: 10)] : null,
         ),
         child: filled
             ? Column(
@@ -733,18 +887,18 @@ class _FlavorSlotTile extends StatelessWidget {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.fromLTRB(3, 0, 3, 4),
                     child: Text(
                       flavorProfileLabel(flavorKey!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFFF3E2BF)),
+                      style: const TextStyle(fontFamily: _typewriter, fontSize: 10, color: _paper),
                     ),
                   ),
                 ],
               )
             : const Center(
-                child: Icon(Icons.add_rounded, color: Color(0xFF6E6255)),
+                child: Opacity(opacity: 0.7, child: NeonIcon(NeonGlyph.add, tone: NeonTone.purple, size: 24)),
               ),
       ),
     );
@@ -781,126 +935,124 @@ class _FlavorPickerSheetState extends State<_FlavorPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final green = NeonTone.green.color;
     return SafeArea(
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF140D09),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 56,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+      child: Theme(
+        data: _editorTheme(Theme.of(context)),
+        child: _GrungeSheetFrame(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 12,
+              bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const _DragHandle(),
+                  const SizedBox(height: 14),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: SprayHeader('Flavor profiles', tone: NeonTone.purple, height: 46),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Flavor profiles',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900, color: const Color(0xFFF3E2BF)),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Pick up to 3 flavors for the front card.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: const Color(0xFFE0C89C)),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      Padding(
-                        padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
-                        child: _FlavorSlotTile(
-                          flavorKey: i < _current.length ? _current[i] : null,
-                          onTap: i < _current.length ? () => _toggle(_current[i]) : null,
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Pick up to 3 flavors for the front card.',
+                    style: TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Padding(
+                          padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
+                          child: _FlavorSlotTile(
+                            flavorKey: i < _current.length ? _current[i] : null,
+                            onTap: i < _current.length ? () => _toggle(_current[i]) : null,
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    for (final key in availableFlavorProfiles)
-                      InkWell(
-                        onTap: () => _toggle(key),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 64,
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: _current.contains(key) ? const Color(0xFF3A2A18) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _current.contains(key) ? const Color(0xFFD1A14A) : const Color(0xFF5A4028),
+                    ],
+                  ),
+                  const NeonDivider(margin: EdgeInsets.symmetric(vertical: 14)),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final key in availableFlavorProfiles)
+                        InkWell(
+                          onTap: () => _toggle(key),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            width: 64,
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: _current.contains(key) ? const Color(0xFF1E2608) : _ink,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: _current.contains(key) ? green : _edge,
+                                width: _current.contains(key) ? 1.8 : 1.2,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  height: 44,
+                                  child: Image.asset(
+                                    'assets/flavor-profiles/$key.png',
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.high,
+                                    cacheWidth: 250,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  flavorProfileLabel(key),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: _typewriter,
+                                    fontSize: 11,
+                                    color: _current.contains(key) ? green : _paper,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SizedBox(
-                                height: 44,
-                                child: Image.asset(
-                                  'assets/flavor-profiles/$key.png',
-                                  fit: BoxFit.contain,
-                                  filterQuality: FilterQuality.high,
-                                  cacheWidth: 250,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                flavorProfileLabel(key),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      fontSize: 11,
-                                      color: _current.contains(key) ? const Color(0xFFF3E2BF) : const Color(0xFFE0C89C),
-                                    ),
-                              ),
-                            ],
-                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NeonButton(
+                          label: 'Cancel',
+                          tone: NeonTone.purple,
+                          expand: true,
+                          onPressed: () => Navigator.of(context).pop(),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Cancel'),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: NeonButton(
+                          // Army Rust has no '(' or '/' glyphs.
+                          label: 'Done ${_current.length} of 3',
+                          filled: true,
+                          expand: true,
+                          onPressed: () => Navigator.of(context).pop(_current),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.of(context).pop(_current),
-                        child: Text('Done (${_current.length}/3)'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -917,54 +1069,34 @@ class _GuideTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.42),
-        borderRadius: BorderRadius.circular(20),
+        color: _ink,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _edge, width: 1.2),
       ),
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-        collapsedIconColor: scheme.onSurfaceVariant,
-        iconColor: scheme.onSurfaceVariant,
-        title: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        subtitle: Text('Tap for quick meanings', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-        children: [
-          ...items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(item, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+      // ExpansionTile builds a ListTile, which must paint on its own Material
+      // rather than behind the coloured box above.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          leading: const NeonIcon(NeonGlyph.tune, size: 24),
+          title: Text(title, style: const TextStyle(fontFamily: _stencil, fontSize: 15, letterSpacing: 1, color: _paper)),
+          subtitle: const Text('Tap for quick meanings', style: TextStyle(fontFamily: _typewriter, fontSize: 12, color: _muted)),
+          children: [
+            ...items.map(
+              (item) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(item, style: const TextStyle(fontFamily: _typewriter, fontSize: 13, height: 1.3, color: _paper)),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF18110D),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF5A4028)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
-          ...children,
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -993,113 +1125,120 @@ class _ImagePickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final purple = NeonTone.purple.color;
+    final green = NeonTone.green.color;
+    final overlayButton = IconButton.styleFrom(
+      minimumSize: const Size(30, 30),
+      padding: EdgeInsets.zero,
+      backgroundColor: const Color(0xD9101010),
+      foregroundColor: green,
+      side: BorderSide(color: green.withValues(alpha: 0.7)),
+    );
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: const Color(0xFF3A2417),
-          border: Border.all(color: const Color(0xFF8E6A3B)),
-          boxShadow: [
-            BoxShadow(
-              color: scheme.shadow.withValues(alpha: 0.12),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFF0C0C0C),
+          border: Border.all(color: purple, width: 2),
+          boxShadow: [BoxShadow(color: purple.withValues(alpha: 0.35), blurRadius: 14)],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(5),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFFE7D2AD),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF8C6338)),
+                color: const Color(0xFF181818),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _edge),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(9),
                 child: image == null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset('assets/beer-icon.png', width: 44, height: 44, fit: BoxFit.contain, cacheWidth: 150),
-                      const SizedBox(height: 8),
-                      Text('Add photo', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF4A3423))),
-                      const SizedBox(height: 4),
-                      Text('Tap to capture', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF6A513B))),
-                    ],
-                  ),
-                )
-                : Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _AdjustableImagePreview(
-                        imagePath: image!.path,
-                        scale: imageScale,
-                        offsetX: imageOffsetX,
-                        offsetY: imageOffsetY,
-                        onChanged: onImageTransformChanged,
-                      ),
-                      const IgnorePointer(
-                        child: Image(
-                          image: AssetImage('assets/cards/shared/rectangle-photoframev2.png'),
-                          fit: BoxFit.fill,
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Image.asset('assets/beer-icon.png', width: 48, height: 48, fit: BoxFit.contain, cacheWidth: 150),
+                              const SizedBox(height: 8),
+                              Text('Add photo', textAlign: TextAlign.center, style: TextStyle(fontFamily: _stencil, fontSize: 15, letterSpacing: 1, color: green)),
+                              const SizedBox(height: 4),
+                              const Text('Tap to capture', textAlign: TextAlign.center, style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted)),
+                            ],
+                          ),
                         ),
-                      ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                             begin: Alignment.topCenter,
-                             end: Alignment.bottomCenter,
-                             colors: [Colors.transparent, Colors.black.withValues(alpha: 0.45)],
-                           ),
-                         ),
-                       ),
-                       Positioned(
-                         top: 6,
-                         right: 6,
-                         child: Column(
-                           children: [
-                             IconButton.filledTonal(
-                               tooltip: 'Preview image',
-                               onPressed: onPreview,
-                               style: IconButton.styleFrom(minimumSize: const Size(30, 30), padding: EdgeInsets.zero),
-                               icon: const Icon(Icons.zoom_out_map_rounded, size: 16),
-                             ),
-                             const SizedBox(height: 6),
-                             IconButton.filledTonal(
-                               tooltip: 'Reset image position',
-                               onPressed: onResetImageTransform,
-                               style: IconButton.styleFrom(minimumSize: const Size(30, 30), padding: EdgeInsets.zero),
-                               icon: const Icon(Icons.center_focus_strong_rounded, size: 16),
-                             ),
-                           ],
-                         ),
-                       ),
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 8,
-                      child: Row(
+                      )
+                    : Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Expanded(
-                            child: Text(
-                              'Drag / pinch to frame',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                          _AdjustableImagePreview(
+                            imagePath: image!.path,
+                            scale: imageScale,
+                            offsetX: imageOffsetX,
+                            offsetY: imageOffsetY,
+                            onChanged: onImageTransformChanged,
+                          ),
+                          const IgnorePointer(
+                            child: Image(
+                              image: AssetImage('assets/cards/shared/rectangle-photoframev2.png'),
+                              fit: BoxFit.fill,
                             ),
                           ),
-                          const Icon(Icons.edit_rounded, color: Colors.white, size: 14),
+                          IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Column(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Preview image',
+                                  onPressed: onPreview,
+                                  style: overlayButton,
+                                  icon: const Icon(Icons.zoom_out_map_rounded, size: 16),
+                                ),
+                                const SizedBox(height: 6),
+                                IconButton(
+                                  tooltip: 'Reset image position',
+                                  onPressed: onResetImageTransform,
+                                  style: overlayButton,
+                                  icon: const Icon(Icons.center_focus_strong_rounded, size: 16),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Positioned(
+                            left: 8,
+                            right: 8,
+                            bottom: 8,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Drag / pinch to frame',
+                                    style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: Colors.white),
+                                  ),
+                                ),
+                                NeonIcon(NeonGlyph.edit, size: 16),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ),

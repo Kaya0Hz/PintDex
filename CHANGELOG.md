@@ -7,6 +7,9 @@
 - Reproducible art generator for the kit (`tool/art/generate_ui_assets.py`) and a side-by-side comparison sheet (`tool/art/compare_sheet.py`)
 - Opt-in screen capture harness (`test/visual/screen_capture_test.dart`) for visual review of every screen
 
+### Changed
+- Add/edit beer sheet and flavor picker restyled to the grunge neon look: cement background, sprayed panels and headers, neon inputs, chips, buttons and icons, and full-width rating rows
+
 ### Fixed
 - Back-card score rows no longer throw an `ArgumentError` from an inverted `clamp` on narrow shelf cards
 - Chip labels now use Special Elite instead of falling back to the platform font
