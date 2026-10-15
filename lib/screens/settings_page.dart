@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
+import 'package:beer_tracker/widgets/grunge/grunge.dart';
+
+/// Cream ink used for body copy on the dark boards, matching the home header.
+const Color _ink = Color(0xFFF4E2BF);
+const Color _inkMuted = Color(0xFFBFB29A);
+
+TextStyle _bodyStyle({Color color = _inkMuted, double size = 14}) =>
+    TextStyle(fontFamily: 'Special Elite', fontSize: size, height: 1.35, color: color);
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.repository, required this.settings});
@@ -15,166 +23,190 @@ class SettingsPage extends StatelessWidget {
     return AnimatedBuilder(
       animation: settings,
       builder: (context, _) {
-        final scheme = Theme.of(context).colorScheme;
-        return Scaffold(
-          appBar: AppBar(title: const Text('Settings')),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              _SectionCard(
-                title: 'Taproom controls',
-                subtitle: 'Tune the shelf, backups, and profile details without touching your beer data.',
-                child: Row(
-                  children: [
-                    const Icon(Icons.tune_rounded),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Everything here saves locally on this device.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        return GrungeBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              foregroundColor: NeonTone.green.color,
+              iconTheme: IconThemeData(color: NeonTone.green.color),
+              title: Text(
+                'SETTINGS',
+                style: TextStyle(
+                  fontFamily: 'Army Rust',
+                  fontSize: 30,
+                  letterSpacing: 2,
+                  color: NeonTone.green.color,
+                  shadows: [
+                    Shadow(color: NeonTone.green.color.withValues(alpha: 0.55), blurRadius: 14),
+                    const Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 2)),
+                  ],
+                ),
+              ),
+            ),
+            body: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
+              children: [
+                _Section(
+                  title: 'Taproom controls',
+                  subtitle: 'Tune the shelf, backups, and profile details without touching your beer data.',
+                  child: Row(
+                    children: [
+                      const NeonIcon(NeonGlyph.tune, tone: NeonTone.purple, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text('Everything here saves locally on this device.', style: _bodyStyle(color: _ink)),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Themes',
-                subtitle: 'Pick the pub mood or switch the lights all the way up.',
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final preset in ThemePreset.values)
-                      _ThemeChip(
-                        preset: preset,
-                        selected: settings.themePreset == preset,
-                        onTap: () => settings.setThemePreset(preset),
+                _Section(
+                  title: 'Themes',
+                  tone: NeonTone.purple,
+                  subtitle: 'Pick the pub mood or switch the lights all the way up.',
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final preset in ThemePreset.values)
+                        _ThemeChip(
+                          preset: preset,
+                          selected: settings.themePreset == preset,
+                          onTap: () => settings.setThemePreset(preset),
+                        ),
+                    ],
+                  ),
+                ),
+                _Section(
+                  title: 'Shelf layout',
+                  subtitle: 'Choose how many beer cards show across when the screen is wide enough.',
+                  child: _NeonSegments<int>(
+                    options: const [(1, '1 card'), (2, '2 cards')],
+                    selected: settings.homeShelfColumns,
+                    onSelected: settings.setHomeShelfColumns,
+                  ),
+                ),
+                _Section(
+                  title: 'Profile sections',
+                  tone: NeonTone.purple,
+                  subtitle: 'Hide the extra stuff when you want a cleaner profile.',
+                  child: Column(
+                    children: [
+                      _NeonSwitchTile(
+                        title: 'Show advanced beer info',
+                        subtitle: 'Brewery, style, and ABV',
+                        value: settings.showAdvancedBeerInfo,
+                        onChanged: settings.setShowAdvancedBeerInfo,
                       ),
-                  ],
+                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
+                      _NeonSwitchTile(
+                        title: 'Show purchase details',
+                        subtitle: 'Total cost and purchase date',
+                        value: settings.showPurchaseDetails,
+                        onChanged: settings.setShowPurchaseDetails,
+                      ),
+                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
+                      _NeonSwitchTile(
+                        title: 'Show drink history',
+                        subtitle: 'The full list of drink dates',
+                        value: settings.showDrinkHistory,
+                        onChanged: settings.setShowDrinkHistory,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Shelf layout',
-                subtitle: 'Choose how many beer cards show across when the screen is wide enough.',
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 1, label: Text('1 card')),
-                    ButtonSegment(value: 2, label: Text('2 cards')),
-                  ],
-                  selected: {settings.homeShelfColumns},
-                  onSelectionChanged: (selection) => settings.setHomeShelfColumns(selection.first),
+                _Section(
+                  title: 'Behavior',
+                  subtitle: 'Small workflow touches.',
+                  child: _NeonSwitchTile(
+                    title: 'Confirm drink logging',
+                    subtitle: 'Ask before adding a new drink entry',
+                    value: settings.confirmDrinkAgain,
+                    onChanged: settings.setConfirmDrinkAgain,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Profile sections',
-                subtitle: 'Hide the extra stuff when you want a cleaner profile.',
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Show advanced beer info'),
-                      subtitle: const Text('Brewery, style, and ABV'),
-                      value: settings.showAdvancedBeerInfo,
-                      onChanged: (value) => settings.setShowAdvancedBeerInfo(value),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Show purchase details'),
-                      subtitle: const Text('Total cost and purchase date'),
-                      value: settings.showPurchaseDetails,
-                      onChanged: (value) => settings.setShowPurchaseDetails(value),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Show drink history'),
-                      subtitle: const Text('The full list of drink dates'),
-                      value: settings.showDrinkHistory,
-                      onChanged: (value) => settings.setShowDrinkHistory(value),
-                    ),
-                  ],
+                _Section(
+                  title: 'Home tips',
+                  tone: NeonTone.purple,
+                  subtitle: 'Show or hide the quick usage hints on the home screen.',
+                  child: _NeonSwitchTile(
+                    title: 'Show profile tips',
+                    subtitle: 'Long-press, zoom, and backup hints',
+                    value: settings.showHomeTips,
+                    onChanged: settings.setShowHomeTips,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Behavior',
-                subtitle: 'Small workflow touches.',
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Confirm drink logging'),
-                  subtitle: const Text('Ask before adding a new drink entry'),
-                  value: settings.confirmDrinkAgain,
-                  onChanged: (value) => settings.setConfirmDrinkAgain(value),
+                _Section(
+                  title: 'Backup',
+                  subtitle: 'Export or import your local beer data.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      NeonButton(
+                        label: 'Export backup',
+                        glyph: NeonGlyph.download,
+                        filled: true,
+                        expand: true,
+                        onPressed: () => _exportBackup(context),
+                      ),
+                      const SizedBox(height: 12),
+                      NeonButton(
+                        label: 'Import backup',
+                        glyph: NeonGlyph.upload,
+                        tone: NeonTone.purple,
+                        expand: true,
+                        onPressed: () => _importBackup(context),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Home tips',
-                subtitle: 'Show or hide the quick usage hints on the home screen.',
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Show profile tips'),
-                  subtitle: const Text('Long-press, zoom, and backup hints'),
-                  value: settings.showHomeTips,
-                  onChanged: (value) => settings.setShowHomeTips(value),
+                _Section(
+                  // Army Rust has no apostrophe glyph, so avoid "What's New" here.
+                  title: 'Release notes',
+                  tone: NeonTone.purple,
+                  subtitle: 'See what changed in this version.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        settings.lastSeenAppVersion == appVersion
+                            ? 'You are up to date on this device.'
+                            : 'There are new release notes waiting for you.',
+                        style: _bodyStyle(color: _ink),
+                      ),
+                      const SizedBox(height: 12),
+                      NeonButton(
+                        label: 'View release notes',
+                        tone: NeonTone.purple,
+                        filled: true,
+                        expand: true,
+                        onPressed: () async {
+                          await showFeatureLogDialog(context, version: appVersion);
+                          if (context.mounted) {
+                            await settings.markFeatureLogSeen(appVersion);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Backup',
-                subtitle: 'Export or import your local beer data.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: () => _exportBackup(context),
-                      icon: const Icon(Icons.download_rounded),
-                      label: const Text('Export backup'),
+                const SizedBox(height: 4),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xB3000000),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: () => _importBackup(context),
-                      icon: const Icon(Icons.upload_rounded),
-                      label: const Text('Import backup'),
+                    child: Text(
+                      'v$appVersion · Changes save locally on this device.',
+                      style: _bodyStyle(size: 12),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'What\'s New',
-                subtitle: 'Open the release notes for this version.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      settings.lastSeenAppVersion == appVersion
-                          ? 'You are up to date on this device.'
-                          : 'There are new release notes waiting for you.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonalIcon(
-                      onPressed: () async {
-                        await showFeatureLogDialog(context, version: appVersion);
-                        if (context.mounted) {
-                          await settings.markFeatureLogSeen(appVersion);
-                        }
-                      },
-                      icon: const Icon(Icons.new_releases_rounded),
-                      label: const Text('View release notes'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'v$appVersion · Changes save locally on this device.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -235,41 +267,101 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.subtitle, required this.child});
+/// A framed board with a sprayed title, a short explainer and its controls.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.subtitle, required this.child, this.tone = NeonTone.green});
 
   final String title;
   final String subtitle;
   final Widget child;
+  final NeonTone tone;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.38),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.outlineVariant),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            scheme.surfaceContainerHighest.withValues(alpha: 0.48),
-            scheme.surface.withValues(alpha: 0.28),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GrungePanel(
+        title: title,
+        tone: tone,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(subtitle, style: _bodyStyle()),
+            const SizedBox(height: 14),
+            child,
           ],
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          Text(subtitle, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 16),
-          child,
-        ],
+    );
+  }
+}
+
+/// Neon switch row. The transparent [Material] gives the ink splash a surface
+/// above the panel's painted fill.
+class _NeonSwitchTile extends StatelessWidget {
+  const _NeonSwitchTile({required this.title, required this.subtitle, required this.value, required this.onChanged});
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final green = NeonTone.green.color;
+    return Theme(
+      data: Theme.of(context).copyWith(
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? NeonTone.green.onColor : const Color(0xFF8C8273),
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? green : const Color(0xFF1C1A17),
+          ),
+          trackOutlineColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? green : const Color(0xFF5A5247),
+          ),
+        ),
       ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          title: Text(title, style: _bodyStyle(color: _ink, size: 16)),
+          subtitle: Text(subtitle, style: _bodyStyle(size: 13)),
+          value: value,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+/// Stencil segmented control: dark slots, the chosen one sprayed green.
+class _NeonSegments<T> extends StatelessWidget {
+  const _NeonSegments({required this.options, required this.selected, required this.onSelected});
+
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(
+            child: _NeonToggle(
+              label: options[i].$2,
+              selected: options[i].$1 == selected,
+              tone: NeonTone.green,
+              onTap: () => onSelected(options[i].$1),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -283,24 +375,76 @@ class _ThemeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ChoiceChip(
+    return _NeonToggle(
+      label: preset.label,
       selected: selected,
-      onSelected: (_) => onTap(),
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: preset.accent, shape: BoxShape.circle),
+      tone: NeonTone.purple,
+      dotColor: preset.accent,
+      onTap: onTap,
+    );
+  }
+}
+
+/// Dark stencil pill with a neon outline and glow when [selected].
+class _NeonToggle extends StatelessWidget {
+  const _NeonToggle({required this.label, required this.selected, required this.tone, required this.onTap, this.dotColor});
+
+  final String label;
+  final bool selected;
+  final NeonTone tone;
+  final VoidCallback onTap;
+  final Color? dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final paint = tone.color;
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: selected ? [BoxShadow(color: paint.withValues(alpha: 0.4), blurRadius: 12)] : const [],
+        ),
+        child: Material(
+          color: selected ? paint.withValues(alpha: 0.22) : const Color(0xFF141414),
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: selected ? paint : const Color(0xFF4A443B), width: 2),
           ),
-          const SizedBox(width: 8),
-          Text(preset.label),
-        ],
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            splashColor: paint.withValues(alpha: 0.25),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (dotColor != null) ...[
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _bodyStyle(color: selected ? _ink : _inkMuted, size: 15),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      selectedColor: preset.accent.withValues(alpha: 0.25),
-      backgroundColor: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
     );
   }
 }
