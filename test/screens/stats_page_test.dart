@@ -123,6 +123,33 @@ void main() {
     }
   });
 
+  testWidgets('rating buckets use four distinct colours shared by bar and legend', (tester) async {
+    await _pumpStats(tester, _seed);
+    final segments = tester
+        .widgetList<ColoredBox>(find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(ColoredBox)))
+        .map((box) => box.color)
+        .toList();
+    final dots = tester
+        .widgetList<Container>(find.descendant(of: find.byKey(const ValueKey('rating-legend')), matching: find.byType(Container)))
+        .map((dot) => (dot.decoration! as BoxDecoration).color!)
+        .toList();
+    expect(segments, hasLength(4));
+    expect(dots, segments, reason: 'Each legend dot must match its bar segment');
+
+    int channel(double v) => (v * 255).round();
+    for (var i = 0; i < segments.length; i++) {
+      expect(segments[i].a, 1.0, reason: 'Bucket $i must be opaque, not a faded twin of another bucket');
+      for (var j = i + 1; j < segments.length; j++) {
+        final a = segments[i];
+        final b = segments[j];
+        final dr = channel(a.r) - channel(b.r);
+        final dg = channel(a.g) - channel(b.g);
+        final db = channel(a.b) - channel(b.b);
+        expect(dr * dr + dg * dg + db * db, greaterThanOrEqualTo(80 * 80), reason: 'Buckets $i and $j look alike');
+      }
+    }
+  });
+
   testWidgets('empty shelf shows friendly placeholders', (tester) async {
     await _pumpStats(tester, const []);
     expect(tester.takeException(), isNull);

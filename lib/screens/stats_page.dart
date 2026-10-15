@@ -145,12 +145,14 @@ List<int> _ratingBuckets(List<BeerEntry> beers) {
   return buckets;
 }
 
-/// Low to great, purple fading into green like the home divider art.
-final List<Color> _bucketColors = [
-  NeonTone.purple.color.withValues(alpha: 0.55),
-  NeonTone.purple.color,
-  NeonTone.green.color.withValues(alpha: 0.6),
-  NeonTone.green.color,
+/// Low to great, purple into green like the home divider art. Opaque and
+/// pairwise distinct so each bucket reads on its own; all clear 3:1 contrast
+/// against the black panel.
+const List<Color> _bucketColors = [
+  Color(0xFF8E3BE0), // deep purple
+  Color(0xFFD49CFF), // bright purple
+  Color(0xFF7F9E14), // olive lime
+  Color(0xFFBCF40E), // bright lime (NeonTone.green)
 ];
 
 class _AtAGlanceCard extends StatelessWidget {
@@ -244,6 +246,7 @@ class _AtAGlanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Wrap(
+            key: const ValueKey('rating-legend'),
             spacing: 14,
             runSpacing: 8,
             children: [
