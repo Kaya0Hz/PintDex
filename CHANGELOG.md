@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.3] — 2026-10-15
+
+### Added
+- F-Droid fastlane metadata (`fastlane/metadata/android/en-US`): title, descriptions, store icon, changelog
+- Hop badge launcher icon (replaces the default Flutter icon)
+
+### Changed
+- Version synced to `0.1.3+4` so versionCode increases with each tag
+- Android build no longer embeds the encrypted dependency metadata blob (F-Droid requirement)
+
 ## [0.1.2] — 2026-06-17
 
 ### Fixed
