@@ -78,8 +78,9 @@ void main() {
         'Release notes',
       ];
       for (final title in titles) {
-        await tester.scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).first);
-        expect(find.widgetWithText(SprayHeader, title), findsOneWidget);
+        // Spray headers draw their title in capitals.
+        await tester.scrollUntilVisible(find.text(title.toUpperCase()), 200, scrollable: find.byType(Scrollable).first);
+        expect(find.widgetWithText(SprayHeader, title.toUpperCase()), findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'while showing $title');
       }
     });
@@ -110,7 +111,7 @@ void main() {
       if (text.text.style?.fontFamily == 'MaterialIcons') continue;
       expect(
         text.text.style?.fontFamily,
-        anyOf('Special Elite', 'Army Rust'),
+        anyOf('Special Elite', stencilFontFamily),
         reason: '"${text.text.toPlainText()}" would fall back to the platform font',
       );
     }
@@ -176,10 +177,10 @@ void main() {
 
   testWidgets('release notes open the feature log and mark it seen', (tester) async {
     final settings = await _pumpSettings(tester);
-    await tester.scrollUntilVisible(find.text('View release notes'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('VIEW RELEASE NOTES'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('There are new release notes waiting for you.'), findsOneWidget);
 
-    await _tapVisible(tester, find.text('View release notes'));
+    await _tapVisible(tester, find.text('VIEW RELEASE NOTES'));
     await tester.pumpAndSettle();
     expect(find.text('What\'s New in v$appVersion'), findsOneWidget);
 

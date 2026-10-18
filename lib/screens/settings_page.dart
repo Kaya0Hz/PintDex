@@ -34,7 +34,8 @@ class SettingsPage extends StatelessWidget {
               title: Text(
                 'SETTINGS',
                 style: TextStyle(
-                  fontFamily: 'Army Rust',
+                  fontFamily: stencilFontFamily,
+                  fontFamilyFallback: stencilFontFallback,
                   fontSize: 30,
                   letterSpacing: 2,
                   color: NeonTone.green.color,
@@ -162,7 +163,6 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
-                  // Army Rust has no apostrophe glyph, so avoid "What's New" here.
                   title: 'Release notes',
                   tone: NeonTone.purple,
                   subtitle: 'See what changed in this version.',
