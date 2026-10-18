@@ -1,0 +1,1 @@
+Offline beer journal with label photos, tasting ratings, and drink history.

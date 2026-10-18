@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-const String appVersion = '0.1.0';
+const String appVersion = '0.1.3';
 
 enum ThemePreset {
   defaultTheme,

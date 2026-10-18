@@ -1,0 +1,3 @@
+- New hop badge app icon
+- F-Droid metadata and store listing
+- Version numbering synced with release tags

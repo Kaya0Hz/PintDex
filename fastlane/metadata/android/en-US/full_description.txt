@@ -1,0 +1,16 @@
+<p>PintDex is a private beer journal that lives entirely on your device. Snap the label, score the pour, and build a shelf of every beer you have tried.</p>
+
+<p><b>Features</b></p>
+<ul>
+<li>Add beers with a label photo</li>
+<li>Rate sweetness, bitterness, body, acidity, and overall score</li>
+<li>Record brewery, style, ABV, notes, and where and when you bought it</li>
+<li>Log every drink and look back at your drink history</li>
+<li>Mark favorites, then search, sort, and filter your shelf</li>
+<li>See stats about your collection at a glance</li>
+<li>Choose between theme presets</li>
+<li>Export and import backups as files you control</li>
+</ul>
+
+<p><b>Privacy</b></p>
+<p>No account, no ads, no tracking, and no internet permission. Your beers, photos, and settings are stored only in the app's private storage on your device.</p>
