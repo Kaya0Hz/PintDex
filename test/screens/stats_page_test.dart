@@ -71,11 +71,12 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(GrungeBackground), findsOneWidget);
     expect(find.text('A quick read on how the shelf is drinking right now.'), findsOneWidget);
-    for (final title in ['Stats', 'Cellar pulse', 'At a glance', 'Highlights', 'Top beers']) {
+    // Spray headers draw their title in capitals.
+    for (final title in ['STATS', 'CELLAR PULSE', 'AT A GLANCE', 'HIGHLIGHTS', 'TOP BEERS']) {
       await tester.scrollUntilVisible(find.widgetWithText(SprayHeader, title), 200);
       expect(find.widgetWithText(SprayHeader, title), findsOneWidget, reason: title);
     }
-    expect(find.ancestor(of: find.widgetWithText(SprayHeader, 'Top beers'), matching: find.byType(GrungePanel)), findsOneWidget);
+    expect(find.ancestor(of: find.widgetWithText(SprayHeader, 'TOP BEERS'), matching: find.byType(GrungePanel)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -160,6 +161,18 @@ void main() {
     expect(find.text('None yet'), findsNWidgets(2));
     await tester.scrollUntilVisible(find.text('Add a few beers to see rankings.'), 200);
     expect(find.text('Add a few beers to see rankings.'), findsOneWidget);
+  });
+
+  testWidgets('double-digit ranks stay on one line inside their slot', (tester) async {
+    await _pumpStats(tester, [
+      for (var i = 0; i < 12; i++) _beer('r$i', 'Beer $i', overall: 10 - i % 10, drinks: 1),
+    ]);
+    await tester.scrollUntilVisible(find.text('#12'), 200);
+    final rank = tester.getRect(find.text('#12'));
+    final single = tester.getRect(find.text('#2'));
+    expect(rank.width, lessThanOrEqualTo(40));
+    expect(rank.height, lessThanOrEqualTo(single.height));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('long beer titles do not overflow', (tester) async {

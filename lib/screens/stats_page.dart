@@ -435,10 +435,21 @@ class _BeerStatTile extends StatelessWidget {
             width: 40,
             child: rank == 1
                 ? const NeonIcon(NeonGlyph.trophy, size: 32, semanticLabel: 'Top beer')
-                : Text(
-                    '#$rank',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'Army Rust', fontSize: 22, color: tone.color, shadows: _inkShadow),
+                // Long ranks (#10 and up) shrink to fit the slot instead of wrapping.
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '#$rank',
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: stencilFontFamily,
+                        fontFamilyFallback: stencilFontFallback,
+                        fontSize: 22,
+                        color: tone.color,
+                        shadows: _inkShadow,
+                      ),
+                    ),
                   ),
           ),
           const SizedBox(width: 10),
