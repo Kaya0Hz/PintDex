@@ -582,7 +582,6 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         ),
                         const SizedBox(height: 14),
                         NeonButton(
-                          // Army Rust has no ':' glyph, so no colon after the label.
                           label: _purchaseDate == null ? 'Set purchase date' : 'Bought ${MaterialLocalizations.of(context).formatMediumDate(_purchaseDate!)}',
                           glyph: NeonGlyph.calendar,
                           tone: NeonTone.purple,
@@ -655,7 +654,6 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 }
 
 const String _typewriter = 'Special Elite';
-const String _stencil = 'Army Rust';
 
 /// Off-white body text on the dark boards.
 const Color _paper = Color(0xFFEDEDE6);
@@ -818,11 +816,22 @@ class _RatingEditor extends StatelessWidget {
       children: [
         SizedBox(
           width: 96,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: _stencil, fontSize: 14, letterSpacing: 1, color: highlight ? green : _paper),
+          // Long labels (BITTERNESS) shrink to fit the slot instead of truncating.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label.toUpperCase(),
+              semanticsLabel: label,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: stencilFontFamily,
+                fontFamilyFallback: stencilFontFallback,
+                fontSize: 14,
+                letterSpacing: 1,
+                color: highlight ? green : _paper,
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -1042,7 +1051,6 @@ class _FlavorPickerSheetState extends State<_FlavorPickerSheet> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: NeonButton(
-                          // Army Rust has no '(' or '/' glyphs.
                           label: 'Done ${_current.length} of 3',
                           filled: true,
                           expand: true,
@@ -1083,7 +1091,11 @@ class _GuideTile extends StatelessWidget {
           tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
           leading: const NeonIcon(NeonGlyph.tune, size: 24),
-          title: Text(title, style: const TextStyle(fontFamily: _stencil, fontSize: 15, letterSpacing: 1, color: _paper)),
+          title: Text(
+            title.toUpperCase(),
+            semanticsLabel: title,
+            style: const TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: _paper),
+          ),
           subtitle: const Text('Tap for quick meanings', style: TextStyle(fontFamily: _typewriter, fontSize: 12, color: _muted)),
           children: [
             ...items.map(
@@ -1166,7 +1178,12 @@ class _ImagePickerTile extends StatelessWidget {
                             children: [
                               Image.asset('assets/beer-icon.png', width: 48, height: 48, fit: BoxFit.contain, cacheWidth: 150),
                               const SizedBox(height: 8),
-                              Text('Add photo', textAlign: TextAlign.center, style: TextStyle(fontFamily: _stencil, fontSize: 15, letterSpacing: 1, color: green)),
+                              Text(
+                                'ADD PHOTO',
+                                semanticsLabel: 'Add photo',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: green),
+                              ),
                               const SizedBox(height: 4),
                               const Text('Tap to capture', textAlign: TextAlign.center, style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted)),
                             ],

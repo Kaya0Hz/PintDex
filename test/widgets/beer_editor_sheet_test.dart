@@ -5,6 +5,7 @@ import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Records the draft instead of writing to the app support directory,
@@ -101,30 +102,13 @@ void _expectAllTextHasFont(WidgetTester tester, Finder root) {
   }
 }
 
-/// Characters the Army Rust stencil font actually contains
-/// (`fc-query --format='%{charset}' 'assets/fonts/ARMY RUST.ttf'`).
-/// Anything else falls back to Roboto on device.
-bool _armyRustHasGlyph(int code) =>
-    code == 0x20 ||
-    code == 0x21 ||
-    code == 0x23 ||
-    code == 0x24 ||
-    code == 0x26 ||
-    code == 0x2C ||
-    code == 0x2E ||
-    (code >= 0x30 && code <= 0x39) ||
-    code == 0x3F ||
-    (code >= 0x41 && code <= 0x5A) ||
-    (code >= 0x61 && code <= 0x7A) ||
-    code == 0xA0;
-
-void _expectStencilTextHasGlyphs(WidgetTester tester, Finder root) {
+/// Stencil text must carry the typewriter fallback, so characters the stencil
+/// font lacks never drop to the platform font on device.
+void _expectStencilTextHasFallback(WidgetTester tester, Finder root) {
   final texts = tester.widgetList<RichText>(find.descendant(of: root, matching: find.byType(RichText)));
   for (final text in texts) {
-    if (text.text.style?.fontFamily != 'Army Rust') continue;
-    final plain = text.text.toPlainText();
-    final missing = plain.runes.where((code) => !_armyRustHasGlyph(code)).map(String.fromCharCode).toSet();
-    expect(missing, isEmpty, reason: 'Army Rust cannot draw $missing in "$plain"');
+    if (text.text.style?.fontFamily != stencilFontFamily) continue;
+    expect(text.text.style?.fontFamilyFallback, stencilFontFallback, reason: 'No fallback for "${text.text.toPlainText()}"');
   }
 }
 
@@ -137,19 +121,32 @@ void main() {
     await _openSheet(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(SprayHeader, 'Add beer'), findsOneWidget);
-    for (final title in ['Beer', 'Label & specs', 'Ratings', 'Flavors', 'Purchase details']) {
+    expect(find.widgetWithText(SprayHeader, 'ADD BEER'), findsOneWidget);
+    // Panel titles are spray headers, drawn in capitals.
+    for (final title in ['BEER', 'LABEL & SPECS', 'RATINGS', 'FLAVORS', 'PURCHASE DETAILS']) {
       expect(find.widgetWithText(GrungePanel, title), findsOneWidget, reason: title);
     }
     expect(find.byType(GrungeBackground), findsOneWidget);
     expect(find.byType(NeonButton), findsWidgets);
   });
 
+  testWidgets('rating labels show in full inside their slot', (tester) async {
+    await _openSheet(tester);
+    for (final label in ['SWEETNESS', 'BITTERNESS', 'BODY', 'ACIDITY', 'OVERALL']) {
+      final text = find.text(label);
+      await tester.ensureVisible(text);
+      await tester.pumpAndSettle();
+      final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: '$label is cut off');
+      expect(tester.getRect(text).width, lessThanOrEqualTo(96), reason: '$label spills out of its slot');
+    }
+  });
+
   testWidgets('existing beer renders its values without errors', (tester) async {
     await _openSheet(tester, initial: _existing);
 
     expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(SprayHeader, 'Edit beer'), findsOneWidget);
+    expect(find.widgetWithText(SprayHeader, 'EDIT BEER'), findsOneWidget);
     expect(find.text('Sunset Hazy IPA'), findsOneWidget);
     expect(find.text('Hopline Brewing'), findsOneWidget);
     expect(find.text('Citrus'), findsOneWidget);
@@ -158,18 +155,18 @@ void main() {
   testWidgets('quick guide expands without ListTile assertions', (tester) async {
     await _openSheet(tester);
 
-    await _tapVisible(tester, find.text('Quick guide'));
+    await _tapVisible(tester, find.text('QUICK GUIDE'));
     expect(tester.takeException(), isNull);
     expect(find.text('Body: how thick, heavy, or full it feels.'), findsOneWidget);
   });
 
   testWidgets('every label in the sheet uses an app font', (tester) async {
     await _openSheet(tester, initial: _existing);
-    await _tapVisible(tester, find.text('Quick guide'));
+    await _tapVisible(tester, find.text('QUICK GUIDE'));
 
     _expectAllTextHasFont(tester, find.byType(BeerEditorSheet));
-    _expectStencilTextHasGlyphs(tester, find.byType(BeerEditorSheet));
-    expect(find.widgetWithText(NeonButton, 'Bought Thu, Oct 1'), findsOneWidget);
+    _expectStencilTextHasFallback(tester, find.byType(BeerEditorSheet));
+    expect(find.widgetWithText(NeonButton, 'BOUGHT THU, OCT 1'), findsOneWidget);
   });
 
   testWidgets('saving sends the edited draft and closes the sheet', (tester) async {
@@ -182,7 +179,7 @@ void main() {
     await _tapVisible(tester, find.descendant(of: overall, matching: find.byType(InkWell)).first);
     await tester.enterText(find.widgetWithText(TextField, 'Brewery'), 'Moss Works');
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Save beer'));
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
 
     expect(repository.saves, hasLength(1));
     final saved = repository.saves.single;
@@ -198,7 +195,7 @@ void main() {
   testWidgets('saving an existing beer keeps its id and values', (tester) async {
     final repository = await _openSheet(tester, initial: _existing);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Save beer'));
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
 
     final saved = repository.saves.single;
     expect(saved.existing?.id, 'beer-1');
@@ -215,29 +212,29 @@ void main() {
   testWidgets('flavor picker opens, picks a flavor, and feeds the draft', (tester) async {
     final repository = await _openSheet(tester);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Choose'));
-    expect(find.widgetWithText(SprayHeader, 'Flavor profiles'), findsOneWidget);
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CHOOSE'));
+    expect(find.widgetWithText(SprayHeader, 'FLAVOR PROFILES'), findsOneWidget);
     expect(tester.takeException(), isNull);
     final picker = find.ancestor(of: find.text('Pick up to 3 flavors for the front card.'), matching: find.byType(SafeArea)).first;
     _expectAllTextHasFont(tester, picker);
 
     await _tapVisible(tester, find.text(flavorProfileLabel('citrus')));
-    expect(find.widgetWithText(NeonButton, 'Done 1 of 3'), findsOneWidget);
-    _expectStencilTextHasGlyphs(tester, picker);
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Done 1 of 3'));
+    expect(find.widgetWithText(NeonButton, 'DONE 1 OF 3'), findsOneWidget);
+    _expectStencilTextHasFallback(tester, picker);
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DONE 1 OF 3'));
 
-    expect(find.widgetWithText(SprayHeader, 'Flavor profiles'), findsNothing);
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Save beer'));
+    expect(find.widgetWithText(SprayHeader, 'FLAVOR PROFILES'), findsNothing);
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
     expect(repository.saves.single.draft.flavorProfiles, ['citrus']);
   });
 
   testWidgets('flavor picker cancel leaves the selection unchanged', (tester) async {
     final repository = await _openSheet(tester, initial: _existing);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Choose'));
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Cancel'));
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CHOOSE'));
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CANCEL'));
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'Save beer'));
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
     expect(repository.saves.single.draft.flavorProfiles, ['citrus', 'hop']);
   });
 }
