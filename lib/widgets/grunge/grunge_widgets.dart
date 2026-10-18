@@ -206,25 +206,54 @@ class SprayHeader extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(endWidth * 0.55, height * 0.12, endWidth * 0.55, height * 0.26),
             child: Center(
               widthFactor: 1,
-              child: Text(
-                text.toUpperCase(),
-                semanticsLabel: text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: stencilFontFamily,
-                  fontFamilyFallback: stencilFontFallback,
-                  fontSize: height * 0.48,
-                  height: 1,
-                  letterSpacing: 1.2,
-                  color: tone.onColor,
-                ),
+              // LayoutBuilder has no intrinsic size, so keep SprayHeader out of
+              // IntrinsicWidth/IntrinsicHeight and dialog titles.
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final label = text.toUpperCase();
+                  final style = TextStyle(
+                    fontFamily: stencilFontFamily,
+                    fontFamilyFallback: stencilFontFallback,
+                    fontSize: height * 0.48,
+                    height: 1,
+                    letterSpacing: 1.2,
+                    color: tone.onColor,
+                  );
+                  final fit = _fitScale(context, label, style, constraints.maxWidth);
+                  return Text(
+                    label,
+                    semanticsLabel: text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.copyWith(fontSize: style.fontSize! * fit, letterSpacing: style.letterSpacing! * fit),
+                  );
+                },
               ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// Smallest scale a title shrinks to before it is ellipsized instead.
+  static const double minTextScale = 0.7;
+
+  /// Scale that fits [label] into [maxWidth], so a title that only just
+  /// overflows still shows in full; longer titles stop at [minTextScale].
+  static double _fitScale(BuildContext context, String label, TextStyle style, double maxWidth) {
+    if (!maxWidth.isFinite) return 1;
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    if (width <= maxWidth) return 1;
+    // Glyph widths scale linearly with font size; the 2% margin absorbs rounding.
+    return math.max(minTextScale, maxWidth / width * 0.98);
   }
 }
 
