@@ -107,8 +107,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.widgetWithText(SprayHeader, 'Sunset Hazy IPA'), findsOneWidget);
-    expect(find.widgetWithText(NeonButton, 'Drink again'), findsOneWidget);
+    expect(find.widgetWithText(SprayHeader, 'SUNSET HAZY IPA'), findsOneWidget);
+    expect(find.widgetWithText(NeonButton, 'DRINK AGAIN'), findsOneWidget);
     expect(find.byTooltip('Edit beer'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
     // Ratings, notes, beer details, purchase details, drink history.
@@ -126,7 +126,7 @@ void main() {
     expect(find.widgetWithText(SprayHeader, 'Beer details', skipOffstage: false), findsNothing);
     expect(find.widgetWithText(SprayHeader, 'Drink history', skipOffstage: false), findsNothing);
     // Times drunk stays visible, as before the restyle.
-    expect(find.text('Times drunk', skipOffstage: false), findsOneWidget);
+    expect(find.text('TIMES DRUNK', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('every text on the page resolves to an app font', (tester) async {
@@ -183,7 +183,7 @@ void main() {
     final repository = BeerRepository(seedEntries: [_beer(drinks: 2)]);
     await pumpPage(tester, repository, AppSettings()..confirmDrinkAgain = false);
 
-    await untilSaved(tester, repository, () => tester.tap(find.widgetWithText(NeonButton, 'Drink again')));
+    await untilSaved(tester, repository, () => tester.tap(find.widgetWithText(NeonButton, 'DRINK AGAIN')));
 
     expect(repository.entries.single.drinkHistory, hasLength(3));
     expect(find.byType(AlertDialog), findsNothing);
@@ -193,14 +193,14 @@ void main() {
     final repository = BeerRepository(seedEntries: [_beer(drinks: 2)]);
     await pumpPage(tester, repository, AppSettings()..confirmDrinkAgain = true);
 
-    await tester.tap(find.widgetWithText(NeonButton, 'Drink again'));
+    await tester.tap(find.widgetWithText(NeonButton, 'DRINK AGAIN'));
     await tester.pumpAndSettle();
     expect(find.text('Add drink entry?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(repository.entries.single.drinkHistory, hasLength(2));
 
-    await tester.tap(find.widgetWithText(NeonButton, 'Drink again'));
+    await tester.tap(find.widgetWithText(NeonButton, 'DRINK AGAIN'));
     await tester.pumpAndSettle();
     await untilSaved(tester, repository, () async {
       await tester.tap(find.text('Log it'));
@@ -228,11 +228,11 @@ void main() {
 
     final tile = find.text('More purchase details', skipOffstage: false);
     await scrollTo(tester, tile);
-    expect(find.text('Total cost'), findsNothing);
+    expect(find.text('TOTAL COST'), findsNothing);
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Total cost'), findsOneWidget);
+    expect(find.text('TOTAL COST'), findsOneWidget);
   });
 
   testWidgets('rating bottles keep one size across rows on a phone', (tester) async {

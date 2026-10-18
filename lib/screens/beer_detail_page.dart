@@ -346,8 +346,14 @@ class _InfoList extends StatelessWidget {
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const NeonDivider(height: 6, margin: EdgeInsets.symmetric(vertical: 8)),
           Text(
-            items[i].$1,
-            style: textTheme.labelLarge?.copyWith(fontFamily: 'Army Rust', letterSpacing: 1.1, color: tone.color),
+            items[i].$1.toUpperCase(),
+            semanticsLabel: items[i].$1,
+            style: textTheme.labelLarge?.copyWith(
+              fontFamily: stencilFontFamily,
+              fontFamilyFallback: stencilFontFallback,
+              letterSpacing: 1.1,
+              color: tone.color,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
