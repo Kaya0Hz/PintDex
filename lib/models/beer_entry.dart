@@ -53,15 +53,21 @@ const String _legacyHoppinessKey = 'hoppinessRating';
 const String _breweryKey = 'brewery';
 const String _styleKey = 'style';
 const String _abvKey = 'abv';
+const String _ibuKey = 'ibu';
 const String _notesKey = 'notes';
+const String _flavorProfilesKey = 'flavorProfiles';
 const String _purchaseLocationTypeKey = 'purchaseLocationType';
 const String _purchaseLocationKey = 'purchaseLocation';
 const String _legacyPurchasedFromKey = 'purchasedFrom';
 const String _purchaseDateKey = 'purchaseDate';
+const String _productFormatKey = 'productFormat';
 const String _pricePerUnitKey = 'pricePerUnit';
 const String _totalCostKey = 'totalCost';
 const String _favoriteKey = 'favorite';
 const String _drinkHistoryKey = 'drinkHistory';
+const String _imageScaleKey = 'imageScale';
+const String _imageOffsetXKey = 'imageOffsetX';
+const String _imageOffsetYKey = 'imageOffsetY';
 
 enum PurchaseLocationType {
   bottleShop,
@@ -71,13 +77,48 @@ enum PurchaseLocationType {
   other,
 }
 
+enum ProductFormat {
+  can,
+  bottle,
+  tallCan,
+  glass,
+  pint,
+  draft,
+  other,
+}
+
+extension ProductFormatLabel on ProductFormat {
+  String get label => switch (this) {
+        ProductFormat.can => 'Can',
+        ProductFormat.bottle => 'Bottle',
+        ProductFormat.tallCan => 'Tall can',
+        ProductFormat.glass => 'Glass',
+        ProductFormat.pint => 'Pint',
+        ProductFormat.draft => 'Draft',
+        ProductFormat.other => 'Other',
+      };
+
+  String get storageKey => name;
+
+  static ProductFormat fromJsonValue(Object? value) {
+    if (value is String) {
+      for (final entry in ProductFormat.values) {
+        if (entry.name == value) {
+          return entry;
+        }
+      }
+    }
+    return ProductFormat.other;
+  }
+}
+
 extension PurchaseLocationTypeLabel on PurchaseLocationType {
   String get label => switch (this) {
         PurchaseLocationType.bottleShop => 'Bottle shop',
         PurchaseLocationType.brewery => 'Brewery',
         PurchaseLocationType.pub => 'Pub',
         PurchaseLocationType.bar => 'Bar',
-        PurchaseLocationType.other => 'Other',
+        PurchaseLocationType.other => 'Custom',
       };
 
   String get storageKey => name;
@@ -94,11 +135,69 @@ extension PurchaseLocationTypeLabel on PurchaseLocationType {
   }
 }
 
+const List<String> availableFlavorProfiles = [
+  'banana',
+  'biscuit',
+  'bready',
+  'caramel',
+  'cherry',
+  'chocolate',
+  'citrus',
+  'coconut',
+  'coffee',
+  'earthy',
+  'floral',
+  'fruity',
+  'herbal',
+  'honey',
+  'hop',
+  'oak',
+  'peanut',
+  'pine',
+  'smokey',
+  'spicy',
+  'tart',
+  'tropical',
+  'vanilla',
+  'wheat',
+];
+
+String flavorProfileLabel(String key) => switch (key) {
+      'banana' => 'Banana',
+      'biscuit' => 'Biscuit',
+      'bready' => 'Bready',
+      'caramel' => 'Caramel',
+      'cherry' => 'Cherry',
+      'chocolate' => 'Chocolate',
+      'citrus' => 'Citrus',
+      'coconut' => 'Coconut',
+      'coffee' => 'Coffee',
+      'earthy' => 'Earthy',
+      'floral' => 'Floral',
+      'fruity' => 'Fruity',
+      'herbal' => 'Herbal',
+      'honey' => 'Honey',
+      'hop' => 'Hop',
+      'oak' => 'Oak',
+      'peanut' => 'Peanut',
+      'pine' => 'Pine',
+      'smokey' => 'Smokey',
+      'spicy' => 'Spicy',
+      'tart' => 'Tart',
+      'tropical' => 'Tropical',
+      'vanilla' => 'Vanilla',
+      'wheat' => 'Wheat',
+      _ => key,
+    };
+
 class BeerEntry {
   const BeerEntry({
     required this.id,
     required this.title,
     required this.imagePath,
+    required this.imageScale,
+    required this.imageOffsetX,
+    required this.imageOffsetY,
     required this.type,
     required this.sweetnessRating,
     required this.bitternessRating,
@@ -108,10 +207,13 @@ class BeerEntry {
     required this.brewery,
     required this.style,
     required this.abv,
+    required this.ibu,
     required this.notes,
+    required this.flavorProfiles,
     required this.purchaseLocationType,
     required this.purchaseLocation,
     required this.purchaseDate,
+    required this.productFormat,
     required this.pricePerUnit,
     required this.totalCost,
     required this.favorite,
@@ -122,6 +224,9 @@ class BeerEntry {
   final String id;
   final String title;
   final String imagePath;
+  final double imageScale;
+  final double imageOffsetX;
+  final double imageOffsetY;
   final BeerType type;
   final int sweetnessRating;
   final int bitternessRating;
@@ -131,21 +236,25 @@ class BeerEntry {
   final String brewery;
   final String style;
   final double? abv;
+  final double? ibu;
   final String notes;
+  final List<String> flavorProfiles;
   final PurchaseLocationType purchaseLocationType;
   final String purchaseLocation;
   final DateTime? purchaseDate;
+  final ProductFormat productFormat;
   final double? pricePerUnit;
   final double? totalCost;
   final bool favorite;
   final List<DateTime> drinkHistory;
   final DateTime createdAt;
 
-  String get purchasedFrom => purchaseLocation;
-
   BeerEntry copyWith({
     String? title,
     String? imagePath,
+    double? imageScale,
+    double? imageOffsetX,
+    double? imageOffsetY,
     BeerType? type,
     int? sweetnessRating,
     int? bitternessRating,
@@ -155,10 +264,13 @@ class BeerEntry {
     String? brewery,
     String? style,
     double? abv,
+    double? ibu,
     String? notes,
+    List<String>? flavorProfiles,
     PurchaseLocationType? purchaseLocationType,
     String? purchaseLocation,
     DateTime? purchaseDate,
+    ProductFormat? productFormat,
     double? pricePerUnit,
     double? totalCost,
     bool? favorite,
@@ -168,6 +280,9 @@ class BeerEntry {
       id: id,
       title: title ?? this.title,
       imagePath: imagePath ?? this.imagePath,
+      imageScale: imageScale ?? this.imageScale,
+      imageOffsetX: imageOffsetX ?? this.imageOffsetX,
+      imageOffsetY: imageOffsetY ?? this.imageOffsetY,
       type: type ?? this.type,
       sweetnessRating: sweetnessRating ?? this.sweetnessRating,
       bitternessRating: bitternessRating ?? this.bitternessRating,
@@ -177,10 +292,13 @@ class BeerEntry {
       brewery: brewery ?? this.brewery,
       style: style ?? this.style,
       abv: abv ?? this.abv,
+      ibu: ibu ?? this.ibu,
       notes: notes ?? this.notes,
+      flavorProfiles: flavorProfiles ?? this.flavorProfiles,
       purchaseLocationType: purchaseLocationType ?? this.purchaseLocationType,
       purchaseLocation: purchaseLocation ?? this.purchaseLocation,
       purchaseDate: purchaseDate ?? this.purchaseDate,
+      productFormat: productFormat ?? this.productFormat,
       pricePerUnit: pricePerUnit ?? this.pricePerUnit,
       totalCost: totalCost ?? this.totalCost,
       favorite: favorite ?? this.favorite,
@@ -197,6 +315,9 @@ class BeerEntry {
         'id': id,
         'title': title,
         'imagePath': imagePath,
+        _imageScaleKey: imageScale,
+        _imageOffsetXKey: imageOffsetX,
+        _imageOffsetYKey: imageOffsetY,
         'type': type.storageKey,
         'sweetnessRating': sweetnessRating,
         'bitternessRating': bitternessRating,
@@ -206,11 +327,14 @@ class BeerEntry {
         _breweryKey: brewery,
         _styleKey: style,
         _abvKey: abv,
+        _ibuKey: ibu,
         _notesKey: notes,
+        _flavorProfilesKey: flavorProfiles,
         _purchaseLocationTypeKey: purchaseLocationType.storageKey,
         _purchaseLocationKey: purchaseLocation,
         _legacyPurchasedFromKey: purchaseLocation,
         _purchaseDateKey: purchaseDate?.toIso8601String(),
+        _productFormatKey: productFormat.storageKey,
         _pricePerUnitKey: pricePerUnit,
         _totalCostKey: totalCost,
         _favoriteKey: favorite,
@@ -225,6 +349,9 @@ class BeerEntry {
       id: json['id'] as String,
       title: json['title'] as String,
       imagePath: json['imagePath'] as String,
+      imageScale: _toNullableDouble(json[_imageScaleKey]) ?? 1.0,
+      imageOffsetX: _toNullableDouble(json[_imageOffsetXKey]) ?? 0.0,
+      imageOffsetY: _toNullableDouble(json[_imageOffsetYKey]) ?? 0.0,
       type: BeerTypeLabel.fromJsonValue(json['type']),
       sweetnessRating: _toRating(json['sweetnessRating'] ?? json[_legacyFlavorKey]),
       bitternessRating: _toRating(json['bitternessRating'] ?? json[_legacyHoppinessKey] ?? json[_legacyFlavorKey]),
@@ -234,10 +361,13 @@ class BeerEntry {
       brewery: (json[_breweryKey] as String?) ?? '',
       style: (json[_styleKey] as String?) ?? '',
       abv: _toNullableDouble(json[_abvKey]),
+      ibu: _toNullableDouble(json[_ibuKey]),
       notes: (json[_notesKey] as String?) ?? '',
+      flavorProfiles: _toFlavorProfiles(json[_flavorProfilesKey]),
       purchaseLocationType: PurchaseLocationTypeLabel.fromJsonValue(json[_purchaseLocationTypeKey]),
       purchaseLocation: (json[_purchaseLocationKey] as String?) ?? (json[_legacyPurchasedFromKey] as String?) ?? '',
       purchaseDate: _toNullableDateTime(json[_purchaseDateKey]),
+      productFormat: ProductFormatLabel.fromJsonValue(json[_productFormatKey]),
       pricePerUnit: _toNullableDouble(json[_pricePerUnitKey]),
       totalCost: _toNullableDouble(json[_totalCostKey]),
       favorite: json[_favoriteKey] as bool? ?? false,
@@ -278,6 +408,18 @@ class BeerEntry {
           .whereType<DateTime>()
           .toList()
         ..sort();
+    }
+    return const [];
+  }
+
+  static List<String> _toFlavorProfiles(Object? value) {
+    if (value is List) {
+      return value
+          .whereType<String>()
+          .map((item) => item.trim().toLowerCase())
+          .where((item) => availableFlavorProfiles.contains(item))
+          .toSet()
+          .toList();
     }
     return const [];
   }

@@ -1,0 +1,238 @@
+// Renders the main screens to PNG files for visual review.
+//
+// Skipped by default. Run with:
+//   flutter test test/visual/screen_capture_test.dart --dart-define=CAPTURE_DIR=/abs/out/dir
+//
+// Text that resolves to no fontFamily renders as solid boxes (the test font),
+// which flags labels that would fall back to the platform font on device.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:beer_tracker/main.dart';
+import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/screens/beer_detail_page.dart';
+import 'package:beer_tracker/screens/settings_page.dart';
+import 'package:beer_tracker/screens/stats_page.dart';
+import 'package:beer_tracker/services/app_settings.dart';
+import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
+import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const String _captureDir = String.fromEnvironment('CAPTURE_DIR');
+const Size _phoneSize = Size(412, 915);
+
+BeerEntry _beer(int i, String title, BeerType type, int overall, List<String> flavors, {bool favorite = false}) {
+  final now = DateTime(2026, 10, 1);
+  return BeerEntry(
+    id: 'beer-$i',
+    title: title,
+    imagePath: '',
+    imageScale: 1,
+    imageOffsetX: 0,
+    imageOffsetY: 0,
+    type: type,
+    sweetnessRating: (i % 5) + 1,
+    bitternessRating: ((i + 2) % 5) + 1,
+    bodyRating: ((i + 1) % 5) + 1,
+    acidityRating: ((i + 3) % 5) + 1,
+    overallRating: overall,
+    brewery: 'Hopline Brewing',
+    style: type.name,
+    abv: 5.5 + i,
+    ibu: 30.0 + i * 5,
+    notes: 'Bright, a little funky, would pour again.',
+    flavorProfiles: flavors,
+    purchaseLocationType: PurchaseLocationType.values[i % PurchaseLocationType.values.length],
+    purchaseLocation: 'Corner Store',
+    purchaseDate: now.subtract(Duration(days: i * 3)),
+    productFormat: ProductFormat.values[i % ProductFormat.values.length],
+    pricePerUnit: 4.5 + i,
+    totalCost: 9.0 + i,
+    favorite: favorite,
+    drinkHistory: [now.subtract(Duration(days: i)), now.subtract(Duration(days: i + 7))],
+    createdAt: now.subtract(Duration(days: i * 4)),
+  );
+}
+
+final List<BeerEntry> _seed = [
+  _beer(0, 'Sunset Hazy IPA', BeerType.ipa, 5, ['citrus', 'tropical', 'hop'], favorite: true),
+  _beer(1, 'Forest Sour', BeerType.sour, 4, ['cherry', 'tart']),
+  _beer(2, 'Midnight Stout', BeerType.stout, 5, ['coffee', 'chocolate', 'oak'], favorite: true),
+  _beer(3, 'Amber Lager', BeerType.lager, 3, ['caramel', 'bready']),
+];
+
+Future<void> _loadFonts() async {
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
+  final materialFonts = '$flutterRoot/bin/cache/artifacts/material_fonts';
+  Future<void> load(String family, List<String> paths) async {
+    final loader = FontLoader(family);
+    for (final path in paths) {
+      final file = File(path);
+      if (file.existsSync()) {
+        loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+      }
+    }
+    await loader.load();
+  }
+
+  await load('Special Elite', ['assets/fonts/Special_Elite/SpecialElite-Regular.ttf']);
+  await load('Black Ops One', ['assets/fonts/Black_Ops_One/BlackOpsOne-Regular.ttf']);
+  await load('Roboto', ['$materialFonts/Roboto-Regular.ttf', '$materialFonts/Roboto-Bold.ttf']);
+  await load('MaterialIcons', ['$materialFonts/MaterialIcons-Regular.otf']);
+}
+
+Future<void> _capture(WidgetTester tester, Widget screen, String name) async {
+  final boundaryKey = GlobalKey();
+  final settings = AppSettings();
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: boundaryKey,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildPintDexTheme(settings.themePreset),
+        home: screen,
+      ),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 400));
+
+  // Decode every asset image on screen before capturing.
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      final image = element.widget as Image;
+      await precacheImage(image.image, element);
+    }
+    for (final element in find.byType(DecoratedBox).evaluate()) {
+      final decoration = (element.widget as DecoratedBox).decoration;
+      if (decoration is BoxDecoration && decoration.image != null) {
+        await precacheImage(decoration.image!.image, element);
+      }
+    }
+  });
+  await tester.pump(const Duration(milliseconds: 400));
+
+  await tester.runAsync(() async {
+    final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('$_captureDir/$name.png');
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  final skip = _captureDir.isEmpty ? 'Set --dart-define=CAPTURE_DIR to capture screens' : null;
+
+  setUpAll(() async {
+    if (skip == null) {
+      await _loadFonts();
+    }
+  });
+
+  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build) async {
+    tester.view.physicalSize = _phoneSize * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final repository = BeerRepository(seedEntries: _seed);
+    final settings = AppSettings();
+    await _capture(tester, build(repository, settings), name);
+  }
+
+  testWidgets('home', skip: skip != null, (tester) async {
+    await run(tester, 'home', (r, s) => BeerHomePage(repository: r, settings: s..lastSeenAppVersion = appVersion));
+  });
+
+  testWidgets('stats', skip: skip != null, (tester) async {
+    await run(tester, 'stats', (r, s) => StatsPage(repository: r));
+  });
+
+  testWidgets('settings', skip: skip != null, (tester) async {
+    await run(tester, 'settings', (r, s) => SettingsPage(repository: r, settings: s));
+  });
+
+  testWidgets('editor-new', skip: skip != null, (tester) async {
+    await run(
+      tester,
+      'editor-new',
+      (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s)),
+    );
+  });
+
+  testWidgets('editor-existing', skip: skip != null, (tester) async {
+    await run(
+      tester,
+      'editor-existing',
+      (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
+    );
+  });
+
+  testWidgets('detail', skip: skip != null, (tester) async {
+    await run(tester, 'detail', (r, s) => BeerDetailPage(repository: r, settings: s, beerId: _seed[0].id));
+  });
+
+  testWidgets('kit', skip: skip != null, (tester) async {
+    await run(tester, 'kit', (r, s) => const _KitGallery());
+  });
+}
+
+/// Every grunge kit widget and asset on one page.
+class _KitGallery extends StatelessWidget {
+  const _KitGallery();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: GrungeBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+          children: [
+            GrungePanel(
+              title: 'Panel green',
+              trailing: NeonIconButton(glyph: NeonGlyph.edit, onPressed: () {}),
+              child: const Text('Cracked board with a sprayed frame.'),
+            ),
+            const SizedBox(height: 14),
+            GrungePanel(
+              tone: NeonTone.purple,
+              title: 'Panel purple',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final tone in NeonTone.values)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [for (final glyph in NeonGlyph.values) NeonIcon(glyph, tone: tone, size: 40)],
+                    ),
+                  const NeonDivider(),
+                  NeonButton(label: 'Save beer', glyph: NeonGlyph.save, filled: true, expand: true, onPressed: () {}),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      NeonButton(label: 'Export', glyph: NeonGlyph.download, onPressed: () {}),
+                      const SizedBox(width: 10),
+                      const NeonButton(label: 'Off', tone: NeonTone.purple, onPressed: null),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [SprayHeader('Ratings'), SprayHeader('Flavors', tone: NeonTone.green), SprayHeader('A much longer header')],
+            ),
+            const SizedBox(height: 14),
+            const SizedBox(height: 110, child: GrungePanel(child: SizedBox.shrink())),
+          ],
+        ),
+      ),
+    );
+  }
+}

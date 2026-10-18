@@ -33,6 +33,7 @@ dependencies:
 
   cross_file: ^0.3.4+2
   file_selector: ^1.0.3
+  image_picker: ^1.1.2
   path: ^1.9.0
   path_provider: ^2.1.5
 
@@ -58,33 +59,110 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
+  assets:
+    - assets/beer-icon.png
+    - assets/ticket-stub-beer-v1.png
+    - assets/beer-rating-stub-v1.png
+    - assets/add-beer-button-v2.png
+    - assets/hops-icon-v2.png
+    - assets/lines-purple-green-v2.png
+    - assets/left-line-2-v1.png
+    - assets/right-line-2-v1.png
+    - assets/main-page-icon-v2.png
+    - assets/purple-heart-icon-v1.png
+    - assets/search-beer-icon-v2.png
+    - assets/stats-button-icon-v1.png
+    - assets/top-title-background-v1.png
+    - assets/bottom-section-background-v1.png
+    - assets/pint-dex-title-logo-v1.png
+    - assets/count-background-1-v1.png
+    - assets/count-background-2-v1.png
+    - assets/count-background-3-v1.png
+    - assets/tracked-green.png
+    - assets/star-purple.png
+    - assets/green-heart.png
+    - assets/lightning-purple.png
+    - assets/lightning-green.png
+    - assets/favorites-not-v1.png
+    - assets/favorites-yes-v1.png
+    - assets/main-background-v2.png
+    - assets/cement-grey-background-v1.png
+    - assets/cards/shared/base-board-v12.png
+    - assets/cards/shared/base-board-v15.png
+    - assets/cards/shared/rectangle-photoframev2.png
+    - assets/cards/sour/style-banner.png
+    - assets/cards/sour/fallback-art.png
+    - assets/back-card/purple-banner-wood-v1.png
+    - assets/back-card/title-banner-green1.png
+    - assets/back-card/paper-background1.png
+    - assets/back-card/paper-background-lined1.png
+    - assets/back-card/last-drank-background.png
+    - assets/back-card/beer-mug-purple-filled.png
+    - assets/back-card/beer-mug-grey-empty.png
+    - assets/back-card/green-clock.png
+    - assets/flavor-profiles/banana.png
+    - assets/flavor-profiles/biscuit.png
+    - assets/flavor-profiles/bready.png
+    - assets/flavor-profiles/caramel.png
+    - assets/flavor-profiles/cherry.png
+    - assets/flavor-profiles/chocolate.png
+    - assets/flavor-profiles/citrus.png
+    - assets/flavor-profiles/coconut.png
+    - assets/flavor-profiles/coffee.png
+    - assets/flavor-profiles/earthy.png
+    - assets/flavor-profiles/floral.png
+    - assets/flavor-profiles/fruity.png
+    - assets/flavor-profiles/herbal.png
+    - assets/flavor-profiles/honey.png
+    - assets/flavor-profiles/hop.png
+    - assets/flavor-profiles/oak.png
+    - assets/flavor-profiles/peanut.png
+    - assets/flavor-profiles/pine.png
+    - assets/flavor-profiles/smokey.png
+    - assets/flavor-profiles/spicy.png
+    - assets/flavor-profiles/tart.png
+    - assets/flavor-profiles/tropical.png
+    - assets/flavor-profiles/vanilla.png
+    - assets/flavor-profiles/wheat.png
+    - assets/ui/banner-green.png
+    - assets/ui/banner-purple.png
+    - assets/ui/divider.png
+    - assets/ui/icon-add-green.png
+    - assets/ui/icon-add-purple.png
+    - assets/ui/icon-calendar-green.png
+    - assets/ui/icon-calendar-purple.png
+    - assets/ui/icon-camera-green.png
+    - assets/ui/icon-camera-purple.png
+    - assets/ui/icon-clock-green.png
+    - assets/ui/icon-clock-purple.png
+    - assets/ui/icon-close-green.png
+    - assets/ui/icon-close-purple.png
+    - assets/ui/icon-download-green.png
+    - assets/ui/icon-download-purple.png
+    - assets/ui/icon-drink-green.png
+    - assets/ui/icon-drink-purple.png
+    - assets/ui/icon-edit-green.png
+    - assets/ui/icon-edit-purple.png
+    - assets/ui/icon-gallery-green.png
+    - assets/ui/icon-gallery-purple.png
+    - assets/ui/icon-save-green.png
+    - assets/ui/icon-save-purple.png
+    - assets/ui/icon-trophy-green.png
+    - assets/ui/icon-trophy-purple.png
+    - assets/ui/icon-tune-green.png
+    - assets/ui/icon-tune-purple.png
+    - assets/ui/icon-upload-green.png
+    - assets/ui/icon-upload-purple.png
+    - assets/ui/panel-fill.png
+    - assets/ui/panel-frame-green.png
+    - assets/ui/panel-frame-purple.png
 
-  # An image asset can refer to one or more resolution-specific "variants", see
-  # https://flutter.dev/to/resolution-aware-images
+  fonts:
+    - family: Special Elite
+      fonts:
+        - asset: assets/fonts/Special_Elite/SpecialElite-Regular.ttf
 
-  # For details regarding adding assets from package dependencies, see
-  # https://flutter.dev/to/asset-from-package
-
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
-  #
-  # For details regarding fonts from package dependencies,
+    - family: Black Ops One
+      fonts:
+        - asset: assets/fonts/Black_Ops_One/BlackOpsOne-Regular.ttf
   # see https://flutter.dev/to/font-from-package

@@ -5,7 +5,9 @@ import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
+import 'package:beer_tracker/utils/formatting.dart';
 import 'package:flutter/material.dart';
 
 class BeerDetailPage extends StatelessWidget {
@@ -29,12 +31,12 @@ class BeerDetailPage extends StatelessWidget {
           );
         }
 
-        final scheme = Theme.of(context).colorScheme;
         final image = beer.imagePath.isEmpty ? null : File(beer.imagePath);
         final recentDrinks = beer.drinkHistory.reversed.take(5).toList();
         final olderDrinks = beer.drinkHistory.reversed.skip(5).toList();
 
           return Scaffold(
+            backgroundColor: const Color(0xFF0D0806),
             floatingActionButton: FloatingActionButton.extended(
               onPressed: () => _recordDrink(context, beer),
               icon: const Icon(Icons.local_drink_rounded),
@@ -46,7 +48,7 @@ class BeerDetailPage extends StatelessWidget {
                   expandedHeight: isPhoneLayout ? 250 : 340,
                   pinned: true,
                   stretch: true,
-                  backgroundColor: scheme.surface,
+                  backgroundColor: const Color(0xFF20140D),
                 actions: [
                   if (image != null)
                     IconButton(
@@ -65,7 +67,7 @@ class BeerDetailPage extends StatelessWidget {
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
-                      builder: (context) => BeerEditorSheet(repository: repository, initial: beer),
+                      builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
                     ),
                     icon: const Icon(Icons.edit_rounded),
                   ),
@@ -76,12 +78,12 @@ class BeerDetailPage extends StatelessWidget {
                       ? Container(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [scheme.primary, scheme.tertiary],
+                              colors: const [Color(0xFF4C2F1D), Color(0xFF21140C)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                           ),
-                          child: const Center(child: Icon(Icons.sports_bar_rounded, size: 96, color: Colors.white70)),
+                          child: const Center(child: _DetailMedallion(size: 108)),
                         )
                       : GestureDetector(
                           onTap: () => showImagePreview(context, image.path, title: beer.title),
@@ -108,7 +110,18 @@ class BeerDetailPage extends StatelessWidget {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate(
                     [
-                      _OverviewCard(beer: beer, compact: isPhoneLayout),
+                      BeerLabelCard(
+                        beer: beer,
+                        frontOnly: false,
+                        onToggleFavorite: () => repository.toggleFavorite(beer.id),
+                        onEdit: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
+                        ),
+                        onDrink: () => _recordDrink(context, beer),
+                      ),
                       SizedBox(height: isPhoneLayout ? 14 : 18),
                       _SectionTitle('Ratings'),
                       const SizedBox(height: 12),
@@ -128,7 +141,7 @@ class BeerDetailPage extends StatelessWidget {
                         SizedBox(height: isPhoneLayout ? 10 : 12),
                         _InfoCard(title: 'Purchase type', value: beer.purchaseLocationType.label, compact: isPhoneLayout),
                         SizedBox(height: isPhoneLayout ? 10 : 12),
-                        _InfoCard(title: 'Price per unit', value: _money(beer.pricePerUnit), compact: isPhoneLayout),
+                        _InfoCard(title: 'Price per unit', value: formatMoney(beer.pricePerUnit), compact: isPhoneLayout),
                         if (settings.showAdvancedBeerInfo) ...[
                           SizedBox(height: isPhoneLayout ? 14 : 18),
                           _SectionTitle('Beer details'),
@@ -136,6 +149,8 @@ class BeerDetailPage extends StatelessWidget {
                           _InfoCard(title: 'Style', value: beer.style, compact: isPhoneLayout),
                           SizedBox(height: isPhoneLayout ? 10 : 12),
                           _InfoCard(title: 'ABV', value: beer.abv == null ? '' : '${beer.abv!.toStringAsFixed(1)}%', compact: isPhoneLayout),
+                          SizedBox(height: isPhoneLayout ? 10 : 12),
+                          _InfoCard(title: 'IBU', value: beer.ibu == null ? '' : beer.ibu!.toStringAsFixed(0), compact: isPhoneLayout),
                         ],
                        if (settings.showPurchaseDetails) ...[
                          SizedBox(height: isPhoneLayout ? 14 : 18),
@@ -145,11 +160,11 @@ class BeerDetailPage extends StatelessWidget {
                           tilePadding: EdgeInsets.zero,
                           childrenPadding: const EdgeInsets.only(bottom: 8),
                           title: const Text('More purchase details'),
-                          subtitle: Text(beer.purchaseDate == null ? 'No purchase date saved' : _formatDate(context, beer.purchaseDate)),
+                           subtitle: Text(beer.purchaseDate == null ? 'No purchase date saved' : formatDate(context, beer.purchaseDate)),
                           children: [
-                             _InfoCard(title: 'Total cost', value: _money(beer.totalCost), compact: isPhoneLayout),
+                             _InfoCard(title: 'Total cost', value: formatMoney(beer.totalCost), compact: isPhoneLayout),
                              const SizedBox(height: 12),
-                             _InfoCard(title: 'Purchase date', value: _formatDate(context, beer.purchaseDate), compact: isPhoneLayout),
+                             _InfoCard(title: 'Purchase date', value: formatDate(context, beer.purchaseDate), compact: isPhoneLayout),
                           ],
                         ),
                       ],
@@ -160,7 +175,7 @@ class BeerDetailPage extends StatelessWidget {
                        SizedBox(height: isPhoneLayout ? 10 : 12),
                        _InfoCard(title: 'Times drunk', value: beer.timesDrunk.toString(), compact: isPhoneLayout),
                        SizedBox(height: isPhoneLayout ? 10 : 12),
-                       _InfoCard(title: 'Last drank', value: beer.lastDrank == null ? 'Not set' : _formatDateTime(context, beer.lastDrank!), compact: isPhoneLayout),
+                       _InfoCard(title: 'Last drank', value: beer.lastDrank == null ? 'Not set' : formatDateTime(context, beer.lastDrank!), compact: isPhoneLayout),
                        if (settings.showDrinkHistory) ...[
                          SizedBox(height: isPhoneLayout ? 10 : 12),
                          if (beer.drinkHistory.isEmpty)
@@ -234,58 +249,6 @@ class BeerDetailPage extends StatelessWidget {
   }
 }
 
-class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.beer, required this.compact});
-
-  final BeerEntry beer;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.all(compact ? 14 : 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [scheme.primaryContainer, scheme.secondaryContainer]),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  beer.title,
-                  maxLines: compact ? 2 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: (compact ? Theme.of(context).textTheme.titleLarge : Theme.of(context).textTheme.headlineSmall)
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-              ),
-              if (beer.favorite) const Icon(Icons.favorite_rounded),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(beer.type.label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: compact ? 15 : null)),
-          const SizedBox(height: 12),
-          BeerBottleRating(value: beer.overallRating, onChanged: (_) {}, size: compact ? 22 : 26, spacing: compact ? 4 : 6),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-               _Pill(label: '${beer.timesDrunk} drinks', compact: compact),
-               _Pill(label: beer.lastDrank == null ? 'Never drank' : 'Last drank ${_formatDateTime(context, beer.lastDrank!)}', compact: compact),
-                if (beer.purchaseLocation.isNotEmpty) _Pill(label: beer.purchaseLocation, compact: compact),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text);
 
@@ -306,12 +269,12 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        color: const Color(0xFF19120E),
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFF5A4028)),
       ),
       child: Row(
         children: [
@@ -334,20 +297,20 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.44),
+        color: const Color(0xFF18110D),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF5A4028)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: compact ? 12 : null)),
           const SizedBox(height: 6),
-          Text(value.isEmpty ? 'Not set' : value, maxLines: compact ? 2 : null, overflow: TextOverflow.ellipsis),
+          Text(value.isEmpty ? 'Not set' : value, maxLines: compact ? 2 : null, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: const Color(0xFFE5D7BC), height: 1.25)),
         ],
       ),
     );
@@ -362,18 +325,18 @@ class _DrinkHistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.44),
+        color: const Color(0xFF18110D),
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF5A4028)),
       ),
       child: Row(
         children: [
           const Icon(Icons.history_rounded),
           const SizedBox(width: 12),
-          Expanded(child: Text(_formatDateTime(context, when))),
+          Expanded(child: Text(formatDateTime(context, when))),
           IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline_rounded)),
         ],
       ),
@@ -386,49 +349,40 @@ class _EmptyHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.38),
+        color: const Color(0xFF18110D),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF5A4028)),
       ),
       child: const Text('No drink history yet.'),
     );
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, this.compact = false});
+class _DetailMedallion extends StatelessWidget {
+  const _DetailMedallion({required this.size});
 
-  final String label;
-  final bool compact;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12, vertical: compact ? 6 : 8),
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.18),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.24),
-        borderRadius: BorderRadius.circular(999),
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(colors: [Color(0xFFBB8A46), Color(0xFF6A4524)]),
+        border: Border.all(color: const Color(0xFFF3D49A), width: 1.4),
       ),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Container(
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF24160E)),
+        padding: EdgeInsets.all(size * 0.12),
+        child: Image.asset('assets/beer-icon.png', fit: BoxFit.contain, cacheWidth: 150),
+      ),
     );
   }
-}
-
-String _money(double? value) => value == null ? '' : '\$${value.toStringAsFixed(2)}';
-
-String _formatDate(BuildContext context, DateTime? value) {
-  if (value == null) {
-    return 'Not set';
-  }
-  return MaterialLocalizations.of(context).formatMediumDate(value);
-}
-
-String _formatDateTime(BuildContext context, DateTime value) {
-  final localizations = MaterialLocalizations.of(context);
-  return '${localizations.formatMediumDate(value)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(value))}';
 }

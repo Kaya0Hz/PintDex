@@ -50,6 +50,9 @@ class BeerRepository extends ChangeNotifier {
       id: existing?.id ?? _createId(),
       title: draft.title.trim().isEmpty ? 'Untitled beer' : draft.title.trim(),
       imagePath: imagePath ?? existing?.imagePath ?? '',
+      imageScale: draft.imageScale,
+      imageOffsetX: draft.imageOffsetX,
+      imageOffsetY: draft.imageOffsetY,
       type: draft.type,
       sweetnessRating: draft.sweetnessRating,
       bitternessRating: draft.bitternessRating,
@@ -59,14 +62,17 @@ class BeerRepository extends ChangeNotifier {
       brewery: draft.brewery.trim(),
       style: draft.style.trim(),
       abv: draft.abv,
+      ibu: draft.ibu,
       notes: draft.notes.trim(),
+      flavorProfiles: draft.flavorProfiles,
       purchaseLocationType: draft.purchaseLocationType,
       purchaseLocation: draft.purchaseLocation.trim(),
       purchaseDate: draft.purchaseDate,
+      productFormat: draft.productFormat,
       pricePerUnit: draft.pricePerUnit,
       totalCost: draft.totalCost,
       favorite: existing?.favorite ?? false,
-      drinkHistory: existing?.drinkHistory ?? <DateTime>[],
+      drinkHistory: existing?.drinkHistory ?? <DateTime>[DateTime.now()],
       createdAt: existing?.createdAt ?? DateTime.now(),
     );
 
@@ -74,14 +80,6 @@ class BeerRepository extends ChangeNotifier {
       _entries.removeWhere((item) => item.id == existing.id);
     }
 
-    _entries.add(entry);
-    _entries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await _persist();
-    notifyListeners();
-  }
-
-  Future<void> replaceBeer(BeerEntry entry) async {
-    _entries.removeWhere((item) => item.id == entry.id);
     _entries.add(entry);
     _entries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     await _persist();
@@ -121,12 +119,6 @@ class BeerRepository extends ChangeNotifier {
       drinkHistory: _entries[index].drinkHistory.where((item) => item != when).toList(),
     );
     _entries[index] = updated;
-    await _persist();
-    notifyListeners();
-  }
-
-  Future<void> deleteBeer(String id) async {
-    _entries.removeWhere((item) => item.id == id);
     await _persist();
     notifyListeners();
   }
@@ -200,6 +192,9 @@ class BeerDraft {
   const BeerDraft({
     required this.title,
     required this.type,
+    required this.imageScale,
+    required this.imageOffsetX,
+    required this.imageOffsetY,
     required this.sweetnessRating,
     required this.bitternessRating,
     required this.bodyRating,
@@ -208,10 +203,13 @@ class BeerDraft {
     required this.brewery,
     required this.style,
     required this.abv,
+    required this.ibu,
     required this.notes,
+    required this.flavorProfiles,
     required this.purchaseLocationType,
     required this.purchaseLocation,
     required this.purchaseDate,
+    required this.productFormat,
     required this.pricePerUnit,
     required this.totalCost,
     this.image,
@@ -219,6 +217,9 @@ class BeerDraft {
 
   final String title;
   final BeerType type;
+  final double imageScale;
+  final double imageOffsetX;
+  final double imageOffsetY;
   final int sweetnessRating;
   final int bitternessRating;
   final int bodyRating;
@@ -227,10 +228,13 @@ class BeerDraft {
   final String brewery;
   final String style;
   final double? abv;
+  final double? ibu;
   final String notes;
+  final List<String> flavorProfiles;
   final PurchaseLocationType purchaseLocationType;
   final String purchaseLocation;
   final DateTime? purchaseDate;
+  final ProductFormat productFormat;
   final double? pricePerUnit;
   final double? totalCost;
   final XFile? image;

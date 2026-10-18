@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/screens/beer_detail_page.dart';
@@ -7,8 +6,10 @@ import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/screens/stats_page.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/services/app_settings.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
+import 'package:beer_tracker/utils/formatting.dart';
 import 'package:flutter/material.dart';
 
 Future<void> main() async {
@@ -56,6 +57,8 @@ class BeerTrackerApp extends StatelessWidget {
 
 enum BeerSortMode { title, best, oldest }
 
+enum _HomeDestination { shelf, favorites, search, stats }
+
 const List<String> _heroSlogans = [
   'One shelf to rule them all.',
   'Because beer deserves paperwork.',
@@ -101,6 +104,8 @@ class _BeerHomePageState extends State<BeerHomePage> {
   late Set<BeerType> _selectedTypes;
   late String _searchQuery;
   late bool _favoritesOnly;
+  _HomeDestination _destination = _HomeDestination.shelf;
+  String? _selectedBeerId;
   bool _featureLogChecked = false;
 
   @override
@@ -122,8 +127,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isPhoneLayout = MediaQuery.sizeOf(context).width < 700;
+    final isPhoneLayout = MediaQuery.sizeOf(context).width < 980;
     final currentSlogan = _heroSlogans[widget.settings.heroSloganIndex % _heroSlogans.length];
 
     return AnimatedBuilder(
@@ -134,191 +138,463 @@ class _BeerHomePageState extends State<BeerHomePage> {
         );
         final hasAnyEntries = widget.repository.entries.isNotEmpty;
         final favorites = widget.repository.entries.where((beer) => beer.favorite).length;
-        final average = beers.isEmpty
-            ? 0.0
-            : beers.map((beer) => beer.overallRating).reduce((a, b) => a + b) / beers.length;
+        final drinks = beers.fold<int>(0, (sum, beer) => sum + beer.timesDrunk);
+        BeerEntry? selectedBeer;
+        for (final beer in beers) {
+          if (beer.id == _selectedBeerId) {
+            selectedBeer = beer;
+            break;
+          }
+        }
+
+        final favoriteBeers = _sortedBeers(widget.repository.entries.where((beer) => beer.favorite).toList());
 
         return Scaffold(
           body: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF1A1210), Color(0xFF0E0B0A)],
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: ResizeImage(const AssetImage('assets/cement-grey-background-v1.png'), width: 1000),
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
               ),
             ),
             child: SafeArea(
-              child: CustomScrollView(
-                slivers: [
-                  SliverAppBar(
-                    pinned: true,
-                    backgroundColor: Colors.transparent,
-                    surfaceTintColor: Colors.transparent,
-                    leading: const Padding(
-                      padding: EdgeInsets.only(left: 16, top: 10, bottom: 10),
-                      child: PintDexMark(size: 36),
-                    ),
-                    leadingWidth: 60,
-                    titleSpacing: 0,
-                    toolbarHeight: isPhoneLayout ? 72 : 56,
-                    title: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('PintDex'),
-                        Text(
-                          currentSlogan,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                    actions: [
-                      IconButton(
-                        tooltip: 'Stats',
-                        onPressed: _openStats,
-                        icon: const Icon(Icons.bar_chart_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Settings',
-                        onPressed: _openSettings,
-                        icon: const Icon(Icons.settings_rounded),
-                      ),
-                    ],
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _HeroCard(
-                            total: beers.length,
-                            average: average,
-                            favorites: favorites,
-                            favoritesOnly: _favoritesOnly,
-                            onFavoritesTap: favorites == 0
-                                ? null
-                                : () {
-                                    final nextValue = !_favoritesOnly;
-                                    setState(() => _favoritesOnly = nextValue);
-                                    widget.settings.setShowFavoritesOnlyOnHome(nextValue);
-                                  },
-                          ),
-                          const SizedBox(height: 16),
-                          if (widget.settings.showHomeTips) ...[
-                            const _TipsStrip(),
-                            const SizedBox(height: 14),
-                          ],
-                          if (_favoritesOnly) ...[
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                onPressed: () {
-                                  setState(() => _favoritesOnly = false);
-                                  widget.settings.setShowFavoritesOnlyOnHome(false);
-                                },
-                                icon: const Icon(Icons.favorite_border_rounded),
-                                label: const Text('Showing favorites only'),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton.tonalIcon(
-                                  onPressed: _openSearchSheet,
-                                  icon: const Icon(Icons.search_rounded),
-                                  label: const Text('Search'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: FilledButton.tonalIcon(
-                                  onPressed: _openControlsSheet,
-                                  icon: const Icon(Icons.tune_rounded),
-                                  label: const Text('Filter'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_searchQuery.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: InputChip(
-                                label: Text('Search: $_searchQuery'),
-                                onDeleted: () {
-                                  _searchController.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          Text(
-                            !hasAnyEntries
-                                ? 'No beers yet. Add your first label photo.'
-                                : beers.isEmpty
-                                    ? 'No beers match your filters.'
-                                    : '${beers.length} beers tracked',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (!hasAnyEntries)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: _EmptyState(onAdd: _openEditor),
-                      ),
-                    )
-                  else if (beers.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: _FilteredEmptyState(
-                          onClear: _clearFilters,
-                          query: _searchQuery,
-                          selectedTypes: _selectedTypes,
-                        ),
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-                      sliver: SliverList.separated(
-                        itemCount: beers.length,
-                        separatorBuilder: (context, index) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) => BeerCard(
-                          key: ValueKey(beers[index].id),
-                          beer: beers[index],
-                          dense: isPhoneLayout,
-                          onTap: () => _openDetails(beers[index]),
-                          onDrink: () => _drinkBeer(beers[index]),
-                          onEdit: () => _openEditor(existing: beers[index]),
-                        ),
-                      ),
-                    ),
-                ],
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+                child: _buildDestinationBody(
+                  context,
+                  destination: _destination,
+                  isPhoneLayout: isPhoneLayout,
+                  currentSlogan: currentSlogan,
+                  shelfBeers: beers,
+                  favoriteBeers: favoriteBeers,
+                  hasAnyEntries: hasAnyEntries,
+                  favorites: favorites,
+                  drinks: drinks,
+                  selectedBeer: selectedBeer,
+                ),
               ),
             ),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _openEditor,
-            icon: const Icon(Icons.add_photo_alternate_rounded),
-            label: const Text('Add beer'),
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: ResizeImage(const AssetImage('assets/cement-grey-background-v1.png'), width: 1000),
+                fit: BoxFit.cover,
+                alignment: Alignment.bottomCenter,
+              ),
+            ),
+            child: _BottomBar(
+              destination: _destination,
+              onSelect: (destination) => setState(() => _destination = destination),
+              onAddBeer: _openEditor,
+            ),
           ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
         );
       },
+    );
+  }
+
+  Widget _buildDestinationBody(
+    BuildContext context, {
+    required _HomeDestination destination,
+    required bool isPhoneLayout,
+    required String currentSlogan,
+    required List<BeerEntry> shelfBeers,
+    required List<BeerEntry> favoriteBeers,
+    required bool hasAnyEntries,
+    required int favorites,
+    required int drinks,
+    required BeerEntry? selectedBeer,
+  }) {
+    switch (destination) {
+      case _HomeDestination.shelf:
+        return isPhoneLayout
+            ? _buildPhoneLayout(
+                context,
+                currentSlogan: currentSlogan,
+                beers: shelfBeers,
+                hasAnyEntries: hasAnyEntries,
+                favorites: favorites,
+                drinks: drinks,
+              )
+            : _buildDesktopLayout(
+                context,
+                currentSlogan: currentSlogan,
+                beers: shelfBeers,
+                hasAnyEntries: hasAnyEntries,
+                favorites: favorites,
+                drinks: drinks,
+                selectedBeer: selectedBeer,
+              );
+      case _HomeDestination.favorites:
+        return _buildCollectionPage(
+          context,
+          title: 'Favorites',
+          subtitle: favoriteBeers.isEmpty ? 'Mark beers with the favorite heart to keep them here.' : 'Sorted by your current shelf rating.',
+          beers: favoriteBeers,
+          emptyState: const _SimpleEmptyState(
+            title: 'No favorites yet',
+            subtitle: 'Tap the favorite heart on a label to pin it here.',
+          ),
+        );
+      case _HomeDestination.search:
+        return _buildSearchPage(context);
+      case _HomeDestination.stats:
+        return StatsContent(repository: widget.repository);
+    }
+  }
+
+  Widget _buildPhoneLayout(
+    BuildContext context, {
+    required String currentSlogan,
+    required List<BeerEntry> beers,
+    required bool hasAnyEntries,
+    required int favorites,
+    required int drinks,
+  }) {
+    return CustomScrollView(
+      slivers: [
+        _buildHomeMasthead(
+          context,
+          currentSlogan: currentSlogan,
+          beers: beers,
+          hasAnyEntries: hasAnyEntries,
+          favorites: favorites,
+          drinks: drinks,
+          showDeskHint: false,
+        ),
+        if (!hasAnyEntries)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: _EmptyState(onAdd: _openEditor),
+            ),
+          )
+        else if (beers.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+                child: _FilteredEmptyState(
+                  onClear: _clearFilters,
+                  query: _searchQuery,
+                  selectedTypes: _selectedTypes,
+                ),
+              ),
+            )
+        else
+          _buildShelfList(beers, dense: true, selectable: false),
+      ],
+    );
+  }
+
+  Widget _buildDesktopLayout(
+    BuildContext context, {
+    required String currentSlogan,
+    required List<BeerEntry> beers,
+    required bool hasAnyEntries,
+    required int favorites,
+    required int drinks,
+    required BeerEntry? selectedBeer,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(5, 5, 5, 20),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 11,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: CustomScrollView(
+                  slivers: [
+                    _buildHomeMasthead(
+                      context,
+                      currentSlogan: currentSlogan,
+                      beers: beers,
+                      hasAnyEntries: hasAnyEntries,
+                      favorites: favorites,
+                      drinks: drinks,
+                      showDeskHint: true,
+                    ),
+                    if (!hasAnyEntries)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: _EmptyState(onAdd: _openEditor),
+                        ),
+                      )
+                    else if (beers.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: _FilteredEmptyState(
+                            onClear: _clearFilters,
+                            query: _searchQuery,
+                            selectedTypes: _selectedTypes,
+                          ),
+                        ),
+                      )
+                    else
+                      _buildShelfList(beers, dense: false, selectable: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            flex: 8,
+            child: selectedBeer == null
+                ? _DesktopShelfSummary(
+                    beers: widget.repository.entries,
+                    filteredCount: beers.length,
+                    searchQuery: _searchQuery,
+                    selectedTypes: _selectedTypes,
+                    onOpenStats: _openStats,
+                  )
+                : _DesktopBeerPane(
+                    beer: selectedBeer,
+                    onClear: () => setState(() => _selectedBeerId = null),
+                    onOpenDetails: () => _openDetails(selectedBeer),
+                    onDrink: () => _drinkBeer(selectedBeer),
+                    onEdit: () => _openEditor(existing: selectedBeer),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCollectionPage(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required List<BeerEntry> beers,
+    required Widget emptyState,
+  }) {
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                Text(subtitle, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ),
+        if (beers.isEmpty)
+          SliverFillRemaining(hasScrollBody: false, child: Padding(padding: const EdgeInsets.all(20), child: emptyState))
+        else
+          _buildShelfList(beers, dense: MediaQuery.sizeOf(context).width < 980, selectable: false),
+      ],
+    );
+  }
+
+  Widget _buildSearchPage(BuildContext context) {
+    final searchBeers = _sortedBeers(widget.repository.entries.where((beer) {
+      final matchesType = _selectedTypes.isEmpty || _selectedTypes.contains(beer.type);
+      if (!matchesType) return false;
+      final query = _searchQuery.trim().toLowerCase();
+      if (query.isEmpty) return true;
+      final haystack = [beer.title, beer.type.label, beer.brewery, beer.style, beer.notes, beer.purchaseLocation, beer.abv?.toStringAsFixed(1) ?? '', beer.pricePerUnit?.toStringAsFixed(2) ?? '', beer.totalCost?.toStringAsFixed(2) ?? '']
+          .join(' ')
+          .toLowerCase();
+      return haystack.contains(query);
+    }).toList());
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Search', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: const InputDecoration(
+                    hintText: 'Name, brewery, notes, location',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _openControlsSheet,
+                        icon: const Icon(Icons.tune_rounded),
+                        label: const Text('Filters'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _searchQuery.isEmpty && _selectedTypes.isEmpty ? null : _clearFilters,
+                        icon: const Icon(Icons.clear_rounded),
+                        label: const Text('Clear'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_selectedTypes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [for (final type in _selectedTypes) Chip(label: Text(type.label))],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (searchBeers.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: _SimpleEmptyState(title: 'No search results', subtitle: 'Try another keyword or loosen the filters.'),
+            ),
+          )
+        else
+          _buildShelfList(searchBeers, dense: MediaQuery.sizeOf(context).width < 980, selectable: false),
+      ],
+    );
+  }
+
+  SliverPadding _buildShelfList(List<BeerEntry> beers, {required bool dense, required bool selectable}) {
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) {
+          final crossAxisCount = constraints.crossAxisExtent < 320 ? 1 : widget.settings.homeShelfColumns;
+          return SliverGrid(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => BeerCard(
+                key: ValueKey(beers[index].id),
+                beer: beers[index],
+                dense: dense || crossAxisCount == 1,
+                selected: selectable && beers[index].id == _selectedBeerId,
+                onTap: selectable ? () => setState(() => _selectedBeerId = beers[index].id) : () => _openDetails(beers[index]),
+                onDrink: () => _drinkBeer(beers[index]),
+                onEdit: () => _openEditor(existing: beers[index]),
+                onToggleFavorite: () => widget.repository.toggleFavorite(beers[index].id),
+              ),
+              childCount: beers.length,
+            ),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              mainAxisSpacing: 18,
+              crossAxisSpacing: 18,
+              childAspectRatio: 420 / 700,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  SliverToBoxAdapter _buildHomeMasthead(
+    BuildContext context, {
+    required String currentSlogan,
+    required List<BeerEntry> beers,
+    required bool hasAnyEntries,
+    required int favorites,
+    required int drinks,
+    required bool showDeskHint,
+  }) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TitleBackgroundHeader(
+              slogan: currentSlogan,
+              total: beers.length,
+              drinks: drinks,
+              favorites: favorites,
+              favoritesOnly: _favoritesOnly,
+              onOpenSettings: _openSettings,
+              onFavoritesTap: favorites == 0
+                  ? null
+                  : () {
+                      final nextValue = !_favoritesOnly;
+                      setState(() => _favoritesOnly = nextValue);
+                      widget.settings.setShowFavoritesOnlyOnHome(nextValue);
+                    },
+            ),
+            const SizedBox(height: 0),
+            if (showDeskHint && hasAnyEntries && beers.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF21160F),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF6F5331)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.view_week_rounded, color: Color(0xFFD1A14A)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Desktop shelf mode: pick a beer on the left to load its details on the right.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: const Color(0xFFE7D2AD)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (_searchQuery.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _FilterTag(
+                label: 'Search: $_searchQuery',
+                onDeleted: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
+              ),
+            ],
+            if (_favoritesOnly) ...[
+              const SizedBox(height: 10),
+              _FilterTag(
+                label: 'Favorites only',
+                onDeleted: () {
+                  setState(() => _favoritesOnly = false);
+                  widget.settings.setShowFavoritesOnlyOnHome(false);
+                },
+              ),
+            ],
+            if (widget.settings.showHomeTips) ...[
+              const SizedBox(height: 14),
+              const _TipsStrip(),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -381,7 +657,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => BeerEditorSheet(repository: widget.repository, initial: existing),
+      builder: (context) => BeerEditorSheet(repository: widget.repository, settings: widget.settings, initial: existing),
     );
   }
 
@@ -391,15 +667,15 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
   }
 
-  Future<void> _openSettings() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => SettingsPage(repository: widget.repository, settings: widget.settings)),
-    );
-  }
-
   Future<void> _openStats() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => StatsPage(repository: widget.repository)),
+    );
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => SettingsPage(repository: widget.repository, settings: widget.settings)),
     );
   }
 
@@ -420,42 +696,6 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
   Future<void> _drinkBeer(BeerEntry beer) async {
     await widget.repository.recordDrink(beer.id);
-  }
-
-  Future<void> _openSearchSheet() async {
-    final controller = TextEditingController(text: _searchQuery);
-    final query = await showDialog<String?>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Search beers'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            hintText: 'Name, brewery, location, notes',
-            prefixIcon: Icon(Icons.search_rounded),
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              controller.clear();
-              Navigator.of(context).pop('');
-            },
-            child: const Text('Clear'),
-          ),
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(controller.text.trim()), child: const Text('Apply')),
-        ],
-      ),
-    );
-
-    controller.dispose();
-    if (query != null) {
-      setState(() => _searchQuery = query);
-    }
   }
 
   Future<void> _openControlsSheet() async {
@@ -480,443 +720,32 @@ class _BeerHomePageState extends State<BeerHomePage> {
 }
 
 class BeerCard extends StatefulWidget {
-  const BeerCard({super.key, required this.beer, required this.dense, required this.onTap, required this.onDrink, required this.onEdit});
+  const BeerCard({super.key, required this.beer, required this.dense, required this.selected, required this.onTap, required this.onDrink, required this.onEdit, this.onToggleFavorite});
 
   final BeerEntry beer;
   final bool dense;
+  final bool selected;
   final VoidCallback onTap;
   final Future<void> Function() onDrink;
   final VoidCallback onEdit;
+  final VoidCallback? onToggleFavorite;
 
   @override
   State<BeerCard> createState() => _BeerCardState();
 }
 
 class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin {
-  late final AnimationController _drinkController;
-  bool _drinking = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _drinkController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-  }
-
-  @override
-  void dispose() {
-    _drinkController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleLongPress() async {
-    if (_drinking) {
-      return;
-    }
-
-    setState(() => _drinking = true);
-    try {
-      await _drinkController.forward(from: 0);
-      await widget.onDrink();
-    } finally {
-      if (mounted) {
-        setState(() => _drinking = false);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final ratingColor = _ratingColor(widget.beer.overallRating);
-
-    return Material(
-      borderRadius: BorderRadius.circular(26),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          InkWell(
-            onTap: widget.onTap,
-            onLongPress: _handleLongPress,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [ratingColor.withValues(alpha: 0.48), scheme.surfaceContainerHighest.withValues(alpha: 0.92)],
-                ),
-              ),
-              child: _ListCardBody(beer: widget.beer, scheme: scheme, onEdit: widget.onEdit, context: context, dense: widget.dense),
-              ),
-            ),
-          if (_drinking || _drinkController.isAnimating)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _drinkController,
-                  builder: (context, _) {
-                    return _DrinkFillOverlay(progress: Curves.easeOutCubic.transform(_drinkController.value));
-                  },
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ListCardBody extends StatelessWidget {
-  const _ListCardBody({required this.beer, required this.scheme, required this.onEdit, required this.context, required this.dense});
-
-  final BeerEntry beer;
-  final ColorScheme scheme;
-  final VoidCallback onEdit;
-  final BuildContext context;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext _) {
-    return SizedBox(
-      height: dense ? 176 : 220,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: dense ? 84 : 110,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (beer.imagePath.isNotEmpty)
-                  Image.file(File(beer.imagePath), fit: BoxFit.cover)
-                else
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [scheme.primaryContainer, scheme.secondaryContainer],
-                      ),
-                    ),
-                    child: const Center(child: Icon(Icons.sports_bar_rounded, size: 36)),
-                  ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black.withValues(alpha: 0.72)],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(dense ? 10 : 12, dense ? 8 : 10, dense ? 10 : 12, dense ? 6 : 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (beer.favorite)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(999)),
-                        child: const Icon(Icons.favorite_rounded, size: 12, color: Colors.white),
-                      ),
-                    ),
-                  if (beer.favorite) const SizedBox(height: 4),
-                  Text(
-                    beer.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: dense ? 14.5 : 15.5),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    beer.type.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: dense ? 4 : 6),
-                  _RatingSummary(
-                    overall: beer.overallRating,
-                    sweetness: beer.sweetnessRating,
-                    bitterness: beer.bitternessRating,
-                    body: beer.bodyRating,
-                    acidity: beer.acidityRating,
-                    dense: dense,
-                  ),
-                  SizedBox(height: dense ? 2 : 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${beer.createdAt.day}/${beer.createdAt.month}/${beer.createdAt.year}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ),
-                      IconButton(onPressed: onEdit, icon: const Icon(Icons.edit_rounded), visualDensity: VisualDensity.compact),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DrinkFillOverlay extends StatelessWidget {
-  const _DrinkFillOverlay({required this.progress});
-
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      color: Colors.black.withValues(alpha: 0.12 * progress),
-      child: Center(
-        child: SizedBox(
-          width: 122,
-          height: 168,
-          child: CustomPaint(
-            painter: _BeerGlassPainter(
-              progress: progress,
-              fillColor: scheme.tertiary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BeerGlassPainter extends CustomPainter {
-  const _BeerGlassPainter({required this.progress, required this.fillColor});
-
-  final double progress;
-  final Color fillColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final glassPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.82);
-
-    final liquidPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = fillColor.withValues(alpha: 0.88);
-
-    final foamPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = Colors.white.withValues(alpha: 0.92);
-
-    final shadowPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = Colors.black.withValues(alpha: 0.14);
-
-    final left = size.width * 0.22;
-    final right = size.width * 0.70;
-    final top = size.height * 0.12;
-    final bottom = size.height * 0.90;
-    final centerX = size.width * 0.46;
-
-    final glassPath = Path()
-      ..moveTo(left, top)
-      ..lineTo(right, top)
-      ..lineTo(size.width * 0.62, bottom)
-      ..lineTo(size.width * 0.30, bottom)
-      ..close();
-
-    final fillTop = ui.lerpDouble(bottom - 8, top + 18, progress.clamp(0.0, 1.0))!;
-    final fillPath = Path()
-      ..moveTo(left + 12, bottom - 8)
-      ..lineTo(right - 12, bottom - 8)
-      ..lineTo(size.width * 0.58, fillTop)
-      ..lineTo(size.width * 0.34, fillTop)
-      ..close();
-
-    final foamHeight = ui.lerpDouble(4, 16, progress.clamp(0.0, 1.0))!;
-    final foamPath = Path()
-      ..moveTo(size.width * 0.34, fillTop)
-      ..quadraticBezierTo(centerX - 18, fillTop - foamHeight, centerX - 2, fillTop + 1)
-      ..quadraticBezierTo(centerX + 8, fillTop - foamHeight * 0.8, size.width * 0.58, fillTop)
-      ..lineTo(size.width * 0.58, fillTop + 10)
-      ..lineTo(size.width * 0.34, fillTop + 10)
-      ..close();
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(left + 8, top + 2, right - left - 16, bottom - top - 6), const Radius.circular(14)),
-      shadowPaint,
-    );
-    canvas.drawPath(fillPath, liquidPaint);
-    if (progress > 0.15) {
-      canvas.drawPath(foamPath, foamPaint);
-    }
-    canvas.drawPath(glassPath, glassPaint);
-
-    final highlightPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = Colors.white.withValues(alpha: 0.34);
-    canvas.drawLine(
-      Offset(size.width * 0.35, top + 8),
-      Offset(size.width * 0.35, bottom - 18),
-      highlightPaint,
-    );
-
-    final sparklePaint = Paint()..color = Colors.white.withValues(alpha: 0.55 * progress);
-    canvas.drawCircle(Offset(size.width * 0.74, bottom - 42), 3.5, sparklePaint);
-    canvas.drawCircle(Offset(size.width * 0.78, bottom - 62), 2.2, sparklePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _BeerGlassPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.fillColor != fillColor;
-  }
-}
-
-class _RatingSummary extends StatelessWidget {
-  const _RatingSummary({
-    required this.overall,
-    required this.sweetness,
-    required this.bitterness,
-    required this.body,
-    required this.acidity,
-    required this.dense,
-  });
-
-  final int overall;
-  final int sweetness;
-  final int bitterness;
-  final int body;
-  final int acidity;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Overall: $overall',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900, fontSize: dense ? 15 : 16),
-        ),
-        SizedBox(height: dense ? 6 : 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _RatingChip(label: 'S', value: sweetness, color: scheme.tertiary),
-            _RatingChip(label: 'B', value: bitterness, color: scheme.primary),
-            _RatingChip(label: 'Bdy', value: body, color: scheme.secondary),
-            _RatingChip(label: 'A', value: acidity, color: scheme.error),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _RatingChip extends StatelessWidget {
-  const _RatingChip({required this.label, required this.value, required this.color});
-
-  final String label;
-  final int value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        '$label:$value',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-      ),
-    );
-  }
-}
-
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({
-    required this.total,
-    required this.average,
-    required this.favorites,
-    required this.favoritesOnly,
-    required this.onFavoritesTap,
-  });
-
-  final int total;
-  final double average;
-  final int favorites;
-  final bool favoritesOnly;
-  final VoidCallback? onFavoritesTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primaryContainer, scheme.secondaryContainer],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.16),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: _StatTile(label: 'Beers', value: '$total')),
-              const SizedBox(width: 12),
-              Expanded(child: _StatTile(label: 'Avg rating', value: average == 0 ? '0.0' : average.toStringAsFixed(1))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _StatTile(
-                  label: 'Favorites',
-                  value: '$favorites',
-                  onTap: onFavoritesTap,
-                  selected: favoritesOnly,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return BeerLabelCard(
+      beer: widget.beer,
+      frontOnly: false,
+      compact: widget.dense,
+      selected: widget.selected,
+      onTap: widget.onTap,
+      onEdit: widget.onEdit,
+      onDrink: widget.onDrink,
+      onToggleFavorite: widget.onToggleFavorite,
     );
   }
 }
@@ -959,9 +788,800 @@ class _TipChip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
-          Text(text),
+          Flexible(child: Text(text)),
         ],
       ),
+    );
+  }
+}
+
+class _TitleBackgroundHeader extends StatelessWidget {
+  const _TitleBackgroundHeader({
+    required this.slogan,
+    required this.total,
+    required this.drinks,
+    required this.favorites,
+    required this.favoritesOnly,
+    required this.onOpenSettings,
+    required this.onFavoritesTap,
+  });
+
+  final String slogan;
+  final int total;
+  final int drinks;
+  final int favorites;
+  final bool favoritesOnly;
+  final VoidCallback onOpenSettings;
+  final VoidCallback? onFavoritesTap;
+
+  static const _purple = Color(0xFFC77DFF);
+  static const _green = Color(0xFF96C11F);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final idealCardHeight = width.clamp(320.0, 900.0) * 0.155;
+        final height = (idealCardHeight / 0.62).clamp(125.0, 460.0);
+        final cardHeight = height * 0.88;
+        return SizedBox(
+          height: height,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Transform.scale(
+                    scale: 1.05,
+                    child: Image.asset(
+                      'assets/top-title-background-v1.png',
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                      cacheWidth: 1000,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: IconButton(
+                  onPressed: onOpenSettings,
+                  tooltip: 'Settings',
+                  icon: const Icon(Icons.settings_rounded),
+                  color: const Color(0xFFF4E2BF),
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0x66000000),
+                    foregroundColor: const Color(0xFFF4E2BF),
+                  ),
+                ),
+              ),
+ Positioned(
+          left: width * 0.02,
+          right: width * 0.02,
+          top: height * 0.03,
+          bottom: height * 0.03,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: width * 0.36,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      height: cardHeight * 0.60,
+                      child: Image.asset(
+                        'assets/pint-dex-title-logo-v1.png',
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        cacheWidth: 500,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        slogan,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: const Color(0xFFF4E2BF),
+                          fontWeight: FontWeight.w900,
+                          fontFamily: 'Special Elite',
+                          shadows: const [
+                            Shadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 1)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _HeaderStatFrame(
+                      width: width * 0.15,
+                      height: cardHeight,
+                      backgroundAsset: 'assets/count-background-1-v1.png',
+                      iconAsset: 'assets/tracked-green.png',
+                      label: 'Beers',
+                      labelColor: _purple,
+                      lineAsset: 'assets/lightning-purple.png',
+                      value: '$total',
+                    ),
+                    const SizedBox(width: 4),
+                    _HeaderStatFrame(
+                      width: width * 0.15,
+                      height: cardHeight,
+                      backgroundAsset: 'assets/count-background-2-v1.png',
+                      iconAsset: 'assets/star-purple.png',
+                      label: 'Drinks',
+                      labelColor: _green,
+                      lineAsset: 'assets/lightning-green.png',
+                      value: '$drinks',
+                    ),
+                    const SizedBox(width: 4),
+                    _HeaderStatFrame(
+                      width: width * 0.15,
+                      height: cardHeight,
+                      backgroundAsset: 'assets/count-background-3-v1.png',
+                      iconAsset: 'assets/green-heart.png',
+                      label: 'Favorites',
+                      labelColor: _purple,
+                      lineAsset: 'assets/lightning-purple.png',
+                      value: '$favorites',
+                      iconScale: 0.72,
+                      highlighted: favoritesOnly,
+                      onTap: onFavoritesTap,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeaderStatFrame extends StatelessWidget {
+  const _HeaderStatFrame({
+    required this.width,
+    required this.height,
+    required this.backgroundAsset,
+    required this.iconAsset,
+    required this.label,
+    required this.labelColor,
+    required this.lineAsset,
+    required this.value,
+    this.highlighted = false,
+    this.onTap,
+    this.iconScale = 1.0,
+  });
+
+  final double width;
+  final double height;
+  final String backgroundAsset;
+  final String iconAsset;
+  final String label;
+  final Color labelColor;
+  final String lineAsset;
+  final String value;
+  final bool highlighted;
+  final VoidCallback? onTap;
+  final double iconScale;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconSize = (height * 0.26).clamp(24.0, 46.0);
+    final titleSize = (height * 0.088).clamp(10.0, 15.0);
+    final lineHeight = (height * 0.05).clamp(5.0, 10.0);
+    final numberSize = (height * 0.27).clamp(12.0, 40.0);
+    final backgroundWidth = width * 0.9;
+    final backgroundHeight = (height - 20).clamp(0.0, double.infinity);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: SizedBox(
+                width: backgroundWidth,
+                height: backgroundHeight,
+                child: Image.asset(backgroundAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 200),
+              ),
+            ),
+            if (highlighted)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0x33F4D38C),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 26, 12, 18),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: iconSize,
+                    child: Transform.scale(
+                      scale: iconScale,
+                      child: Image.asset(iconAsset, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 150),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: labelColor,
+                      fontWeight: FontWeight.w900,
+                      fontFamily: 'Special Elite',
+                      fontSize: titleSize,
+                      letterSpacing: 0.3,
+                      shadows: const [
+                        Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+                      ],
+                    ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Align(
+                    alignment: Alignment.center,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.92,
+                      child: SizedBox(
+                        height: lineHeight,
+                        child: Image.asset(lineAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 300),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.center,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            color: const Color(0xFFFFF2D7),
+                            fontWeight: FontWeight.w900,
+                            fontFamily: 'Special Elite',
+                            fontSize: numberSize,
+                            shadows: const [
+                              Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.destination, required this.onSelect, required this.onAddBeer});
+
+  final _HomeDestination destination;
+  final ValueChanged<_HomeDestination> onSelect;
+  final VoidCallback onAddBeer;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(1, 0, 1, 1),
+        child: SizedBox(
+          height: 88,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset('assets/bottom-section-background-v1.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 1000),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _BottomBarButton(
+                      label: 'Shelf',
+                      assetIcon: 'assets/main-page-icon-v2.png',
+                      selected: destination == _HomeDestination.shelf,
+                      onTap: () => onSelect(_HomeDestination.shelf),
+                    ),
+                  ),
+                  Expanded(
+                    child: _BottomBarButton(
+                      label: 'Favorites',
+                      assetIcon: 'assets/purple-heart-icon-v1.png',
+                      selected: destination == _HomeDestination.favorites,
+                      onTap: () => onSelect(_HomeDestination.favorites),
+                    ),
+                  ),
+                  Expanded(child: const SizedBox.shrink()),
+                  Expanded(
+                    child: _BottomBarButton(
+                      label: 'Search',
+                      assetIcon: 'assets/search-beer-icon-v2.png',
+                      selected: destination == _HomeDestination.search,
+                      onTap: () => onSelect(_HomeDestination.search),
+                    ),
+                  ),
+                  Expanded(
+                    child: _BottomBarButton(
+                      label: 'Stats',
+                      assetIcon: 'assets/stats-button-icon-v1.png',
+                      selected: destination == _HomeDestination.stats,
+                      onTap: () => onSelect(_HomeDestination.stats),
+                    ),
+                  ),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: -2,
+                child: Center(
+                  child: InkWell(
+                    onTap: onAddBeer,
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      width: 92,
+                      height: 92,
+                      child: Image.asset('assets/add-beer-button-v2.png', fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 300),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomBarButton extends StatelessWidget {
+  const _BottomBarButton({required this.label, required this.assetIcon, required this.selected, required this.onTap});
+
+  final String label;
+  final String assetIcon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Center(
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Opacity(
+              opacity: selected ? 1 : 0.76,
+              child: Image.asset(assetIcon, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 120),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SimpleEmptyState extends StatelessWidget {
+  const _SimpleEmptyState({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text(subtitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterTag extends StatelessWidget {
+  const _FilterTag({required this.label, required this.onDeleted});
+
+  final String label;
+  final VoidCallback onDeleted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF271A12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0xFF81603A)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12, top: 4, bottom: 4, right: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: const Color(0xFFF0D8AF), fontWeight: FontWeight.w700)),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: onDeleted,
+                borderRadius: BorderRadius.circular(999),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.close_rounded, size: 16, color: Color(0xFFD1A14A)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopShelfSummary extends StatelessWidget {
+  const _DesktopShelfSummary({
+    required this.beers,
+    required this.filteredCount,
+    required this.searchQuery,
+    required this.selectedTypes,
+    required this.onOpenStats,
+  });
+
+  final List<BeerEntry> beers;
+  final int filteredCount;
+  final String searchQuery;
+  final Set<BeerType> selectedTypes;
+  final Future<void> Function() onOpenStats;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final favorites = beers.where((beer) => beer.favorite).length;
+    final mostDrunk = [...beers]..sort((a, b) => b.timesDrunk.compareTo(a.timesDrunk));
+    final topRated = [...beers]..sort((a, b) => b.overallRating.compareTo(a.overallRating));
+    DateTime? latestDrink;
+    for (final drink in beers.expand((beer) => beer.drinkHistory)) {
+      if (latestDrink == null || drink.isAfter(latestDrink)) {
+        latestDrink = drink;
+      }
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Shelf summary', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(
+              'The right pane stays on stats until you select a beer from the shelf.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _DesktopMetricPill(label: 'Tracked', value: beers.length.toString()),
+                _DesktopMetricPill(label: 'Showing', value: filteredCount.toString()),
+                _DesktopMetricPill(label: 'Favorites', value: favorites.toString()),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _DesktopPanelCard(
+              title: 'Now pouring',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DesktopSummaryRow(label: 'Top rated', value: topRated.isEmpty ? 'None yet' : '${topRated.first.title} (${topRated.first.overallRating}/10)'),
+                  _DesktopSummaryRow(label: 'Most drunk', value: mostDrunk.isEmpty ? 'None yet' : '${mostDrunk.first.title} (${mostDrunk.first.timesDrunk})'),
+                  _DesktopSummaryRow(label: 'Last drink', value: formatDateTime(context, latestDrink)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _DesktopPanelCard(
+              title: 'Current filters',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (searchQuery.isNotEmpty) _DeskChip(label: 'Search: $searchQuery'),
+                  if (selectedTypes.isEmpty && searchQuery.isEmpty) const _DeskChip(label: 'No filters'),
+                  for (final type in selectedTypes) _DeskChip(label: type.label),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.tonalIcon(
+              onPressed: onOpenStats,
+              icon: const Icon(Icons.insights_rounded),
+              label: const Text('Open full stats page'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopBeerPane extends StatelessWidget {
+  const _DesktopBeerPane({
+    required this.beer,
+    required this.onClear,
+    required this.onOpenDetails,
+    required this.onDrink,
+    required this.onEdit,
+  });
+
+  final BeerEntry beer;
+  final VoidCallback onClear;
+  final Future<void> Function() onOpenDetails;
+  final Future<void> Function() onDrink;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final imageFile = beer.imagePath.isEmpty ? null : File(beer.imagePath);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(beer.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                ),
+                IconButton(
+                  tooltip: 'Back to summary',
+                  onPressed: onClear,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _DeskChip(label: beer.type.label),
+                _DeskChip(label: 'Overall ${beer.overallRating}/10'),
+                if (beer.favorite) const _DeskChip(label: 'Favorite'),
+                _DeskChip(label: '${beer.timesDrunk} drinks'),
+              ],
+            ),
+            const SizedBox(height: 18),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: AspectRatio(
+                aspectRatio: 1.45,
+                child: imageFile == null
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [scheme.primaryContainer, scheme.secondaryContainer]),
+                        ),
+                        child: const Center(child: Icon(Icons.sports_bar_rounded, size: 84)),
+                      )
+                    : Image.file(imageFile, fit: BoxFit.cover),
+              ),
+            ),
+            const SizedBox(height: 18),
+            _DesktopPanelCard(
+              title: 'Tasting board',
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _DesktopMetricPill(label: 'Sweet', value: beer.sweetnessRating.toString()),
+                  _DesktopMetricPill(label: 'Bitter', value: beer.bitternessRating.toString()),
+                  _DesktopMetricPill(label: 'Body', value: beer.bodyRating.toString()),
+                  _DesktopMetricPill(label: 'Acid', value: beer.acidityRating.toString()),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _DesktopPanelCard(
+              title: 'Cellar notes',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DesktopSummaryRow(label: 'Brewery', value: fallbackText(beer.brewery)),
+                  _DesktopSummaryRow(label: 'Style', value: fallbackText(beer.style)),
+                  _DesktopSummaryRow(label: 'Purchase', value: fallbackText(beer.purchaseLocation)),
+                  _DesktopSummaryRow(label: 'Notes', value: fallbackText(beer.notes)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text('Edit'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: onDrink,
+                  icon: const Icon(Icons.local_drink_rounded),
+                  label: const Text('Drink again'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onOpenDetails,
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: const Text('Open full page'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopPanelCard extends StatelessWidget {
+  const _DesktopPanelCard({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.36),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopMetricPill extends StatelessWidget {
+  const _DesktopMetricPill({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 2),
+          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopSummaryRow extends StatelessWidget {
+  const _DesktopSummaryRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 88,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeskChip extends StatelessWidget {
+  const _DeskChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.tertiary.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(label),
     );
   }
 }
@@ -1092,42 +1712,6 @@ class _HomeControlsSheetState extends State<_HomeControlsSheet> {
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value, this.onTap, this.selected = false});
-
-  final String label;
-  final String value;
-  final VoidCallback? onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: selected ? scheme.tertiary.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: selected ? scheme.tertiary : Colors.transparent),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
-              Text(label),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ModeChip<T> extends StatelessWidget {
   const _ModeChip({required this.label, required this.value, required this.groupValue, required this.onSelected});
 
@@ -1226,96 +1810,12 @@ class PintDexMark extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _PintDexMarkPainter(
-          fillColor: Theme.of(context).colorScheme.tertiary,
-        ),
+      child: Image.asset(
+        'assets/beer-icon.png',
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        cacheWidth: 150,
       ),
     );
   }
-}
-
-class _PintDexMarkPainter extends CustomPainter {
-  const _PintDexMarkPainter({required this.fillColor});
-
-  final Color fillColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final glassLeft = size.width * 0.22;
-    final glassRight = size.width * 0.68;
-    final glassTop = size.height * 0.18;
-    final glassBottom = size.height * 0.88;
-
-    final fillPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = fillColor;
-
-    final outlinePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.08
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = Colors.black;
-
-    final shadowPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.11
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = Colors.black.withValues(alpha: 0.18);
-
-    final glass = Path()
-      ..moveTo(glassLeft, glassTop)
-      ..lineTo(glassRight, glassTop)
-      ..lineTo(glassRight, glassBottom)
-      ..lineTo(glassLeft, glassBottom)
-      ..close();
-
-    final handle = Path()
-      ..moveTo(size.width * 0.69, size.height * 0.32)
-      ..quadraticBezierTo(size.width * 0.9, size.height * 0.32, size.width * 0.9, size.height * 0.52)
-      ..quadraticBezierTo(size.width * 0.9, size.height * 0.72, size.width * 0.69, size.height * 0.72)
-      ..lineTo(size.width * 0.69, size.height * 0.63)
-      ..quadraticBezierTo(size.width * 0.8, size.height * 0.63, size.width * 0.8, size.height * 0.52)
-      ..quadraticBezierTo(size.width * 0.8, size.height * 0.41, size.width * 0.69, size.height * 0.41)
-      ..close();
-
-    final foam = Path()
-      ..moveTo(glassLeft, glassTop)
-      ..quadraticBezierTo(size.width * 0.31, size.height * 0.07, size.width * 0.39, size.height * 0.17)
-      ..quadraticBezierTo(size.width * 0.46, size.height * 0.06, size.width * 0.53, size.height * 0.16)
-      ..quadraticBezierTo(size.width * 0.59, size.height * 0.08, glassRight, glassTop)
-      ..close();
-
-    canvas.drawPath(glass, shadowPaint);
-    canvas.drawPath(handle, shadowPaint);
-    canvas.drawPath(foam, shadowPaint);
-
-    canvas.drawPath(glass, fillPaint);
-    canvas.drawPath(handle, fillPaint);
-    canvas.drawPath(foam, fillPaint);
-
-    canvas.drawPath(glass, outlinePaint);
-    canvas.drawPath(handle, outlinePaint);
-    canvas.drawPath(foam, outlinePaint);
-
-    final highlight = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.035
-      ..color = Colors.white.withValues(alpha: 0.34);
-    canvas.drawLine(
-      Offset(size.width * 0.39, size.height * 0.24),
-      Offset(size.width * 0.39, size.height * 0.8),
-      highlight,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PintDexMarkPainter oldDelegate) => oldDelegate.fillColor != fillColor;
-}
-
-Color _ratingColor(int rating) {
-  final t = ((rating.clamp(1, beerRatingMax) - 1) / (beerRatingMax - 1)).toDouble();
-  return Color.lerp(const Color(0xFFFF8A00), const Color(0xFF19B36A), t)!;
 }

@@ -6,6 +6,6 @@ void main() {
   testWidgets('renders the beer tracker shell', (tester) async {
     await tester.pumpWidget(BeerTrackerApp(repository: BeerRepository()));
 
-    expect(find.text('PintDex'), findsOneWidget);
+    expect(find.byType(BeerHomePage), findsOneWidget);
   });
 }

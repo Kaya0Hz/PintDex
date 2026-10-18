@@ -8,31 +8,19 @@ import 'package:path_provider/path_provider.dart';
 const String appVersion = '0.1.3';
 
 enum ThemePreset {
-  defaultTheme,
-  pink,
-  rainbow,
-  gothic,
-  neon,
-  darkMode,
+  rusticPub,
+  neonGraffiti,
 }
 
 extension ThemePresetLabel on ThemePreset {
   String get label => switch (this) {
-        ThemePreset.defaultTheme => 'Default',
-        ThemePreset.pink => 'Pink',
-        ThemePreset.rainbow => 'Rainbow',
-        ThemePreset.gothic => 'Gothic',
-        ThemePreset.neon => 'Neon',
-        ThemePreset.darkMode => 'Dark Mode',
+        ThemePreset.rusticPub => 'Rustic Pub',
+        ThemePreset.neonGraffiti => 'Neon Graffiti',
       };
 
   Color get accent => switch (this) {
-        ThemePreset.defaultTheme => const Color(0xFFE2A94C),
-        ThemePreset.pink => const Color(0xFFFF78B0),
-        ThemePreset.rainbow => const Color(0xFF6EE7FF),
-        ThemePreset.gothic => const Color(0xFFC6A1FF),
-        ThemePreset.neon => const Color(0xFF44FFCC),
-        ThemePreset.darkMode => const Color(0xFFFFA23A),
+        ThemePreset.rusticPub => const Color(0xFFD39A43),
+        ThemePreset.neonGraffiti => const Color(0xFF53FFD8),
       };
 
   String get storageKey => name;
@@ -45,22 +33,34 @@ ThemePreset themePresetFromStorage(Object? value) {
         return preset;
       }
     }
+    switch (value) {
+      case 'neon':
+        return ThemePreset.neonGraffiti;
+      case 'defaultTheme':
+      case 'pink':
+      case 'rainbow':
+      case 'gothic':
+      case 'darkMode':
+        return ThemePreset.rusticPub;
+    }
   }
-  return ThemePreset.defaultTheme;
+  return ThemePreset.rusticPub;
 }
 
 class AppSettings extends ChangeNotifier {
   static const _fileName = 'app_settings.json';
 
-  ThemePreset themePreset = ThemePreset.defaultTheme;
+  ThemePreset themePreset = ThemePreset.rusticPub;
   bool showAdvancedBeerInfo = true;
   bool showPurchaseDetails = true;
   bool showDrinkHistory = true;
   bool confirmDrinkAgain = false;
   bool showFavoritesOnlyOnHome = false;
   bool showHomeTips = true;
+  int homeShelfColumns = 2;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
+  List<String> customPurchaseLocations = [];
 
   Directory? _baseDirectory;
 
@@ -80,8 +80,14 @@ class AppSettings extends ChangeNotifier {
     confirmDrinkAgain = decoded['confirmDrinkAgain'] as bool? ?? false;
     showFavoritesOnlyOnHome = decoded['showFavoritesOnlyOnHome'] as bool? ?? false;
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
+    homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
+    customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
+        .whereType<String>()
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
     notifyListeners();
   }
 
@@ -134,6 +140,14 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setHomeShelfColumns(int value) async {
+    final clamped = value.clamp(1, 2);
+    if (homeShelfColumns == clamped) return;
+    homeShelfColumns = clamped;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -147,6 +161,16 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> addCustomPurchaseLocation(String value) async {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
+    final exists = customPurchaseLocations.any((item) => item.toLowerCase() == trimmed.toLowerCase());
+    if (exists) return;
+    customPurchaseLocations = [...customPurchaseLocations, trimmed];
+    notifyListeners();
+    await _persist();
+  }
+
   Map<String, Object?> toJson() => {
         'themePreset': themePreset.storageKey,
         'showAdvancedBeerInfo': showAdvancedBeerInfo,
@@ -155,8 +179,10 @@ class AppSettings extends ChangeNotifier {
         'confirmDrinkAgain': confirmDrinkAgain,
         'showFavoritesOnlyOnHome': showFavoritesOnlyOnHome,
         'showHomeTips': showHomeTips,
+        'homeShelfColumns': homeShelfColumns,
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
+        'customPurchaseLocations': customPurchaseLocations,
       };
 
   Future<void> _persist() async {
@@ -187,77 +213,94 @@ ThemeData buildPintDexTheme(ThemePreset preset) {
     primaryContainer: palette.primaryContainer,
     secondaryContainer: palette.secondaryContainer,
     tertiary: palette.tertiary,
+    outline: palette.tertiary.withValues(alpha: 0.35),
+    outlineVariant: palette.tertiary.withValues(alpha: 0.18),
   );
+
+  final baseTextTheme = ThemeData.dark().textTheme.apply(
+        fontFamily: 'Special Elite',
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
+      );
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Special Elite',
     colorScheme: scheme,
     scaffoldBackgroundColor: palette.background,
+    textTheme: baseTextTheme.copyWith(
+      headlineLarge: baseTextTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1.1),
+      headlineMedium: baseTextTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.9),
+      headlineSmall: baseTextTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.6),
+      titleLarge: baseTextTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.25),
+      titleMedium: baseTextTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: scheme.onSurface,
+      centerTitle: false,
+      toolbarHeight: 64,
+    ),
     cardTheme: CardThemeData(
-      color: scheme.surfaceContainerHighest,
+      color: scheme.surfaceContainerHighest.withValues(alpha: 0.82),
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30), side: BorderSide(color: scheme.outlineVariant)),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.72),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: scheme.outlineVariant)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: scheme.outlineVariant)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: scheme.tertiary, width: 1.4)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.tertiary : scheme.outline),
       trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.tertiary.withValues(alpha: 0.35) : scheme.surfaceContainerHighest),
     ),
+    chipTheme: ChipThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      side: BorderSide(color: scheme.outlineVariant),
+      // Chip ignores ThemeData.fontFamily when labelStyle is set, so name it here.
+      labelStyle: TextStyle(fontFamily: 'Special Elite', color: scheme.onSurface, fontWeight: FontWeight.w700),
+      secondaryLabelStyle: TextStyle(fontFamily: 'Special Elite', color: scheme.onSurface, fontWeight: FontWeight.w700),
+      backgroundColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      selectedColor: scheme.tertiary.withValues(alpha: 0.18),
+      secondarySelectedColor: scheme.tertiary.withValues(alpha: 0.18),
+      showCheckmark: false,
+    ),
   );
 }
 
 _ThemePalette _paletteFor(ThemePreset preset) => switch (preset) {
-      ThemePreset.defaultTheme => _ThemePalette(
-          seed: const Color(0xFFB26A2B),
-          background: const Color(0xFF0E0B0A),
-          surface: const Color(0xFF151110),
-          primaryContainer: const Color(0xFF3A2618),
-          secondaryContainer: const Color(0xFF24312A),
-          tertiary: const Color(0xFFE2A94C),
+      ThemePreset.rusticPub => _ThemePalette(
+          seed: const Color(0xFFD39A43),
+          background: const Color(0xFF0B0705),
+          surface: const Color(0xFF15100C),
+          primaryContainer: const Color(0xFF2B1C14),
+          secondaryContainer: const Color(0xFF1D241D),
+          tertiary: const Color(0xFFD39A43),
         ),
-      ThemePreset.pink => _ThemePalette(
-          seed: const Color(0xFFE91E63),
-          background: const Color(0xFF140B11),
-          surface: const Color(0xFF1B1018),
-          primaryContainer: const Color(0xFF381A2A),
-          secondaryContainer: const Color(0xFF2C1831),
-          tertiary: const Color(0xFFFF7AB6),
-        ),
-      ThemePreset.rainbow => _ThemePalette(
-          seed: const Color(0xFF6F63FF),
-          background: const Color(0xFF0B1020),
-          surface: const Color(0xFF121A33),
-          primaryContainer: const Color(0xFF1E2450),
-          secondaryContainer: const Color(0xFF173746),
-          tertiary: const Color(0xFF6EE7FF),
-        ),
-      ThemePreset.gothic => _ThemePalette(
-          seed: const Color(0xFF5B2A86),
-          background: const Color(0xFF100C13),
-          surface: const Color(0xFF17111D),
-          primaryContainer: const Color(0xFF23152C),
-          secondaryContainer: const Color(0xFF171824),
-          tertiary: const Color(0xFFC6A1FF),
-        ),
-      ThemePreset.neon => _ThemePalette(
-          seed: const Color(0xFF00E5FF),
-          background: const Color(0xFF071112),
-          surface: const Color(0xFF0C1A1C),
-          primaryContainer: const Color(0xFF0E2B30),
-          secondaryContainer: const Color(0xFF112A45),
-          tertiary: const Color(0xFF44FFCC),
-        ),
-      ThemePreset.darkMode => _ThemePalette(
-          seed: const Color(0xFFFF8A00),
-          background: const Color(0xFF101010),
-          surface: const Color(0xFF171717),
-          primaryContainer: const Color(0xFF262626),
-          secondaryContainer: const Color(0xFF1C1C1C),
-          tertiary: const Color(0xFFFFA23A),
+      ThemePreset.neonGraffiti => _ThemePalette(
+          seed: const Color(0xFF53FFD8),
+          background: const Color(0xFF06070B),
+          surface: const Color(0xFF10141B),
+          primaryContainer: const Color(0xFF151D2C),
+          secondaryContainer: const Color(0xFF12262E),
+          tertiary: const Color(0xFF53FFD8),
         ),
     };
 

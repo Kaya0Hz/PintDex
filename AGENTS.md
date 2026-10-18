@@ -44,7 +44,7 @@ Update `CHANGELOG.md` when making user-facing changes (fixes, features, deprecat
 ## Gotchas
 
 - `DropdownButtonFormField` uses `value:`, not `initialValue:` (removed in Flutter 3.27)
-- NDK pinned to `27.0.12077973` in `android/app/build.gradle.kts` for plugin compat
+- NDK pinned to `28.2.13676358` in `android/app/build.gradle.kts` for plugin compat
 - `path` dependency must be `^1.9.0` — flutter_test pins path to exact 1.9.0
 - `flutter_lints` must be `^5.0.0` for Dart 3.6 compatibility
 - Release build uses **debug signing key** (`signingConfigs.debug`) — needs a real keystore before Play Store distribution

@@ -22,8 +22,25 @@ class SettingsPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
               _SectionCard(
+                title: 'Taproom controls',
+                subtitle: 'Tune the shelf, backups, and profile details without touching your beer data.',
+                child: Row(
+                  children: [
+                    const Icon(Icons.tune_rounded),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Everything here saves locally on this device.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              _SectionCard(
                 title: 'Themes',
-                subtitle: 'Pick a look for PintDex.',
+                subtitle: 'Pick the pub mood or switch the lights all the way up.',
                 child: Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -35,6 +52,19 @@ class SettingsPage extends StatelessWidget {
                         onTap: () => settings.setThemePreset(preset),
                       ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              _SectionCard(
+                title: 'Shelf layout',
+                subtitle: 'Choose how many beer cards show across when the screen is wide enough.',
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 1, label: Text('1 card')),
+                    ButtonSegment(value: 2, label: Text('2 cards')),
+                  ],
+                  selected: {settings.homeShelfColumns},
+                  onSelectionChanged: (selection) => settings.setHomeShelfColumns(selection.first),
                 ),
               ),
               const SizedBox(height: 18),
@@ -220,6 +250,15 @@ class _SectionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.38),
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: scheme.outlineVariant),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.surfaceContainerHighest.withValues(alpha: 0.48),
+            scheme.surface.withValues(alpha: 0.28),
+          ],
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

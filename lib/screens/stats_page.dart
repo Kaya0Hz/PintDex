@@ -1,9 +1,24 @@
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/utils/formatting.dart';
 import 'package:flutter/material.dart';
 
 class StatsPage extends StatelessWidget {
   const StatsPage({super.key, required this.repository});
+
+  final BeerRepository repository;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Stats')),
+      body: StatsContent(repository: repository),
+    );
+  }
+}
+
+class StatsContent extends StatelessWidget {
+  const StatsContent({super.key, required this.repository});
 
   final BeerRepository repository;
 
@@ -22,69 +37,78 @@ class StatsPage extends StatelessWidget {
         final breweryCount = beers.where((beer) => beer.brewery.trim().isNotEmpty).map((beer) => beer.brewery.trim()).toSet().length;
         final favoriteBeer = beers.where((beer) => beer.favorite).toList();
 
-        return Scaffold(
-          appBar: AppBar(title: const Text('Stats')),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              _AtAGlanceCard(
-                beers: beers,
-                drinks: totalDrinks,
-                favorites: favorites,
-                avgRating: avgRating,
-                ratingBuckets: ratingBuckets,
-              ),
-              const SizedBox(height: 18),
-              _SummaryCard(
-                title: 'Highlights',
-                children: [
-                  _StatRow(label: 'Most drunk', value: mostDrunk.isEmpty ? 'None' : '${mostDrunk.first.title} (${mostDrunk.first.timesDrunk})'),
-                  _StatRow(label: 'Last drank', value: latestDrink == null ? 'None yet' : _formatDateTime(context, latestDrink)),
-                  _StatRow(label: 'Unique breweries', value: breweryCount.toString()),
-                  _StatRow(label: 'Favorite beer', value: favoriteBeer.isEmpty ? 'None yet' : favoriteBeer.first.title),
-                ],
-              ),
-              const SizedBox(height: 18),
-              _SummaryCard(
-                title: 'Top beers',
-                children: [
-                  if (beers.isEmpty)
-                    const Text('Add a few beers to see rankings.')
-                  else
-                    for (final beer in [...beers]..sort((a, b) => b.overallRating.compareTo(a.overallRating))) ...[
-                      _BeerStatTile(beer: beer),
-                      const SizedBox(height: 10),
-                    ],
-                ],
-              ),
-            ],
-          ),
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            _SummaryCard(
+              title: 'Cellar pulse',
+              children: [
+                Text(
+                  beers.isEmpty
+                      ? 'No beers tracked yet. Stats wake up after your first label.'
+                      : 'A quick read on how the shelf is drinking right now.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _AtAGlanceCard(
+              beers: beers,
+              drinks: totalDrinks,
+              favorites: favorites,
+              avgRating: avgRating,
+              ratingBuckets: ratingBuckets,
+            ),
+            const SizedBox(height: 18),
+            _SummaryCard(
+              title: 'Highlights',
+              children: [
+                _StatRow(label: 'Most drunk', value: mostDrunk.isEmpty ? 'None' : '${mostDrunk.first.title} (${mostDrunk.first.timesDrunk})'),
+                _StatRow(label: 'Last drank', value: latestDrink == null ? 'None yet' : formatDateTime(context, latestDrink)),
+                _StatRow(label: 'Unique breweries', value: breweryCount.toString()),
+                _StatRow(label: 'Favorite beer', value: favoriteBeer.isEmpty ? 'None yet' : favoriteBeer.first.title),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _SummaryCard(
+              title: 'Top beers',
+              children: [
+                if (beers.isEmpty)
+                  const Text('Add a few beers to see rankings.')
+                else
+                  for (final beer in [...beers]..sort((a, b) => b.overallRating.compareTo(a.overallRating))) ...[
+                    _BeerStatTile(beer: beer),
+                    const SizedBox(height: 10),
+                  ],
+              ],
+            ),
+          ],
         );
       },
     );
   }
+}
 
-  DateTime? _latestDrink(List<BeerEntry> beers) {
-    final drinks = beers.expand((beer) => beer.drinkHistory).toList()..sort();
-    return drinks.isEmpty ? null : drinks.last;
-  }
+DateTime? _latestDrink(List<BeerEntry> beers) {
+  final drinks = beers.expand((beer) => beer.drinkHistory).toList()..sort();
+  return drinks.isEmpty ? null : drinks.last;
+}
 
-  List<int> _ratingBuckets(List<BeerEntry> beers) {
-    final buckets = List<int>.filled(4, 0);
-    for (final beer in beers) {
-      final value = beer.overallRating;
-      if (value <= 3) {
-        buckets[0] += 1;
-      } else if (value <= 6) {
-        buckets[1] += 1;
-      } else if (value <= 8) {
-        buckets[2] += 1;
-      } else {
-        buckets[3] += 1;
-      }
+List<int> _ratingBuckets(List<BeerEntry> beers) {
+  final buckets = List<int>.filled(4, 0);
+  for (final beer in beers) {
+    final value = beer.overallRating;
+    if (value <= 3) {
+      buckets[0] += 1;
+    } else if (value <= 6) {
+      buckets[1] += 1;
+    } else if (value <= 8) {
+      buckets[2] += 1;
+    } else {
+      buckets[3] += 1;
     }
-    return buckets;
   }
+  return buckets;
 }
 
 class _AtAGlanceCard extends StatelessWidget {
@@ -114,6 +138,7 @@ class _AtAGlanceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.38),
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,6 +258,7 @@ class _SummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.38),
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,9 +324,4 @@ class _BeerStatTile extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatDateTime(BuildContext context, DateTime value) {
-  final localizations = MaterialLocalizations.of(context);
-  return '${localizations.formatMediumDate(value)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(value))}';
 }

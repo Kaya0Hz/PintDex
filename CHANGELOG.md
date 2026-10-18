@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Grunge neon UI kit (`lib/widgets/grunge/`): cement page background, cracked-board panels with spray-painted frames, spray-paint section headers, neon buttons, divider and 13 spray-paint icons in green and purple (`assets/ui/`)
+- Reproducible art generator for the kit (`tool/art/generate_ui_assets.py`) and a side-by-side comparison sheet (`tool/art/compare_sheet.py`)
+- Opt-in screen capture harness (`test/visual/screen_capture_test.dart`) for visual review of every screen
+
+### Fixed
+- Back-card score rows no longer throw an `ArgumentError` from an inverted `clamp` on narrow shelf cards
+- Chip labels now use Special Elite instead of falling back to the platform font
+- Stencil text (spray headers, neon buttons, card rating and drink tickets) now uses Black Ops One (SIL OFL 1.1), which covers apostrophes, hyphens, slashes and accents, so beer names like "Founder's Hop-Head" and ratings like "8/10" render fully; Special Elite remains the fallback for rarer characters. Replaces the unlicensed Army Rust font
+- Back-card center lines now use the dedicated left/right line assets instead of a mirrored shared asset
+- `BOUGHT AT` / notes text on the back card now starts below the purchase/notes banners instead of hiding behind them
+- Header slogan wraps to two lines and shrinks instead of cutting off
+- Shelf 1/2-column setting is now honored on phones (single column only forced below 320px)
+- Photo capture failures on device now show an error message instead of silently doing nothing
+- Shelf scrolling: oversized artwork now decodes at display size and unused bundled assets were pruned from the APK
+- Redesigned the Add/Edit beer sheet: title + type chips on top, card-framed photo beside brewery/style/ABV/IBU/notes, 2-column ratings grid, flavor picker popup with 3 slots, and renamed `Product format` to `Serving size`
+
+### Changed
+- Replaced the placeholder theme set with `Rustic Pub` and `Neon Graffiti`
+- Swapped the in-app mark to the custom beer icon asset
+- Started the pub/label visual direction for the new UI
+- Added a true desktop split shelf view with a right-hand summary/detail pane
+- Restyled stats and settings cards to match the darker tavern theme
+
 ## [0.1.3] — 2026-10-15
 
 ### Added
