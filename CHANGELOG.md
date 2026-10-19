@@ -21,6 +21,7 @@
 - Redesigned the Add/Edit beer sheet: title + type chips on top, card-framed photo beside brewery/style/ABV/IBU/notes, 2-column ratings grid, flavor picker popup with 3 slots, and renamed `Product format` to `Serving size`
 
 ### Changed
+- Settings page restyled to match the home screen: cement background, sprayed panels, neon switches, toggles and buttons; fixes the ListTile ink assertion on its switches
 - Replaced the placeholder theme set with `Rustic Pub` and `Neon Graffiti`
 - Swapped the in-app mark to the custom beer icon asset
 - Started the pub/label visual direction for the new UI
