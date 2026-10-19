@@ -29,6 +29,7 @@
 - Restyled stats and settings cards to match the darker tavern theme
 - Beer detail page now matches the home shelf: cement background, hop badge header with a sprayed title, neon heart/edit actions and Drink again button, and grunge panels for ratings, notes, details, purchase and drink history
 - Stats page now matches the home screen: cement wall, spray-framed panels, mini neon counters, neon rating bar, ranked top beers (also fixes "1 drinks")
+- Add/edit beer sheet and flavor picker restyled to the grunge neon look: cement background, sprayed panels and headers, neon inputs, chips, buttons and icons, and full-width rating rows
 
 ## [0.1.3] — 2026-10-15
 
