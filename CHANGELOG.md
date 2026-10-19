@@ -7,9 +7,6 @@
 - Reproducible art generator for the kit (`tool/art/generate_ui_assets.py`) and a side-by-side comparison sheet (`tool/art/compare_sheet.py`)
 - Opt-in screen capture harness (`test/visual/screen_capture_test.dart`) for visual review of every screen
 
-### Changed
-- Add/edit beer sheet and flavor picker restyled to the grunge neon look: cement background, sprayed panels and headers, neon inputs, chips, buttons and icons, and full-width rating rows
-
 ### Fixed
 - Back-card score rows no longer throw an `ArgumentError` from an inverted `clamp` on narrow shelf cards
 - Front card stats ("Brewery:" wrapping to "Brewe/ry:", text spilling over the flavor row) on 2-column phone shelves: stat text now scales with the card
@@ -32,6 +29,7 @@
 - Restyled stats and settings cards to match the darker tavern theme
 - Beer detail page now matches the home shelf: cement background, hop badge header with a sprayed title, neon heart/edit actions and Drink again button, and grunge panels for ratings, notes, details, purchase and drink history
 - Stats page now matches the home screen: cement wall, spray-framed panels, mini neon counters, neon rating bar, ranked top beers (also fixes "1 drinks")
+- Add/edit beer sheet and flavor picker restyled to the grunge neon look: cement background, sprayed panels and headers, neon inputs, chips, buttons and icons, and full-width rating rows
 
 ## [0.1.3] — 2026-10-15
 
