@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _host(Widget child) {
@@ -12,6 +13,10 @@ Widget _host(Widget child) {
     home: Scaffold(body: Center(child: SizedBox(width: 360, child: child))),
   );
 }
+
+/// The laid-out paragraph under a [Text], past any semantics wrapper.
+RenderParagraph _paragraph(WidgetTester tester, Finder text) =>
+    tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)));
 
 String? _assetName(Image image) {
   final provider = image.image;
@@ -258,6 +263,40 @@ void main() {
 
     testWidgets('ellipsizes long titles instead of overflowing', (tester) async {
       await tester.pumpWidget(_host(const SprayHeader('An extremely long header that will not fit in the space available here')));
+      expect(tester.takeException(), isNull);
+      final label = find.textContaining('AN EXTREMELY LONG HEADER');
+      expect(tester.widget<Text>(label).style?.fontSize, closeTo(38 * 0.48 * SprayHeader.minTextScale, 0.001));
+      expect(_paragraph(tester, label).didExceedMaxLines, isTrue);
+    });
+
+    testWidgets('keeps its full size when the title fits', (tester) async {
+      await tester.pumpWidget(_host(const Align(alignment: Alignment.centerLeft, child: SprayHeader('Ratings', height: 40))));
+      expect(tester.widget<Text>(find.text('RATINGS')).style?.fontSize, 40 * 0.48);
+    });
+
+    testWidgets('shrinks a title that only just overflows so it shows in full', (tester) async {
+      const label = 'SUNSET HAZY IPA';
+      Widget header({double? width}) => MaterialApp(
+            theme: buildPintDexTheme(ThemePreset.rusticPub),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: width == null
+                    ? const UnconstrainedBox(child: SprayHeader('Sunset Hazy IPA', height: 34))
+                    : SizedBox(width: width, child: const SprayHeader('Sunset Hazy IPA', height: 34)),
+              ),
+            ),
+          );
+      await tester.pumpWidget(header());
+      final natural = tester.getSize(find.byType(SprayHeader)).width;
+      final textWidth = tester.getSize(find.text(label)).width;
+
+      // Leave the text 85% of the room it needs.
+      await tester.pumpWidget(header(width: natural - textWidth * 0.15));
+      final fontSize = tester.widget<Text>(find.text(label)).style!.fontSize!;
+      expect(fontSize, lessThan(34 * 0.48));
+      expect(fontSize, greaterThanOrEqualTo(34 * 0.48 * SprayHeader.minTextScale));
+      expect(_paragraph(tester, find.text(label)).didExceedMaxLines, isFalse);
       expect(tester.takeException(), isNull);
     });
   });

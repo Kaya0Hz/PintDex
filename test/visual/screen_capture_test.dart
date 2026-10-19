@@ -134,8 +134,8 @@ void main() {
     }
   });
 
-  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build) async {
-    tester.view.physicalSize = _phoneSize * 2;
+  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build, {Size size = _phoneSize}) async {
+    tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final repository = BeerRepository(seedEntries: _seed);
@@ -173,6 +173,11 @@ void main() {
 
   testWidgets('detail', skip: skip != null, (tester) async {
     await run(tester, 'detail', (r, s) => BeerDetailPage(repository: r, settings: s, beerId: _seed[0].id));
+  });
+
+  testWidgets('detail-full', skip: skip != null, (tester) async {
+    // Tall viewport so every section below the card is visible.
+    await run(tester, 'detail-full', (r, s) => BeerDetailPage(repository: r, settings: s, beerId: _seed[0].id), size: const Size(412, 3000));
   });
 
   testWidgets('kit', skip: skip != null, (tester) async {
