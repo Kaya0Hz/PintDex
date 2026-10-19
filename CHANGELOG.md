@@ -28,6 +28,7 @@
 - Added a true desktop split shelf view with a right-hand summary/detail pane
 - Restyled stats and settings cards to match the darker tavern theme
 - Beer detail page now matches the home shelf: cement background, hop badge header with a sprayed title, neon heart/edit actions and Drink again button, and grunge panels for ratings, notes, details, purchase and drink history
+- Stats page now matches the home screen: cement wall, spray-framed panels, mini neon counters, neon rating bar, ranked top beers (also fixes "1 drinks")
 
 ## [0.1.3] — 2026-10-15
 
