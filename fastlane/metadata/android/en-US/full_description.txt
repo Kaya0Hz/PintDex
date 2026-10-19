@@ -8,7 +8,6 @@
 <li>Log every drink and look back at your drink history</li>
 <li>Mark favorites, then search, sort, and filter your shelf</li>
 <li>See stats about your collection at a glance</li>
-<li>Choose between theme presets</li>
 <li>Export and import backups as files you control</li>
 </ul>
 

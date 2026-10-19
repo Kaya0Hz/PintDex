@@ -11,7 +11,6 @@ Local-only beer tracking app for Linux and Android.
 - Sort, search, and filter your list
 - Use list or grid views
 - View stats and export or import backups
-- Switch between theme presets
 - Store everything locally on your device
 
 ## How to run

@@ -1,5 +1,4 @@
 - New grunge neon look across the shelf, beer details, stats, settings and the add/edit sheet
 - Redesigned beer label cards with a front and back
-- New Rustic Pub and Neon Graffiti themes
 - Better layout on narrow phones and clearer photo capture errors
 - New hop badge app icon

@@ -21,7 +21,7 @@ Future<void> showFeatureLogDialog(BuildContext context, {required String version
             _LogLine(color: scheme.tertiary, text: 'Long-press a beer card to log a drink.'),
             _LogLine(color: scheme.tertiary, text: 'Tap beer photos to zoom in.'),
             _LogLine(color: scheme.tertiary, text: 'Search, sort, switch list or grid, and filter by type.'),
-            _LogLine(color: scheme.tertiary, text: 'Use Favorites, Stats, themes, and Settings from the home screen.'),
+            _LogLine(color: scheme.tertiary, text: 'Use Favorites, Stats, and Settings from the home screen.'),
           ],
         ),
         actions: [
