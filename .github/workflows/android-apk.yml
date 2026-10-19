@@ -14,6 +14,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      # Tag pushes create a GitHub Release; new repos default the token to read-only.
+      contents: write
 
     steps:
       - uses: actions/checkout@f0282184c7ce73ab54c7e4ab5a617122602e575f
