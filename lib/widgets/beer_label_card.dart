@@ -312,19 +312,23 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
   Widget _buildFrontFace(BuildContext context, _ScaleXFn x, _ScaleYFn y) {
     final theme = Theme.of(context).textTheme;
     final pulse = 1 + (0.08 * math.sin(_drinkFxController.value * math.pi));
+    // The stat sizes are designed for a full-width (420) card. Shrink them with
+    // the card so narrow shelf columns don't wrap labels or overflow, but never
+    // grow them past the design size on wide cards.
+    final statTextScale = frontStatTextScale(x(1));
     final statValueStyle = theme.titleMedium?.copyWith(
       fontFamily: 'Special Elite',
       color: const Color(0xFF7AA331),
       fontWeight: FontWeight.w700,
       height: 1.05,
-      fontSize: 16,
+      fontSize: 16 * statTextScale,
     );
     final statLabelStyle = theme.labelMedium?.copyWith(
       fontFamily: 'Special Elite',
       color: const Color(0xFF4C6B1F),
       fontWeight: FontWeight.w900,
-      letterSpacing: 1.0,
-      fontSize: 20,
+      letterSpacing: 1.0 * statTextScale,
+      fontSize: 20 * statTextScale,
     );
 
     return Stack(
@@ -692,9 +696,9 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           ),
         ),
         SizedBox(height: y(2)),
-        _FrontInfoBlock(label: 'Brewery', value: _displayStatBrewery(widget.beer), labelStyle: statLabelStyle, valueStyle: statValueStyle),
+        _FrontInfoBlock(label: 'Brewery', value: _displayStatBrewery(widget.beer), labelStyle: statLabelStyle, valueStyle: statValueStyle, gap: y(2)),
         SizedBox(height: y(8)),
-        _FrontInfoBlock(label: 'Last had', value: _displayLastHad(widget.beer.lastDrank), labelStyle: statLabelStyle, valueStyle: statValueStyle),
+        _FrontInfoBlock(label: 'Last had', value: _displayLastHad(widget.beer.lastDrank), labelStyle: statLabelStyle, valueStyle: statValueStyle, gap: y(2)),
       ],
     );
   }
@@ -1045,12 +1049,13 @@ class _FrontStatTile extends StatelessWidget {
 }
 
 class _FrontInfoBlock extends StatelessWidget {
-  const _FrontInfoBlock({required this.label, required this.value, this.labelStyle, this.valueStyle});
+  const _FrontInfoBlock({required this.label, required this.value, this.labelStyle, this.valueStyle, this.gap = 2});
 
   final String label;
   final String value;
   final TextStyle? labelStyle;
   final TextStyle? valueStyle;
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -1058,8 +1063,8 @@ class _FrontInfoBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$label:', style: labelStyle),
-        const SizedBox(height: 2),
+        Text('$label:', maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: labelStyle),
+        SizedBox(height: gap),
         SizedBox(
           width: double.infinity,
           child: Text(
@@ -1517,6 +1522,11 @@ class _DecorativeAssetLayer extends StatelessWidget {
     );
   }
 }
+
+/// Scale for the front stats text: proportional to the card width relative
+/// to the 420 design width, capped at 1.
+@visibleForTesting
+double frontStatTextScale(double cardScale) => cardScale.isFinite && cardScale > 0 ? math.min(1.0, cardScale) : 1.0;
 
 typedef _ScaleXFn = double Function(double x);
 typedef _ScaleYFn = double Function(double y);
