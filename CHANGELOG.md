@@ -9,6 +9,7 @@
 
 ### Fixed
 - Back-card score rows no longer throw an `ArgumentError` from an inverted `clamp` on narrow shelf cards
+- Front card stats ("Brewery:" wrapping to "Brewe/ry:", text spilling over the flavor row) on 2-column phone shelves: stat text now scales with the card
 - Chip labels now use Special Elite instead of falling back to the platform font
 - Stencil text (spray headers, neon buttons, card rating and drink tickets) now uses Black Ops One (SIL OFL 1.1), which covers apostrophes, hyphens, slashes and accents, so beer names like "Founder's Hop-Head" and ratings like "8/10" render fully; Special Elite remains the fallback for rarer characters. Replaces the unlicensed Army Rust font
 - Back-card center lines now use the dedicated left/right line assets instead of a mirrored shared asset
