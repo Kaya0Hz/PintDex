@@ -12,6 +12,7 @@
 
 ### Fixed
 - Back-card score rows no longer throw an `ArgumentError` from an inverted `clamp` on narrow shelf cards
+- Front card stats ("Brewery:" wrapping to "Brewe/ry:", text spilling over the flavor row) on 2-column phone shelves: stat text now scales with the card
 - Chip labels now use Special Elite instead of falling back to the platform font
 - Stencil text (spray headers, neon buttons, card rating and drink tickets) now uses Black Ops One (SIL OFL 1.1), which covers apostrophes, hyphens, slashes and accents, so beer names like "Founder's Hop-Head" and ratings like "8/10" render fully; Special Elite remains the fallback for rarer characters. Replaces the unlicensed Army Rust font
 - Back-card center lines now use the dedicated left/right line assets instead of a mirrored shared asset
@@ -23,11 +24,14 @@
 - Redesigned the Add/Edit beer sheet: title + type chips on top, card-framed photo beside brewery/style/ABV/IBU/notes, 2-column ratings grid, flavor picker popup with 3 slots, and renamed `Product format` to `Serving size`
 
 ### Changed
+- Settings page restyled to match the home screen: cement background, sprayed panels, neon switches, toggles and buttons; fixes the ListTile ink assertion on its switches
 - Replaced the placeholder theme set with `Rustic Pub` and `Neon Graffiti`
 - Swapped the in-app mark to the custom beer icon asset
 - Started the pub/label visual direction for the new UI
 - Added a true desktop split shelf view with a right-hand summary/detail pane
 - Restyled stats and settings cards to match the darker tavern theme
+- Beer detail page now matches the home shelf: cement background, hop badge header with a sprayed title, neon heart/edit actions and Drink again button, and grunge panels for ratings, notes, details, purchase and drink history
+- Stats page now matches the home screen: cement wall, spray-framed panels, mini neon counters, neon rating bar, ranked top beers (also fixes "1 drinks")
 
 ## [0.1.3] — 2026-10-15
 

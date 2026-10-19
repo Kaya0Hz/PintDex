@@ -1,10 +1,13 @@
+import 'dart:io';
+
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-BeerEntry _beer() {
+BeerEntry _beer({String brewery = 'Hopline Brewing'}) {
   final now = DateTime(2026, 10, 1);
   return BeerEntry(
     id: 'narrow',
@@ -19,7 +22,7 @@ BeerEntry _beer() {
     bodyRating: 5,
     acidityRating: 3,
     overallRating: 9,
-    brewery: 'Hopline Brewing',
+    brewery: brewery,
     style: 'IPA',
     abv: 6.5,
     ibu: 55,
@@ -91,4 +94,93 @@ void main() {
       expect(errors.whereType<ArgumentError>(), isEmpty);
     });
   }
+
+  group('frontStatTextScale', () {
+    test('follows the card scale below the design width', () {
+      expect(frontStatTextScale(0.5), 0.5);
+      expect(frontStatTextScale(190 / 420), closeTo(0.452, 0.001));
+    });
+
+    test('is capped at the design size', () {
+      expect(frontStatTextScale(1), 1);
+      expect(frontStatTextScale(1.6), 1);
+    });
+
+    test('falls back to the design size for degenerate input', () {
+      expect(frontStatTextScale(0), 1);
+      expect(frontStatTextScale(-1), 1);
+      expect(frontStatTextScale(double.infinity), 1);
+      expect(frontStatTextScale(double.nan), 1);
+    });
+  });
+
+  group('front stats column', () {
+    // Measure with the real card font; the default test font draws every glyph
+    // a full em wide and would exaggerate wrapping.
+    setUpAll(() async {
+      final loader = FontLoader('Special Elite')
+        ..addFont(Future.value(ByteData.sublistView(File('assets/fonts/Special_Elite/SpecialElite-Regular.ttf').readAsBytesSync())));
+      await loader.load();
+    });
+
+    Future<List<FlutterErrorDetails>> pumpFront(WidgetTester tester, double width, BeerEntry beer) async {
+      final errors = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          home: Scaffold(
+            body: Center(child: SizedBox(width: width, child: BeerLabelCard(beer: beer))),
+          ),
+        ),
+      );
+      await tester.pump();
+      FlutterError.onError = previous;
+      return errors;
+    }
+
+    // 2-column shelf on 360-412dp phones is ~150-190dp per card; 420 is the design size.
+    const widths = [150.0, 175.0, 190.0, 210.0, 300.0, 380.0, 420.0, 560.0];
+
+    for (final width in widths) {
+      testWidgets('does not overflow at ${width.toInt()}px wide', (tester) async {
+        final errors = await pumpFront(tester, width, _beer(brewery: 'The Extraordinarily Long Name Brewing Company'));
+        expect(errors.map((e) => e.exceptionAsString()), isEmpty);
+      });
+
+      testWidgets('fits "Brewery:" and "Last had:" labels in the column at ${width.toInt()}px', (tester) async {
+        await pumpFront(tester, width, _beer());
+        // The stats column is 168 of the card's 420 design units wide.
+        final columnWidth = width * 168 / 420;
+        for (final label in ['Brewery:', 'Last had:']) {
+          final text = find.text(label);
+          expect(text, findsOneWidget);
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: tester.widget<Text>(text).style),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          addTearDown(painter.dispose);
+          expect(painter.width, lessThanOrEqualTo(columnWidth), reason: '$label is clipped at $width');
+        }
+      });
+    }
+
+    testWidgets('keeps the designed type sizes at full width', (tester) async {
+      await pumpFront(tester, 420, _beer());
+      expect(tester.widget<Text>(find.text('Brewery:')).style!.fontSize, 20);
+      expect(tester.widget<Text>(find.text('Hopline Brewing')).style!.fontSize, 16);
+    });
+
+    testWidgets('shrinks type with the card instead of wrapping', (tester) async {
+      await pumpFront(tester, 210, _beer());
+      expect(tester.widget<Text>(find.text('Brewery:')).style!.fontSize, closeTo(10, 0.01));
+      expect(tester.widget<Text>(find.text('Hopline Brewing')).style!.fontSize, closeTo(8, 0.01));
+    });
+
+    testWidgets('does not grow type past the design size on wide cards', (tester) async {
+      await pumpFront(tester, 560, _beer());
+      expect(tester.widget<Text>(find.text('Brewery:')).style!.fontSize, 20);
+    });
+  });
 }
