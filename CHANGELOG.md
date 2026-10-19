@@ -27,6 +27,7 @@
 - Started the pub/label visual direction for the new UI
 - Added a true desktop split shelf view with a right-hand summary/detail pane
 - Restyled stats and settings cards to match the darker tavern theme
+- Beer detail page now matches the home shelf: cement background, hop badge header with a sprayed title, neon heart/edit actions and Drink again button, and grunge panels for ratings, notes, details, purchase and drink history
 
 ## [0.1.3] — 2026-10-15
 
