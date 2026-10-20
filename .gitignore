@@ -16,3 +16,34 @@
 
 # Python bytecode from tool/art generators
 __pycache__/
+
+# Personal and scratch files: never commit these.
+# Screenshots and screen recordings (app screenshots for docs go through
+# test/visual/screen_capture_test.dart into a folder outside the repo).
+screenshots/
+screenshot*.png
+Screenshot*.png
+*.screenshot.png
+*grim*.png
+recordings/
+*.mp4
+*.mov
+*.webm
+# Documents that don't belong in an app repo
+*.pdf
+*.doc
+*.docx
+*.odt
+# Local secrets, signing keys and environment files
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+/android/key.properties
+*.pem
+*.p12
+# Logs and AI-agent local state
+*.log
+.claude/
+.opencode/
