@@ -43,7 +43,8 @@ class BeerTrackerApp extends StatelessWidget {
           title: 'PintDex',
           debugShowCheckedModeBanner: false,
           themeMode: ThemeMode.dark,
-          theme: buildPintDexTheme(settings.themePreset),
+          // PintDex has one design; older saved presets no longer change it.
+          theme: buildPintDexTheme(ThemePreset.rusticPub),
           home: BeerHomePage(
             repository: repository,
             settings: settings,

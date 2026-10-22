@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Beer cards are drawn at their design size and scaled as a whole, so text, art and spacing stay in proportion on any shelf width (two cards on a Galaxy S22 Ultra no longer misalign or overflow, front or back)
+- Speed lines beside the hop badge (front and back of the card) use the intended three-streak art instead of a squashed single line
+- Drink count text is smaller (59px) and sits between the mug and the notch on the ticket, so long counts no longer cover the art
+- Flavor icon glow no longer flickers: it is pre-baked (`tool/art/generate_flavor_glows.py`) instead of blurred live
+- Moving and pinching the photo in Add/Edit beer: drags no longer scroll the sheet or get caught by the preview/reset buttons, the photo always fills its frame, and the card shows the same framing as the editor
+
+### Changed
+- Notes can be up to 70 characters (was 60), and the card shows all of them
+- Removed the purchase banner pin and the theme picker; PintDex has one design
+
 ## [0.1.3] — 2026-10-18
 
 ### Added

@@ -1,13 +1,16 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
+import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -435,11 +438,11 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                               const SizedBox(height: 10),
                               TextField(
                                 controller: _notesController,
-                                maxLength: 60,
+                                maxLength: beerNotesMaxLength,
                                 maxLines: 1,
                                 decoration: const InputDecoration(
                                   labelText: 'Notes',
-                                  hintText: 'Up to 60 characters for the card.',
+                                  hintText: 'Up to $beerNotesMaxLength characters for the card.',
                                 ),
                               ),
                             ],
@@ -1139,8 +1142,12 @@ class _ImagePickerTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final purple = NeonTone.purple.color;
     final green = NeonTone.green.color;
+    // Touch area matches the 30px button, not the 48px default: on the narrow
+    // photo tile the default targets covered half the photo and ate drags.
     final overlayButton = IconButton.styleFrom(
       minimumSize: const Size(30, 30),
+      fixedSize: const Size(30, 30),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: EdgeInsets.zero,
       backgroundColor: const Color(0xD9101010),
       foregroundColor: green,
@@ -1199,6 +1206,7 @@ class _ImagePickerTile extends StatelessWidget {
                             offsetX: imageOffsetX,
                             offsetY: imageOffsetY,
                             onChanged: onImageTransformChanged,
+                            onTap: onTap,
                           ),
                           const IgnorePointer(
                             child: Image(
@@ -1238,20 +1246,23 @@ class _ImagePickerTile extends StatelessWidget {
                               ],
                             ),
                           ),
+                          // A hint only: drags starting on it still move the photo.
                           const Positioned(
                             left: 8,
                             right: 8,
                             bottom: 8,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Drag / pinch to frame',
-                                    style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: Colors.white),
+                            child: IgnorePointer(
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Drag / pinch to frame',
+                                      style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: Colors.white),
+                                    ),
                                   ),
-                                ),
-                                NeonIcon(NeonGlyph.edit, size: 16),
-                              ],
+                                  NeonIcon(NeonGlyph.edit, size: 16),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -1265,6 +1276,9 @@ class _ImagePickerTile extends StatelessWidget {
   }
 }
 
+/// Drag / pinch to frame the photo. [offsetX]/[offsetY] are the photo's
+/// alignment in its frame (-1..1, see [FramedPhoto]), so the card shows the
+/// same framing at its own size.
 class _AdjustableImagePreview extends StatefulWidget {
   const _AdjustableImagePreview({
     required this.imagePath,
@@ -1272,6 +1286,7 @@ class _AdjustableImagePreview extends StatefulWidget {
     required this.offsetX,
     required this.offsetY,
     required this.onChanged,
+    this.onTap,
   });
 
   final String imagePath;
@@ -1280,28 +1295,42 @@ class _AdjustableImagePreview extends StatefulWidget {
   final double offsetY;
   final void Function(double scale, double offsetX, double offsetY) onChanged;
 
+  /// A tap that doesn't move the photo (e.g. to pick another one).
+  final VoidCallback? onTap;
+
   @override
   State<_AdjustableImagePreview> createState() => _AdjustableImagePreviewState();
 }
 
 class _AdjustableImagePreviewState extends State<_AdjustableImagePreview> {
   late double _scale;
-  late double _offsetX;
-  late double _offsetY;
+  late Offset _alignment;
+  Size? _imageSize;
+  ImageStream? _imageStream;
+  ImageStreamListener? _imageListener;
+
+  // Current gesture.
   double _gestureStartScale = 1.0;
-  double _gestureStartOffsetX = 0.0;
-  double _gestureStartOffsetY = 0.0;
-  Offset? _gestureStartFocalPoint;
+  Offset _lastFocalPoint = Offset.zero;
+  bool _gestureActive = false;
+  double _travel = 0;
+  int _maxPointers = 0;
+
+  FileImage get _provider => FileImage(File(widget.imagePath));
 
   @override
   void initState() {
     super.initState();
     _syncFromWidget();
+    _resolveImageSize();
   }
 
   @override
   void didUpdateWidget(covariant _AdjustableImagePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.imagePath != widget.imagePath) {
+      _resolveImageSize();
+    }
     if (oldWidget.imagePath != widget.imagePath ||
         oldWidget.scale != widget.scale ||
         oldWidget.offsetX != widget.offsetX ||
@@ -1310,45 +1339,108 @@ class _AdjustableImagePreviewState extends State<_AdjustableImagePreview> {
     }
   }
 
+  @override
+  void dispose() {
+    _stopListening();
+    super.dispose();
+  }
+
   void _syncFromWidget() {
-    _scale = widget.scale;
-    _offsetX = widget.offsetX;
-    _offsetY = widget.offsetY;
+    _scale = clampFramedPhotoScale(widget.scale);
+    final alignment = framedPhotoAlignment(widget.offsetX, widget.offsetY);
+    _alignment = Offset(alignment.x, alignment.y);
+  }
+
+  // Panning needs the photo's pixel size to know how far it can move.
+  void _resolveImageSize() {
+    _stopListening();
+    _imageSize = null;
+    final stream = _provider.resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener(
+      (info, _) {
+        if (!mounted) return;
+        setState(() => _imageSize = Size(info.image.width.toDouble(), info.image.height.toDouble()));
+      },
+      onError: (error, stackTrace) {},
+    );
+    stream.addListener(listener);
+    _imageStream = stream;
+    _imageListener = listener;
+  }
+
+  void _stopListening() {
+    final listener = _imageListener;
+    if (listener != null) {
+      _imageStream?.removeListener(listener);
+    }
+    _imageStream = null;
+    _imageListener = null;
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    if (!_gestureActive) {
+      _gestureActive = true;
+      _travel = 0;
+      _maxPointers = 0;
+    }
+    // Also runs when a finger is added or lifted mid-gesture; restart from here
+    // so the photo doesn't jump.
+    _maxPointers = math.max(_maxPointers, details.pointerCount);
+    _gestureStartScale = _scale;
+    _lastFocalPoint = details.localFocalPoint;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    _maxPointers = math.max(_maxPointers, details.pointerCount);
+    final delta = details.localFocalPoint - _lastFocalPoint;
+    _lastFocalPoint = details.localFocalPoint;
+    _travel += delta.distance;
+    final nextScale = clampFramedPhotoScale(_gestureStartScale * details.scale);
+    final frame = context.size;
+    final imageSize = _imageSize;
+    final nextAlignment = frame == null || imageSize == null
+        ? _alignment
+        : panFramedPhoto(frame: frame, image: imageSize, scale: nextScale, alignment: _alignment, delta: delta);
+    if (nextScale == _scale && nextAlignment == _alignment) return;
+    setState(() {
+      _scale = nextScale;
+      _alignment = nextAlignment;
+    });
+    widget.onChanged(_scale, _alignment.dx, _alignment.dy);
+  }
+
+  void _onScaleEnd(ScaleEndDetails details) {
+    if (details.pointerCount > 0) return; // Fingers still down.
+    _gestureActive = false;
+    if (_maxPointers <= 1 && _travel < kTouchSlop) {
+      widget.onTap?.call();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
-      onScaleStart: (details) {
-        _gestureStartScale = _scale;
-        _gestureStartOffsetX = _offsetX;
-        _gestureStartOffsetY = _offsetY;
-        _gestureStartFocalPoint = details.localFocalPoint;
-      },
-      onScaleUpdate: (details) {
-        final base = _gestureStartFocalPoint;
-        if (base == null) return;
-        final nextScale = (_gestureStartScale * details.scale).clamp(1.0, 3.0);
-        final delta = details.localFocalPoint - base;
-        final nextOffsetX = _gestureStartOffsetX + delta.dx;
-        final nextOffsetY = _gestureStartOffsetY + delta.dy;
-        setState(() {
-          _scale = nextScale;
-          _offsetX = nextOffsetX;
-          _offsetY = nextOffsetY;
-        });
-        widget.onChanged(_scale, _offsetX, _offsetY);
-      },
-      child: ClipRect(
-        child: Transform.translate(
-          offset: Offset(_offsetX, _offsetY),
-          child: Transform.scale(
-            scale: _scale,
-            child: Image.file(File(widget.imagePath), fit: BoxFit.cover),
-          ),
+      gestures: {
+        _EagerScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
+          _EagerScaleGestureRecognizer.new,
+          (recognizer) => recognizer
+            ..onStart = _onScaleStart
+            ..onUpdate = _onScaleUpdate
+            ..onEnd = _onScaleEnd,
         ),
-      ),
+      },
+      child: FramedPhoto(image: _provider, scale: _scale, alignX: _alignment.dx, alignY: _alignment.dy),
     );
+  }
+}
+
+/// Claims every touch that starts on the photo, so the editor sheet's scroll
+/// view can't take vertical drags meant for moving the photo.
+class _EagerScaleGestureRecognizer extends ScaleGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
   }
 }

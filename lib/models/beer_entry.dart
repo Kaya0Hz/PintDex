@@ -45,6 +45,9 @@ extension BeerTypeLabel on BeerType {
 
 const int beerRatingMax = 10;
 
+/// Longest tasting note the editor accepts and the card back shows in full.
+const int beerNotesMaxLength = 70;
+
 const String _legacyFlavorKey = 'flavorRating';
 const String _legacySournessKey = 'sournessRating';
 const String _legacyMaltinessKey = 'maltinessRating';

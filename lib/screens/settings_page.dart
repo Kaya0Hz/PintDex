@@ -63,24 +63,8 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
-                  title: 'Themes',
-                  tone: NeonTone.purple,
-                  subtitle: 'Pick the pub mood or switch the lights all the way up.',
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final preset in ThemePreset.values)
-                        _ThemeChip(
-                          preset: preset,
-                          selected: settings.themePreset == preset,
-                          onTap: () => settings.setThemePreset(preset),
-                        ),
-                    ],
-                  ),
-                ),
-                _Section(
                   title: 'Shelf layout',
+                  tone: NeonTone.purple,
                   subtitle: 'Choose how many beer cards show across when the screen is wide enough.',
                   child: _NeonSegments<int>(
                     options: const [(1, '1 card'), (2, '2 cards')],
@@ -90,7 +74,6 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   title: 'Profile sections',
-                  tone: NeonTone.purple,
                   subtitle: 'Hide the extra stuff when you want a cleaner profile.',
                   child: Column(
                     children: [
@@ -119,6 +102,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   title: 'Behavior',
+                  tone: NeonTone.purple,
                   subtitle: 'Small workflow touches.',
                   child: _NeonSwitchTile(
                     title: 'Confirm drink logging',
@@ -129,7 +113,6 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   title: 'Home tips',
-                  tone: NeonTone.purple,
                   subtitle: 'Show or hide the quick usage hints on the home screen.',
                   child: _NeonSwitchTile(
                     title: 'Show profile tips',
@@ -140,6 +123,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   title: 'Backup',
+                  tone: NeonTone.purple,
                   subtitle: 'Export or import your local beer data.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,7 +148,6 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   title: 'Release notes',
-                  tone: NeonTone.purple,
                   subtitle: 'See what changed in this version.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -366,34 +349,14 @@ class _NeonSegments<T> extends StatelessWidget {
   }
 }
 
-class _ThemeChip extends StatelessWidget {
-  const _ThemeChip({required this.preset, required this.selected, required this.onTap});
-
-  final ThemePreset preset;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _NeonToggle(
-      label: preset.label,
-      selected: selected,
-      tone: NeonTone.purple,
-      dotColor: preset.accent,
-      onTap: onTap,
-    );
-  }
-}
-
 /// Dark stencil pill with a neon outline and glow when [selected].
 class _NeonToggle extends StatelessWidget {
-  const _NeonToggle({required this.label, required this.selected, required this.tone, required this.onTap, this.dotColor});
+  const _NeonToggle({required this.label, required this.selected, required this.tone, required this.onTap});
 
   final String label;
   final bool selected;
   final NeonTone tone;
   final VoidCallback onTap;
-  final Color? dotColor;
 
   @override
   Widget build(BuildContext context) {
@@ -423,14 +386,6 @@ class _NeonToggle extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (dotColor != null) ...[
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                   Flexible(
                     child: Text(
                       label,

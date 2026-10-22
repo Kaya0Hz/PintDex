@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-BeerEntry _beer({String brewery = 'Hopline Brewing'}) {
+/// [full] fills every back-face field (purchase info, notes, five drinks).
+BeerEntry _beer({String brewery = 'Hopline Brewing', bool full = false}) {
   final now = DateTime(2026, 10, 1);
   return BeerEntry(
     id: 'narrow',
@@ -26,16 +27,16 @@ BeerEntry _beer({String brewery = 'Hopline Brewing'}) {
     style: 'IPA',
     abv: 6.5,
     ibu: 55,
-    notes: '',
+    notes: full ? 'Tart raspberry, very bright and a little funky on the finish.' : '',
     flavorProfiles: const ['citrus', 'hop'],
     purchaseLocationType: PurchaseLocationType.values.first,
-    purchaseLocation: '',
-    purchaseDate: null,
+    purchaseLocation: full ? 'Corner Store on Main Street' : '',
+    purchaseDate: full ? now : null,
     productFormat: ProductFormat.values.first,
-    pricePerUnit: null,
-    totalCost: null,
+    pricePerUnit: full ? 4.5 : null,
+    totalCost: full ? 1075.5 : null,
     favorite: false,
-    drinkHistory: [now],
+    drinkHistory: full ? [for (var i = 0; i < 239; i++) now.subtract(Duration(days: i))] : [now],
     createdAt: now,
   );
 }
@@ -95,25 +96,6 @@ void main() {
     });
   }
 
-  group('frontStatTextScale', () {
-    test('follows the card scale below the design width', () {
-      expect(frontStatTextScale(0.5), 0.5);
-      expect(frontStatTextScale(190 / 420), closeTo(0.452, 0.001));
-    });
-
-    test('is capped at the design size', () {
-      expect(frontStatTextScale(1), 1);
-      expect(frontStatTextScale(1.6), 1);
-    });
-
-    test('falls back to the design size for degenerate input', () {
-      expect(frontStatTextScale(0), 1);
-      expect(frontStatTextScale(-1), 1);
-      expect(frontStatTextScale(double.infinity), 1);
-      expect(frontStatTextScale(double.nan), 1);
-    });
-  });
-
   group('front stats column', () {
     // Measure with the real card font; the default test font draws every glyph
     // a full em wide and would exaggerate wrapping.
@@ -123,7 +105,11 @@ void main() {
       await loader.load();
     });
 
-    Future<List<FlutterErrorDetails>> pumpFront(WidgetTester tester, double width, BeerEntry beer) async {
+    Future<List<FlutterErrorDetails>> pumpFront(WidgetTester tester, double width, BeerEntry beer, {bool withBack = false}) async {
+      // Tall enough that even the widest card (560 x 933) is sized by its width.
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final errors = <FlutterErrorDetails>[];
       final previous = FlutterError.onError;
       FlutterError.onError = errors.add;
@@ -131,11 +117,16 @@ void main() {
         MaterialApp(
           theme: buildPintDexTheme(ThemePreset.rusticPub),
           home: Scaffold(
-            body: Center(child: SizedBox(width: width, child: BeerLabelCard(beer: beer))),
+            body: Center(child: SizedBox(width: width, child: BeerLabelCard(beer: beer, frontOnly: !withBack))),
           ),
         ),
       );
       await tester.pump();
+      if (withBack) {
+        // The back only lays out its panels once it is facing the viewer.
+        await tester.tap(find.byType(BeerLabelCard));
+        await tester.pumpAndSettle();
+      }
       FlutterError.onError = previous;
       return errors;
     }
@@ -151,8 +142,9 @@ void main() {
 
       testWidgets('fits "Brewery:" and "Last had:" labels in the column at ${width.toInt()}px', (tester) async {
         await pumpFront(tester, width, _beer());
-        // The stats column is 168 of the card's 420 design units wide.
-        final columnWidth = width * 168 / 420;
+        // The stats column is 168 of the card's 420 design units wide; the
+        // whole card is drawn at design size and scaled by width / 420.
+        final scale = width / 420;
         for (final label in ['Brewery:', 'Last had:']) {
           final text = find.text(label);
           expect(text, findsOneWidget);
@@ -161,26 +153,95 @@ void main() {
             textDirection: TextDirection.ltr,
           )..layout();
           addTearDown(painter.dispose);
-          expect(painter.width, lessThanOrEqualTo(columnWidth), reason: '$label is clipped at $width');
+          final rendered = tester.getRect(text);
+          expect(rendered.width, lessThanOrEqualTo(168 * scale + 0.01), reason: '$label is clipped at $width');
+          // One line, not "Brewe/ry:".
+          expect(rendered.height, lessThan(painter.height * scale * 1.5), reason: '$label wraps at $width');
         }
+      });
+
+      testWidgets('back face lays out without errors at ${width.toInt()}px', (tester) async {
+        final errors = await pumpFront(tester, width, _beer(brewery: 'The Extraordinarily Long Name Brewing Company', full: true), withBack: true);
+        expect(errors.map((e) => e.exceptionAsString()), isEmpty);
       });
     }
 
-    testWidgets('keeps the designed type sizes at full width', (tester) async {
+    testWidgets('keeps the designed type sizes and scales the whole card uniformly', (tester) async {
       await pumpFront(tester, 420, _beer());
       expect(tester.widget<Text>(find.text('Brewery:')).style!.fontSize, 20);
       expect(tester.widget<Text>(find.text('Hopline Brewing')).style!.fontSize, 16);
+      final design = tester.getRect(find.text('Brewery:'));
+      for (final width in [210.0, 560.0]) {
+        await pumpFront(tester, width, _beer());
+        final rect = tester.getRect(find.text('Brewery:'));
+        expect(rect.width / design.width, closeTo(width / 420, 0.01), reason: 'at $width');
+        expect(rect.height / design.height, closeTo(width / 420, 0.01), reason: 'at $width');
+      }
+    });
+  });
+
+  group('back notes', () {
+    Future<void> pumpBack(WidgetTester tester, String notes) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final base = _beer(full: true);
+      final beer = BeerEntry.fromJson({...base.toJson(), 'notes': notes});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: beer, frontOnly: false)))),
+        ),
+      );
+      await tester.tap(find.byType(BeerLabelCard));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows a note of the full $beerNotesMaxLength characters', (tester) async {
+      final note = List.filled(beerNotesMaxLength, 'a').join();
+      await pumpBack(tester, note);
+      expect(find.text(note), findsOneWidget);
     });
 
-    testWidgets('shrinks type with the card instead of wrapping', (tester) async {
-      await pumpFront(tester, 210, _beer());
-      expect(tester.widget<Text>(find.text('Brewery:')).style!.fontSize, closeTo(10, 0.01));
-      expect(tester.widget<Text>(find.text('Hopline Brewing')).style!.fontSize, closeTo(8, 0.01));
+    testWidgets('shortens longer notes from old backups with an ellipsis', (tester) async {
+      final note = List.filled(beerNotesMaxLength + 10, 'b').join();
+      await pumpBack(tester, note);
+      expect(find.text(note), findsNothing);
+      expect(find.text('${note.substring(0, beerNotesMaxLength - 3)}...'), findsOneWidget);
+    });
+  });
+
+  group('flavor glow', () {
+    (int, int) pngSize(String path) {
+      final header = ByteData.sublistView(File(path).readAsBytesSync(), 16, 24);
+      return (header.getUint32(0), header.getUint32(4));
+    }
+
+    test('every flavor icon has a baked glow with the padding the card expects', () {
+      final icons = Directory('assets/flavor-profiles').listSync().whereType<File>().where((f) => f.path.endsWith('.png')).toList();
+      expect(icons, isNotEmpty);
+      for (final icon in icons) {
+        final glowPath = flavorGlowAssetFor(icon.path.replaceAll(r'\', '/'));
+        expect(File(glowPath).existsSync(), isTrue, reason: 'Missing $glowPath: run tool/art/generate_flavor_glows.py');
+        final (iconW, iconH) = pngSize(icon.path);
+        final (glowW, glowH) = pngSize(glowPath);
+        // Icons are baked at 250 wide; the glow adds flavorGlowPad of that size on each side.
+        final bakedH = iconH * 250 / iconW;
+        expect(glowW, closeTo(250 * (1 + 2 * flavorGlowPad), 1), reason: glowPath);
+        expect(glowH, closeTo(bakedH * (1 + 2 * flavorGlowPad), 2), reason: glowPath);
+      }
     });
 
-    testWidgets('does not grow type past the design size on wide cards', (tester) async {
-      await pumpFront(tester, 560, _beer());
-      expect(tester.widget<Text>(find.text('Brewery:')).style!.fontSize, 20);
+    testWidgets('the card draws no live blur behind flavor icons', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          home: Scaffold(body: Center(child: SizedBox(width: 300, child: BeerLabelCard(beer: _beer())))),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
     });
   });
 }

@@ -1,8 +1,12 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
+import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -142,6 +146,13 @@ void main() {
     }
   });
 
+  testWidgets('notes accept up to the card limit', (tester) async {
+    await _openSheet(tester);
+    final notes = tester.widget<TextField>(find.widgetWithText(TextField, 'Notes'));
+    expect(notes.maxLength, beerNotesMaxLength);
+    expect(beerNotesMaxLength, 70);
+  });
+
   testWidgets('existing beer renders its values without errors', (tester) async {
     await _openSheet(tester, initial: _existing);
 
@@ -236,5 +247,69 @@ void main() {
 
     await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
     expect(repository.saves.single.draft.flavorProfiles, ['citrus', 'hop']);
+  });
+
+  group('photo framing', () {
+    /// A solid red PNG of [size] in a temp file, removed after the test.
+    Future<String> writePhoto(WidgetTester tester, Size size) async {
+      return (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawRect(Offset.zero & size, Paint()..color = const Color(0xFFFF0000));
+        final image = await recorder.endRecording().toImage(size.width.toInt(), size.height.toInt());
+        final png = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+        final dir = await Directory.systemTemp.createTemp('pintdex_photo');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        return (File('${dir.path}/photo.png')..writeAsBytesSync(png)).path;
+      }))!;
+    }
+
+    /// Decodes [path] into the image cache in real time, so the editor finds it
+    /// loaded (file reads started under the fake test clock never finish).
+    Future<void> cachePhoto(WidgetTester tester, String path) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => precacheImage(FileImage(File(path)), tester.element(find.byType(SizedBox))));
+    }
+
+    // The photo's pixel size loads from disk; let that finish, then bring the
+    // photo to the middle of the sheet, clear of the header.
+    Future<void> settleImage(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Scrollable.ensureVisible(tester.element(find.byType(FramedPhoto)), alignment: 0.5));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('dragging a tall photo up frames it instead of scrolling the sheet', (tester) async {
+      final path = await writePhoto(tester, const Size(60, 400));
+      await cachePhoto(tester, path);
+      final repository = await _openSheet(tester, initial: _existing.copyWith(imagePath: path));
+      await settleImage(tester);
+      final photo = find.byType(FramedPhoto);
+      expect(photo, findsOneWidget);
+
+      final scroll = tester.state<ScrollableState>(find.ancestor(of: photo, matching: find.byType(Scrollable)).first).position;
+      final scrolledBefore = scroll.pixels;
+      await tester.drag(photo, const Offset(0, -40));
+      await tester.pumpAndSettle();
+      expect(scroll.pixels, scrolledBefore, reason: 'the drag scrolled the sheet instead of moving the photo');
+
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      final draft = repository.saves.single.draft;
+      // Dragging up reveals the lower part: alignment moves towards +1, never past it.
+      expect(draft.imageOffsetY, greaterThan(0));
+      expect(draft.imageOffsetY, lessThanOrEqualTo(1));
+      // A tall photo fills the frame's width exactly, so it can't move sideways.
+      expect(draft.imageOffsetX, 0);
+      expect(draft.imageScale, 1);
+    });
+
+    testWidgets('a tap on the photo still offers to pick another one', (tester) async {
+      final path = await writePhoto(tester, const Size(60, 400));
+      await cachePhoto(tester, path);
+      await _openSheet(tester, initial: _existing.copyWith(imagePath: path));
+      await settleImage(tester);
+      await tester.tap(find.byType(FramedPhoto));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose photo'), findsOneWidget);
+    });
   });
 }

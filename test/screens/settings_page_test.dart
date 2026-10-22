@@ -42,14 +42,6 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pump();
 }
 
-bool? _selected(WidgetTester tester, String label) {
-  final semantics = find.ancestor(
-    of: find.text(label),
-    matching: find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.selected != null),
-  );
-  return tester.widget<Semantics>(semantics.first).properties.selected;
-}
-
 void main() {
   setUp(() {
     _supportDir = Directory.systemTemp.createTempSync('pintdex_settings_test');
@@ -69,7 +61,6 @@ void main() {
       await _pumpSettings(tester, preset: preset);
       const titles = [
         'Taproom controls',
-        'Themes',
         'Shelf layout',
         'Profile sections',
         'Behavior',
@@ -89,7 +80,7 @@ void main() {
   testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
     await _pumpSettings(tester, height: 3000);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(8));
+    expect(find.byType(GrungePanel), findsNWidgets(7));
     expect(find.byType(NeonButton), findsNWidgets(3));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsOneWidget);
@@ -165,14 +156,13 @@ void main() {
     expect(settings.homeShelfColumns, 2);
   });
 
-  testWidgets('theme chips switch the preset and mark the selection', (tester) async {
-    final settings = await _pumpSettings(tester);
-    expect(_selected(tester, 'Rustic Pub'), isTrue);
-
-    await _tapVisible(tester, find.text('Neon Graffiti'));
-    expect(settings.themePreset, ThemePreset.neonGraffiti);
-    expect(_selected(tester, 'Neon Graffiti'), isTrue);
-    expect(_selected(tester, 'Rustic Pub'), isFalse);
+  testWidgets('has no theme picker', (tester) async {
+    // Tall enough to build every section at once.
+    await _pumpSettings(tester, height: 3000);
+    expect(find.text('THEMES'), findsNothing);
+    for (final preset in ThemePreset.values) {
+      expect(find.text(preset.label), findsNothing, reason: preset.label);
+    }
   });
 
   testWidgets('release notes open the feature log and mark it seen', (tester) async {

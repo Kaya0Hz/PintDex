@@ -66,8 +66,7 @@ flutter:
     - assets/add-beer-button-v2.png
     - assets/hops-icon-v2.png
     - assets/lines-purple-green-v2.png
-    - assets/left-line-2-v1.png
-    - assets/right-line-2-v1.png
+    - assets/3-lines-v1.png
     - assets/main-page-icon-v2.png
     - assets/purple-heart-icon-v1.png
     - assets/search-beer-icon-v2.png
@@ -124,6 +123,7 @@ flutter:
     - assets/flavor-profiles/tropical.png
     - assets/flavor-profiles/vanilla.png
     - assets/flavor-profiles/wheat.png
+    - assets/flavor-profiles/glow/
     - assets/ui/banner-green.png
     - assets/ui/banner-purple.png
     - assets/ui/divider.png
