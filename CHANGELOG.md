@@ -18,6 +18,7 @@
 - Two-card shelf on phones uses tight margins (lined up with the masthead) and an 8px gap, so cards are about 12% bigger
 - Notes can be up to 70 characters (was 60), and the card shows all of them
 - Removed the purchase banner pin and the theme picker; PintDex has one design
+- Beers without a photo show the PintDex can (`assets/cards/shared/default-photo-v1.png`) instead of the card design reference sheet
 - The home tips no longer mention long-pressing a card to log a drink (there is no long-press); they say how a tap works instead
 
 ## [0.1.3] — 2026-10-18

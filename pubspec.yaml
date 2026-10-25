@@ -90,7 +90,7 @@ flutter:
     - assets/cards/shared/base-board-v15.png
     - assets/cards/shared/rectangle-photoframev2.png
     - assets/cards/sour/style-banner.png
-    - assets/cards/sour/fallback-art.png
+    - assets/cards/shared/default-photo-v1.png
     - assets/back-card/purple-banner-wood-v1.png
     - assets/back-card/title-banner-green1.png
     - assets/back-card/paper-background1.png

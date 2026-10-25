@@ -970,10 +970,10 @@ class _PhotoContent extends StatelessWidget {
         scale: beer.imageScale,
         alignX: beer.imageOffsetX,
         alignY: beer.imageOffsetY,
-        errorBuilder: (context, error, stackTrace) => Image.asset('assets/cards/sour/fallback-art.png', fit: BoxFit.cover, cacheWidth: 400),
+        errorBuilder: (context, error, stackTrace) => Image.asset('assets/cards/shared/default-photo-v1.png', fit: BoxFit.cover, cacheWidth: 400),
       );
     }
-    return Image.asset('assets/cards/sour/fallback-art.png', fit: BoxFit.cover, cacheWidth: 400);
+    return Image.asset('assets/cards/shared/default-photo-v1.png', fit: BoxFit.cover, cacheWidth: 400);
   }
 }
 
