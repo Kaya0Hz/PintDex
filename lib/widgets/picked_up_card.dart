@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
@@ -10,6 +9,9 @@ import 'package:flutter/material.dart';
 const _putDownDistance = 120.0;
 const _putDownVelocity = 700.0;
 const _pickUpDuration = Duration(milliseconds: 320);
+// How dark the shelf gets behind a picked-up card. Plain shade, no blur: a
+// blurred shelf showed through the card's ragged edges as a fuzzy halo.
+const _shadeAlpha = 0.75;
 
 /// Picks a shelf card up: it flies out of its slot (the [heroTag] Hero) into a
 /// big, readable copy over the dimmed shelf. Tap the card to flip it; tap
@@ -35,7 +37,6 @@ Future<void> showPickedUpCard(
         repository: repository,
         beerId: beerId,
         heroTag: heroTag,
-        blur: !disableAnimations,
         onDrink: onDrink,
         onEdit: onEdit,
         onToggleFavorite: onToggleFavorite,
@@ -51,7 +52,6 @@ class PickedUpCardPage extends StatefulWidget {
     required this.repository,
     required this.beerId,
     required this.heroTag,
-    required this.blur,
     required this.onDrink,
     required this.onEdit,
     required this.onToggleFavorite,
@@ -61,7 +61,6 @@ class PickedUpCardPage extends StatefulWidget {
   final BeerRepository repository;
   final String beerId;
   final Object heroTag;
-  final bool blur;
   final Future<void> Function() onDrink;
   final VoidCallback onEdit;
   final VoidCallback onToggleFavorite;
@@ -150,14 +149,7 @@ class _PickedUpCardPageState extends State<PickedUpCardPage> with SingleTickerPr
             builder: (context, _) {
               // Dragging the card down already lets the shelf show through.
               final t = widget.animation.value * (1 - 0.6 * (_drag / (_putDownDistance * 3)).clamp(0.0, 1.0));
-              final shade = ColoredBox(color: Colors.black.withValues(alpha: 0.6 * t));
-              if (!widget.blur) {
-                return shade;
-              }
-              return BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 6 * t, sigmaY: 6 * t),
-                child: shade,
-              );
+              return ColoredBox(color: Colors.black.withValues(alpha: _shadeAlpha * t));
             },
           ),
         ),

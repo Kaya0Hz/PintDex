@@ -107,6 +107,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the shelf behind is only darkened, never blurred (blur showed as fuzz round the card)', (tester) async {
+    await pumpShelf(tester);
+    await tapFirstCard(tester);
+    await tester.tap(bigCard());
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ImageFiltered), findsNothing);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('tapping the picked-up card flips it, and again flips it back', (tester) async {
     await pumpShelf(tester);
     await tapFirstCard(tester);
