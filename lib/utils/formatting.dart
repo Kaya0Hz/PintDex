@@ -4,27 +4,26 @@ String formatDateTime(BuildContext context, DateTime? value) {
   if (value == null) {
     return 'Not set';
   }
+  // With the year: old beers re-entered from screenshots span years.
   final localizations = MaterialLocalizations.of(context);
-  return '${localizations.formatMediumDate(value)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(value))}';
+  if (!hasTimeOfDay(value)) {
+    return localizations.formatShortDate(value);
+  }
+  return '${localizations.formatShortDate(value)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(value))}';
 }
 
 String formatDate(BuildContext context, DateTime? value) {
   if (value == null) {
     return 'Not set';
   }
-  return MaterialLocalizations.of(context).formatMediumDate(value);
+  return MaterialLocalizations.of(context).formatShortDate(value);
 }
 
-/// Purchase dates picked without a time are stored at midnight, so midnight
-/// shows as the date alone.
-bool hasPurchaseTime(DateTime value) => value.hour != 0 || value.minute != 0;
-
-String formatPurchaseDate(BuildContext context, DateTime? value) {
-  if (value == null) {
-    return 'Not set';
-  }
-  return hasPurchaseTime(value) ? formatDateTime(context, value) : formatDate(context, value);
-}
+/// Dates picked without a time (purchase dates, past drinks) are stored at
+/// exactly midnight, so exact midnight means "no time": it shows as the day.
+/// A drink logged with DRINK carries seconds, so it never lands here.
+bool hasTimeOfDay(DateTime value) =>
+    value.hour != 0 || value.minute != 0 || value.second != 0 || value.millisecond != 0 || value.microsecond != 0;
 
 String formatMoney(double? value) {
   return value == null ? 'Not set' : '\$${value.toStringAsFixed(2)}';

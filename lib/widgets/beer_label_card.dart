@@ -1457,9 +1457,12 @@ class _BackHistoryRow extends StatelessWidget {
             Image.asset('assets/back-card/beer-mug-purple-filled.png', width: iconHeight * 0.8, height: iconHeight, fit: BoxFit.contain, filterQuality: FilterQuality.high),
             const SizedBox(width: 5),
             Expanded(child: Text(_formatHistoryDate(when), style: dateStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            Text(_formatHistoryTime(when), style: timeStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(width: 4),
-            Image.asset('assets/back-card/green-clock.png', width: iconHeight * 0.72, height: iconHeight * 0.72, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100),
+            // A drink added with only a day has no time to show.
+            if (hasTimeOfDay(when)) ...[
+              Text(_formatHistoryTime(when), style: timeStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(width: 4),
+              Image.asset('assets/back-card/green-clock.png', width: iconHeight * 0.72, height: iconHeight * 0.72, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100),
+            ],
           ],
         );
       },
@@ -1609,10 +1612,14 @@ String _displayLastHad(DateTime? value) {
     return '?';
   }
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final day = '${value.day} ${months[value.month - 1]} ${value.year}';
+  if (!hasTimeOfDay(value)) {
+    return day;
+  }
   final hour = value.hour == 0 ? 12 : value.hour > 12 ? value.hour - 12 : value.hour;
   final minute = value.minute.toString().padLeft(2, '0');
   final meridiem = value.hour >= 12 ? 'pm' : 'am';
-  return '${value.day} ${months[value.month - 1]} ${value.year} $hour:$minute$meridiem';
+  return '$day $hour:$minute$meridiem';
 }
 
 String _formatHistoryDate(DateTime value) {

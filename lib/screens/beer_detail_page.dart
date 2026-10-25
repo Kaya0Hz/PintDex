@@ -189,13 +189,13 @@ class BeerDetailPage extends StatelessWidget {
                               tone: NeonTone.purple,
                               child: _NeonExpansion(
                                 title: 'More purchase details',
-                                subtitle: beer.purchaseDate == null ? 'No purchase date saved' : formatPurchaseDate(context, beer.purchaseDate),
+                                subtitle: beer.purchaseDate == null ? 'No purchase date saved' : formatDateTime(context, beer.purchaseDate),
                                 tone: NeonTone.purple,
                                 children: [
                                   _InfoList(
                                     [
                                       ('Total cost', formatMoney(beer.totalCost)),
-                                      ('Purchase date', formatPurchaseDate(context, beer.purchaseDate)),
+                                      ('Purchase date', formatDateTime(context, beer.purchaseDate)),
                                     ],
                                     tone: NeonTone.purple,
                                   ),

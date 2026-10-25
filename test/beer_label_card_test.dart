@@ -211,6 +211,42 @@ void main() {
     });
   });
 
+  group('drink dates', () {
+    Future<void> pumpCard(WidgetTester tester, List<DateTime> drinks, {bool back = false}) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer().copyWith(drinkHistory: drinks), frontOnly: false)))),
+        ),
+      );
+      if (back) {
+        await tester.tap(find.byType(BeerLabelCard));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('"Last had" shows just the day for a drink added without a time', (tester) async {
+      await pumpCard(tester, [DateTime(2024, 3, 9)]);
+      expect(find.text('9 Mar 2024'), findsOneWidget);
+    });
+
+    testWidgets('"Last had" shows the time when the drink has one', (tester) async {
+      await pumpCard(tester, [DateTime(2024, 3, 9, 18, 5)]);
+      expect(find.text('9 Mar 2024 6:05pm'), findsOneWidget);
+    });
+
+    testWidgets('the back history leaves out the time for day-only drinks', (tester) async {
+      await pumpCard(tester, [DateTime(2024, 3, 9), DateTime(2024, 4, 2, 21, 40)], back: true);
+      expect(find.text('09 MAR 2024'), findsOneWidget);
+      expect(find.text('02 APR 2024'), findsOneWidget);
+      expect(find.text('9:40 PM'), findsOneWidget);
+      expect(find.text('12:00 AM'), findsNothing);
+    });
+  });
+
   group('flavor glow', () {
     (int, int) pngSize(String path) {
       final header = ByteData.sublistView(File(path).readAsBytesSync(), 16, 24);

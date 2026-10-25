@@ -72,7 +72,7 @@ class BeerRepository extends ChangeNotifier {
       pricePerUnit: draft.pricePerUnit,
       totalCost: draft.totalCost,
       favorite: existing?.favorite ?? false,
-      drinkHistory: existing?.drinkHistory ?? <DateTime>[DateTime.now()],
+      drinkHistory: draft.drinkHistory != null ? ([...draft.drinkHistory!]..sort()) : existing?.drinkHistory ?? <DateTime>[DateTime.now()],
       createdAt: existing?.createdAt ?? DateTime.now(),
     );
 
@@ -143,9 +143,12 @@ class BeerRepository extends ChangeNotifier {
     if (index == -1) {
       return;
     }
-    final updated = _entries[index].copyWith(
-      drinkHistory: _entries[index].drinkHistory.where((item) => item != when).toList(),
-    );
+    // Only one: drinks added with just a day share midnight on that day.
+    final history = [..._entries[index].drinkHistory];
+    if (!history.remove(when)) {
+      return;
+    }
+    final updated = _entries[index].copyWith(drinkHistory: history);
     _entries[index] = updated;
     await _persist();
     notifyListeners();
@@ -298,6 +301,7 @@ class BeerDraft {
     required this.pricePerUnit,
     required this.totalCost,
     this.image,
+    this.drinkHistory,
   });
 
   final String title;
@@ -323,4 +327,8 @@ class BeerDraft {
   final double? pricePerUnit;
   final double? totalCost;
   final XFile? image;
+
+  /// Replaces the beer's drinks when set; otherwise an existing beer keeps
+  /// its drinks and a new one starts with a drink now.
+  final List<DateTime>? drinkHistory;
 }

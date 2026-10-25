@@ -44,6 +44,10 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   late ProductFormat _productFormat;
   late final List<String> _selectedFlavorProfiles;
   DateTime? _purchaseDate;
+  // Null on a new beer until its drinks are edited: its one drink then
+  // follows the purchase date, or is "now" when saved.
+  List<DateTime>? _drinks;
+  bool _showAllDrinks = false;
   XFile? _image;
   late double _imageScale;
   late double _imageOffsetX;
@@ -77,6 +81,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     _acidityRating = widget.initial?.acidityRating ?? 3;
     _overallRating = widget.initial?.overallRating ?? 7;
     _purchaseDate = widget.initial?.purchaseDate;
+    // Sorted, so a hand-edited backup still lists newest first.
+    _drinks = widget.initial == null ? null : ([...widget.initial!.drinkHistory]..sort());
     _imageScale = widget.initial?.imageScale ?? 1.0;
     _imageOffsetX = widget.initial?.imageOffsetX ?? 0.0;
     _imageOffsetY = widget.initial?.imageOffsetY ?? 0.0;
@@ -213,6 +219,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
         pricePerUnit: _parseDouble(_pricePerUnitController.text),
         totalCost: _parseDouble(_totalCostController.text),
         image: _image,
+        drinkHistory: _drinks ?? [_purchaseDate ?? DateTime.now()],
       ),
     );
     if (mounted) {
@@ -610,7 +617,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         ),
                         const SizedBox(height: 14),
                         NeonButton(
-                          label: _purchaseDate == null ? 'Set purchase date' : 'Bought ${MaterialLocalizations.of(context).formatShortMonthDay(_purchaseDate!)}',
+                          label: _purchaseDate == null ? 'Set purchase date' : MaterialLocalizations.of(context).formatShortDate(_purchaseDate!),
                           glyph: NeonGlyph.calendar,
                           tone: NeonTone.purple,
                           expand: true,
@@ -624,7 +631,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                               TextButton(
                                 onPressed: _pickPurchaseTime,
                                 child: Text(
-                                  hasPurchaseTime(_purchaseDate!)
+                                  hasTimeOfDay(_purchaseDate!)
                                       ? 'At ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_purchaseDate!))}'
                                       : 'Add time',
                                 ),
@@ -637,6 +644,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _buildDrinksPanel(context),
                   const SizedBox(height: 20),
                   NeonButton(
                     label: _saving ? 'Saving...' : 'Save beer',
@@ -689,6 +698,110 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     return double.tryParse(trimmed);
   }
 
+  // Like the back of the card: the newest five until "Show all".
+  static const _drinksShownFolded = 5;
+
+  Widget _buildDrinksPanel(BuildContext context) {
+    final following = _drinks == null;
+    final drinks = (_drinks ?? [_purchaseDate ?? DateTime.now()]).reversed.toList();
+    final shown = _showAllDrinks ? drinks : drinks.take(_drinksShownFolded).toList();
+    final count = drinks.length;
+    return GrungePanel(
+      title: 'Drinks',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            count == 0 ? 'No drinks yet' : count == 1 ? '1 drink' : '$count drinks',
+            style: _fieldText,
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < shown.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  const NeonIcon(NeonGlyph.clock, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      following
+                          ? (_purchaseDate == null ? 'Today, when you save' : '${formatDateTime(context, _purchaseDate)} (purchase date)')
+                          : formatDateTime(context, shown[i]),
+                      style: _fieldText,
+                    ),
+                  ),
+                  NeonIconButton(
+                    glyph: NeonGlyph.close,
+                    tone: NeonTone.purple,
+                    size: 22,
+                    tooltip: 'Remove drink',
+                    onPressed: () => _removeDrink(newestFirstIndex: i),
+                  ),
+                ],
+              ),
+            ),
+          if (count > _drinksShownFolded)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _showAllDrinks = !_showAllDrinks),
+                child: Text(_showAllDrinks ? 'Show fewer' : 'Show all $count'),
+              ),
+            ),
+          const SizedBox(height: 8),
+          NeonButton(
+            label: 'Add a past drink',
+            glyph: NeonGlyph.drink,
+            tone: NeonTone.purple,
+            expand: true,
+            onPressed: _addPastDrink,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The drinks to edit; on a new beer this fixes its first drink to the date
+  /// it currently shows.
+  List<DateTime> _editableDrinks() => _drinks ??= [_purchaseDate ?? DateTime.now()];
+
+  // By position: drinks added with just a day can share a time.
+  void _removeDrink({required int newestFirstIndex}) {
+    setState(() {
+      final drinks = _editableDrinks();
+      drinks.removeAt(drinks.length - 1 - newestFirstIndex);
+    });
+  }
+
+  /// Picks the day, then the time (Skip keeps just the day).
+  Future<void> _addPastDrink() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: DateTime(2000),
+      lastDate: now,
+      helpText: 'When did you have it?',
+    );
+    if (day == null || !mounted) {
+      return;
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(now),
+      helpText: 'Drink time (optional)',
+      cancelText: 'Skip',
+    );
+    if (!mounted) {
+      return;
+    }
+    final when = time == null ? day : DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    setState(() => _editableDrinks()
+      ..add(when)
+      ..sort());
+  }
+
   /// Picks the day, then the time. Skipping the time keeps the day (and any
   /// time it already had).
   Future<void> _pickPurchaseDate() async {
@@ -702,7 +815,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       return;
     }
     final previous = _purchaseDate;
-    setState(() => _purchaseDate = previous != null && hasPurchaseTime(previous)
+    setState(() => _purchaseDate = previous != null && hasTimeOfDay(previous)
         ? DateTime(day.year, day.month, day.day, previous.hour, previous.minute)
         : day);
     await _pickPurchaseTime();
@@ -715,7 +828,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     }
     final time = await showTimePicker(
       context: context,
-      initialTime: hasPurchaseTime(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.now(),
+      initialTime: hasTimeOfDay(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.now(),
       helpText: 'Purchase time (optional)',
       cancelText: 'Skip',
     );
