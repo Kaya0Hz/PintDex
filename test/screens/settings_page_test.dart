@@ -72,7 +72,7 @@ void main() {
         'New beer defaults',
         'Saved places',
         'Backup',
-        'Release notes',
+        'About',
       ];
       for (final title in titles) {
         // Spray headers draw their title in capitals.
@@ -88,7 +88,7 @@ void main() {
     await _pumpSettings(tester, height: 6000);
     expect(find.byType(GrungeBackground), findsOneWidget);
     expect(find.byType(GrungePanel), findsNWidgets(8));
-    expect(find.byType(NeonButton), findsNWidgets(4));
+    expect(find.byType(NeonButton), findsNWidgets(5));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     // Export backup and Export spreadsheet.
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsNWidgets(2));
@@ -320,6 +320,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(settings.defaultPurchaseSelection, isNull);
     });
+  });
+
+  testWidgets('About shows the version and opens the licenses page', (tester) async {
+    await _pumpSettings(tester, height: 4000);
+    expect(find.textContaining('PintDex v$appVersion.'), findsOneWidget);
+
+    await _tapVisible(tester, find.text('LICENSES'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 
   testWidgets('has no theme picker', (tester) async {

@@ -14,6 +14,7 @@ import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
+import 'package:beer_tracker/utils/licenses.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ bool get _picksUpCards => defaultTargetPlatform == TargetPlatform.android;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
   final repository = BeerRepository();
   final settings = AppSettings();
   await repository.load();

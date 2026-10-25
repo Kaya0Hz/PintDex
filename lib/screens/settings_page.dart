@@ -244,8 +244,8 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
-                  title: 'Release notes',
-                  subtitle: 'See what changed in this version.',
+                  title: 'About',
+                  subtitle: 'PintDex v$appVersion. No account, no ads, no tracking: your beers and photos stay on this device.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -267,6 +267,21 @@ class SettingsPage extends StatelessWidget {
                             await settings.markFeatureLogSeen(appVersion);
                           }
                         },
+                      ),
+                      const SizedBox(height: 12),
+                      NeonButton(
+                        label: 'Licenses',
+                        tone: NeonTone.purple,
+                        expand: true,
+                        onPressed: () => showLicensePage(
+                          context: context,
+                          applicationName: 'PintDex',
+                          applicationVersion: appVersion,
+                          applicationIcon: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Image.asset('assets/beer-icon.png', width: 64, height: 64, cacheWidth: 200),
+                          ),
+                        ),
                       ),
                     ],
                   ),

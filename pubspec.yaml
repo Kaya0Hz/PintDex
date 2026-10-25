@@ -61,6 +61,9 @@ flutter:
 
   assets:
     - assets/beer-icon.png
+    # Font licenses, shown on Settings > About > Licenses.
+    - assets/fonts/Black_Ops_One/OFL.txt
+    - assets/fonts/Special_Elite/LICENSE.txt
     - assets/ticket-stub-beer-v1.png
     - assets/beer-rating-stub-v1.png
     - assets/add-beer-button-v2.png
