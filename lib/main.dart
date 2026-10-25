@@ -11,6 +11,8 @@ import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/utils/formatting.dart';
+import 'package:beer_tracker/utils/haptics.dart';
+import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -23,7 +25,9 @@ Future<void> main() async {
   final settings = AppSettings();
   await repository.load();
   await settings.load();
-  await settings.bumpHeroSloganIndex();
+  if (settings.sloganMode == SloganMode.rotate) {
+    await settings.bumpHeroSloganIndex();
+  }
   runApp(BeerTrackerApp(repository: repository, settings: settings));
 }
 
@@ -50,6 +54,12 @@ class BeerTrackerApp extends StatelessWidget {
             themeMode: ThemeMode.dark,
             // PintDex has one design; older saved presets no longer change it.
             theme: buildPintDexTheme(ThemePreset.rusticPub),
+            // Reduce motion: the flip and pick-up already skip their
+            // animations when the phone asks for that; Settings can too.
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              return MediaQuery(data: media.copyWith(disableAnimations: media.disableAnimations || settings.reduceMotion), child: child!);
+            },
             home: BeerHomePage(
               repository: repository,
               settings: settings,
@@ -62,29 +72,6 @@ class BeerTrackerApp extends StatelessWidget {
 }
 
 enum _HomeDestination { shelf, favorites, search, stats }
-
-const List<String> _heroSlogans = [
-  'One shelf to rule them all.',
-  'Because beer deserves paperwork.',
-  'Where labels go to be remembered.',
-  'Half memory, half mash bill.',
-  'Your beer, but with less guesswork.',
-  'Catalog the chaos.',
-  'For the bottle you almost forgot.',
-  'A fancy filing cabinet for hops.',
-  'Proof that you meant to save it.',
-  'The home for your liquid notes.',
-  'Collect the good ones. Remember the rest.',
-  'Less guessing, more tasting.',
-  'A shelf in your pocket.',
-  'Keep calm and log the pint.',
-  'Rate it now, thank yourself later.',
-  'Beer memory, but organized.',
-  'The receipt, but for beer.',
-  'Drink it. Track it. Brag responsibly.',
-  'Tiny archive, big flavor.',
-  'A very serious hobby journal.',
-];
 
 class BeerHomePage extends StatefulWidget {
   const BeerHomePage({
@@ -130,7 +117,11 @@ class _BeerHomePageState extends State<BeerHomePage> {
   @override
   Widget build(BuildContext context) {
     final isPhoneLayout = MediaQuery.sizeOf(context).width < 980;
-    final currentSlogan = _heroSlogans[widget.settings.heroSloganIndex % _heroSlogans.length];
+    final currentSlogan = switch (widget.settings.sloganMode) {
+      SloganMode.rotate => heroSlogans[widget.settings.heroSloganIndex % heroSlogans.length],
+      SloganMode.fixed => heroSlogans[widget.settings.fixedSloganIndex.clamp(0, heroSlogans.length - 1)],
+      SloganMode.off => null,
+    };
 
     return AnimatedBuilder(
       animation: Listenable.merge([widget.repository, widget.settings]),
@@ -202,7 +193,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
     BuildContext context, {
     required _HomeDestination destination,
     required bool isPhoneLayout,
-    required String currentSlogan,
+    required String? currentSlogan,
     required List<BeerEntry> shelfBeers,
     required List<BeerEntry> favoriteBeers,
     required bool hasAnyEntries,
@@ -250,7 +241,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
   Widget _buildPhoneLayout(
     BuildContext context, {
-    required String currentSlogan,
+    required String? currentSlogan,
     required List<BeerEntry> beers,
     required bool hasAnyEntries,
     required int favorites,
@@ -295,7 +286,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
   Widget _buildDesktopLayout(
     BuildContext context, {
-    required String currentSlogan,
+    required String? currentSlogan,
     required List<BeerEntry> beers,
     required bool hasAnyEntries,
     required int favorites,
@@ -526,7 +517,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
   SliverToBoxAdapter _buildHomeMasthead(
     BuildContext context, {
-    required String currentSlogan,
+    required String? currentSlogan,
     required List<BeerEntry> beers,
     required bool hasAnyEntries,
     required int favorites,
@@ -702,6 +693,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
   }
 
   Future<void> _pickUpCard(BeerEntry beer) {
+    lightHaptic(context);
     return showPickedUpCard(
       context,
       repository: widget.repository,
@@ -835,7 +827,7 @@ class _TitleBackgroundHeader extends StatelessWidget {
     required this.onFavoritesTap,
   });
 
-  final String slogan;
+  final String? slogan;
   final int total;
   final int drinks;
   final int favorites;
@@ -909,25 +901,27 @@ class _TitleBackgroundHeader extends StatelessWidget {
                         cacheWidth: 500,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.center,
-                      child: Text(
-                        slogan,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: const Color(0xFFF4E2BF),
-                          fontWeight: FontWeight.w900,
-                          fontFamily: 'Special Elite',
-                          shadows: const [
-                            Shadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 1)),
-                          ],
+                    if (slogan != null) ...[
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.center,
+                        child: Text(
+                          slogan!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: const Color(0xFFF4E2BF),
+                            fontWeight: FontWeight.w900,
+                            fontFamily: 'Special Elite',
+                            shadows: const [
+                              Shadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 1)),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

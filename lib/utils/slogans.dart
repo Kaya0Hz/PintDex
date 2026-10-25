@@ -1,0 +1,23 @@
+/// The home header's slogans. Settings can rotate them, keep one, or hide it.
+const List<String> heroSlogans = [
+  'One shelf to rule them all.',
+  'Because beer deserves paperwork.',
+  'Where labels go to be remembered.',
+  'Half memory, half mash bill.',
+  'Your beer, but with less guesswork.',
+  'Catalog the chaos.',
+  'For the bottle you almost forgot.',
+  'A fancy filing cabinet for hops.',
+  'Proof that you meant to save it.',
+  'The home for your liquid notes.',
+  'Collect the good ones. Remember the rest.',
+  'Less guessing, more tasting.',
+  'A shelf in your pocket.',
+  'Keep calm and log the pint.',
+  'Rate it now, thank yourself later.',
+  'Beer memory, but organized.',
+  'The receipt, but for beer.',
+  'Drink it. Track it. Brag responsibly.',
+  'Tiny archive, big flavor.',
+  'A very serious hobby journal.',
+];

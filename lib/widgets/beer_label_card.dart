@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/utils/formatting.dart';
+import 'package:beer_tracker/utils/haptics.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge_widgets.dart';
 import 'package:flutter/material.dart';
@@ -167,6 +168,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
     if (widget.onDrink == null) {
       return;
     }
+    lightHaptic(context);
     _drinkFxController.forward(from: 0);
     await widget.onDrink!();
   }

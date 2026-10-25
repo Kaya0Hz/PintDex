@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
+import 'package:beer_tracker/utils/slogans.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
@@ -64,7 +65,7 @@ void main() {
         'Taproom controls',
         'Shelf',
         'Cards & dates',
-        'Home tips',
+        'Feel',
         'Backup',
         'Release notes',
       ];
@@ -111,7 +112,9 @@ void main() {
   testWidgets('switches flip their settings and persist them', (tester) async {
     final settings = await _pumpSettings(tester);
     final toggles = <String, bool Function()>{
-      'Show profile tips': () => settings.showHomeTips,
+      'Show home tips': () => settings.showHomeTips,
+      'Haptic buzz': () => settings.haptics,
+      'Reduce motion': () => settings.reduceMotion,
     };
     for (final entry in toggles.entries) {
       final before = entry.value();
@@ -131,7 +134,7 @@ void main() {
         final raw = file.readAsStringSync();
         if (raw.isNotEmpty) {
           final json = jsonDecode(raw) as Map<String, dynamic>;
-          if (json['showHomeTips'] == settings.showHomeTips) {
+          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion) {
             saved = json;
           }
         }
@@ -192,6 +195,24 @@ void main() {
     expect(settings.volumeUnit, VolumeUnit.ml);
     await _tapVisible(tester, find.text('US fl oz'));
     expect(settings.volumeUnit, VolumeUnit.usFlOz);
+  });
+
+  testWidgets('the home slogan can rotate, be kept, or be turned off', (tester) async {
+    final settings = await _pumpSettings(tester, height: 3000);
+    expect(settings.sloganMode, SloganMode.rotate);
+    expect(find.text('Tap to choose another'), findsNothing);
+
+    await _tapVisible(tester, find.text('Keep'));
+    expect(settings.sloganMode, SloganMode.fixed);
+    await _tapVisible(tester, find.text('Tap to choose another'));
+    await tester.tap(find.text(heroSlogans[3]));
+    await tester.pumpAndSettle();
+    expect(settings.fixedSloganIndex, 3);
+    expect(find.text('"${heroSlogans[3]}"'), findsOneWidget);
+
+    await _tapVisible(tester, find.text('Off'));
+    expect(settings.sloganMode, SloganMode.off);
+    expect(find.text('Tap to choose another'), findsNothing);
   });
 
   testWidgets('has no theme picker', (tester) async {

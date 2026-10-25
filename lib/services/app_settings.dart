@@ -14,6 +14,9 @@ enum DateStyle { dayFirst, monthFirst }
 
 enum VolumeUnit { ml, usFlOz }
 
+/// The home header slogan: a new one each launch, one chosen, or none.
+enum SloganMode { rotate, fixed, off }
+
 /// Shown before the amount, except "kr" which goes after ("4.50 kr"). Only
 /// symbols the card fonts can draw (Special Elite has no ₹ or ₩).
 const List<String> currencySymbols = ['\$', '€', '£', '¥', 'kr'];
@@ -78,6 +81,10 @@ class AppSettings extends ChangeNotifier {
   DateStyle dateStyle = DateStyle.dayFirst;
   String currencySymbol = currencySymbols.first;
   VolumeUnit volumeUnit = VolumeUnit.ml;
+  bool haptics = true;
+  bool reduceMotion = false;
+  SloganMode sloganMode = SloganMode.rotate;
+  int fixedSloganIndex = 0;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
   List<String> customPurchaseLocations = [];
@@ -102,6 +109,10 @@ class AppSettings extends ChangeNotifier {
     final storedCurrency = decoded['currencySymbol'];
     currencySymbol = currencySymbols.contains(storedCurrency) ? storedCurrency as String : currencySymbols.first;
     volumeUnit = _enumFromStorage(VolumeUnit.values, decoded['volumeUnit'], VolumeUnit.ml);
+    haptics = decoded['haptics'] as bool? ?? true;
+    reduceMotion = decoded['reduceMotion'] as bool? ?? false;
+    sloganMode = _enumFromStorage(SloganMode.values, decoded['sloganMode'], SloganMode.rotate);
+    fixedSloganIndex = decoded['fixedSloganIndex'] as int? ?? 0;
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
     customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
@@ -169,6 +180,34 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setHaptics(bool value) async {
+    if (haptics == value) return;
+    haptics = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setReduceMotion(bool value) async {
+    if (reduceMotion == value) return;
+    reduceMotion = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setSloganMode(SloganMode value) async {
+    if (sloganMode == value) return;
+    sloganMode = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setFixedSloganIndex(int value) async {
+    if (fixedSloganIndex == value) return;
+    fixedSloganIndex = value;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -201,6 +240,10 @@ class AppSettings extends ChangeNotifier {
         'dateStyle': dateStyle.name,
         'currencySymbol': currencySymbol,
         'volumeUnit': volumeUnit.name,
+        'haptics': haptics,
+        'reduceMotion': reduceMotion,
+        'sloganMode': sloganMode.name,
+        'fixedSloganIndex': fixedSloganIndex,
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
         'customPurchaseLocations': customPurchaseLocations,
@@ -231,6 +274,9 @@ class AppSettingsScope extends InheritedNotifier<AppSettings> {
   const AppSettingsScope({super.key, required AppSettings settings, required super.child}) : super(notifier: settings);
 
   static AppSettings? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
+
+  /// For event handlers: reads without rebuilding on changes.
+  static AppSettings? read(BuildContext context) => context.getInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
 }
 
 /// The stored enum by name, or [fallback] for a missing or unknown value.

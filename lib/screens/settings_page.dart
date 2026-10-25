@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
@@ -128,13 +129,45 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
-                  title: 'Home tips',
-                  subtitle: 'Show or hide the quick usage hints on the home screen.',
-                  child: _NeonSwitchTile(
-                    title: 'Show profile tips',
-                    subtitle: 'Card, zoom, and backup hints',
-                    value: settings.showHomeTips,
-                    onChanged: settings.setShowHomeTips,
+                  title: 'Feel',
+                  tone: NeonTone.purple,
+                  subtitle: 'Buzz, motion, and what the home screen shows.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _NeonSwitchTile(
+                        title: 'Haptic buzz',
+                        subtitle: 'A light buzz when you tap DRINK or pick up a card',
+                        value: settings.haptics,
+                        onChanged: settings.setHaptics,
+                      ),
+                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
+                      _NeonSwitchTile(
+                        title: 'Reduce motion',
+                        subtitle: 'Pick up and flip cards instantly, without animation',
+                        value: settings.reduceMotion,
+                        onChanged: settings.setReduceMotion,
+                      ),
+                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
+                      _NeonSwitchTile(
+                        title: 'Show home tips',
+                        subtitle: 'Card, zoom, and backup hints on the home screen',
+                        value: settings.showHomeTips,
+                        onChanged: settings.setShowHomeTips,
+                      ),
+                      const SizedBox(height: 12),
+                      const _SubLabel('Home slogan: a new one each launch, one you keep, or none'),
+                      _NeonSegments<SloganMode>(
+                        // Short: three of them share one row on a 360dp phone.
+                        options: const [(SloganMode.rotate, 'New'), (SloganMode.fixed, 'Keep'), (SloganMode.off, 'Off')],
+                        selected: settings.sloganMode,
+                        onSelected: settings.setSloganMode,
+                      ),
+                      if (settings.sloganMode == SloganMode.fixed) ...[
+                        const SizedBox(height: 10),
+                        _SloganPickerRow(settings: settings),
+                      ],
+                    ],
                   ),
                 ),
                 _Section(
@@ -322,6 +355,46 @@ class _Section extends StatelessWidget {
             child,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The kept slogan; tap to choose another from the list.
+class _SloganPickerRow extends StatelessWidget {
+  const _SloganPickerRow({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final index = settings.fixedSloganIndex.clamp(0, heroSlogans.length - 1);
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        title: Text('"${heroSlogans[index]}"', style: _bodyStyle(color: _ink, size: 15)),
+        subtitle: Text('Tap to choose another', style: _bodyStyle(size: 13)),
+        trailing: Icon(Icons.chevron_right_rounded, color: NeonTone.green.color),
+        onTap: () async {
+          final picked = await showDialog<int>(
+            context: context,
+            builder: (context) => SimpleDialog(
+              title: const Text('Keep which slogan?'),
+              children: [
+                for (var i = 0; i < heroSlogans.length; i++)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(context).pop(i),
+                    child: Text(heroSlogans[i], style: TextStyle(fontWeight: i == index ? FontWeight.w900 : FontWeight.w400)),
+                  ),
+              ],
+            ),
+          );
+          if (picked != null) {
+            await settings.setFixedSloganIndex(picked);
+          }
+        },
       ),
     );
   }

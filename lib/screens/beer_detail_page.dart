@@ -9,6 +9,7 @@ import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
 import 'package:beer_tracker/utils/formatting.dart';
+import 'package:beer_tracker/utils/haptics.dart';
 import 'package:flutter/material.dart';
 
 class BeerDetailPage extends StatelessWidget {
@@ -250,6 +251,7 @@ class BeerDetailPage extends StatelessWidget {
   }
 
   Future<void> _recordDrink(BuildContext context, BeerEntry beer) async {
+    lightHaptic(context);
     await repository.recordDrink(beer.id);
   }
 }

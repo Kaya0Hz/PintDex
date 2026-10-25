@@ -4,6 +4,7 @@ import 'package:beer_tracker/main.dart';
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,24 @@ void main() {
     await pumpHome(tester, AppSettings()..showFavoritesOnlyOnHome = true);
     expect(shelfTitles(tester), ['Bock']);
     expect(find.text('Favorites only'), findsOneWidget);
+  });
+
+  testWidgets('the slogan: rotating, kept, or off', (tester) async {
+    await pumpHome(tester, AppSettings()..heroSloganIndex = heroSlogans.length + 2);
+    expect(find.text(heroSlogans[2]), findsOneWidget);
+
+    await pumpHome(tester, AppSettings()
+      ..sloganMode = SloganMode.fixed
+      ..fixedSloganIndex = 5
+      ..heroSloganIndex = 1);
+    expect(find.text(heroSlogans[5]), findsOneWidget);
+    expect(find.text(heroSlogans[1]), findsNothing);
+
+    await pumpHome(tester, AppSettings()..sloganMode = SloganMode.off);
+    for (final slogan in heroSlogans) {
+      expect(find.text(slogan), findsNothing);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a sort picked in Filters is remembered', (tester) async {

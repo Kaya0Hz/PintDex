@@ -67,18 +67,22 @@ void main() {
   });
 
   /// Pumps the home shelf on a Galaxy S22 Ultra sized screen, two cards a row.
-  Future<BeerRepository> pumpShelf(WidgetTester tester) async {
+  /// With [settings], the shelf sits under them as in the app.
+  Future<BeerRepository> pumpShelf(WidgetTester tester, {AppSettings? settings}) async {
     tester.view.physicalSize = const Size(384, 854) * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final repository = BeerRepository(seedEntries: [for (var i = 0; i < 4; i++) _beer(i)]);
-    final settings = AppSettings()
+    final shelfSettings = (settings ?? AppSettings())
       ..lastSeenAppVersion = appVersion
       ..homeShelfColumns = 2
       ..showHomeTips = false;
-    await tester.pumpWidget(MaterialApp(
-      theme: buildPintDexTheme(ThemePreset.rusticPub),
-      home: BeerHomePage(repository: repository, settings: settings),
+    await tester.pumpWidget(AppSettingsScope(
+      settings: shelfSettings,
+      child: MaterialApp(
+        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        home: BeerHomePage(repository: repository, settings: shelfSettings),
+      ),
     ));
     await tester.pump();
     await tester.scrollUntilVisible(find.byType(BeerCard).first, 200, scrollable: find.byType(Scrollable).first);
@@ -238,6 +242,71 @@ void main() {
     expect(find.byType(PickedUpCardPage), findsNothing);
     expect(find.byType(BeerEditorSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('haptic buzz', () {
+    late List<MethodCall> calls;
+    setUp(() {
+      calls = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        calls.add(call);
+        return null;
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    Iterable<MethodCall> buzzes() => calls.where((call) => call.method == 'HapticFeedback.vibrate');
+
+    testWidgets('picking up a card and DRINK buzz lightly', (tester) async {
+      await pumpShelf(tester);
+      await tapFirstCard(tester);
+      expect(buzzes().map((call) => call.arguments), ['HapticFeedbackType.lightImpact']);
+
+      await tester.runAsync(() async {
+        await tester.tap(find.descendant(of: bigCard(), matching: find.text('DRINK')).hitTestable());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(buzzes(), hasLength(2));
+    });
+
+    testWidgets('switched off in Settings, nothing buzzes', (tester) async {
+      await pumpShelf(tester, settings: AppSettings()..haptics = false);
+      await tapFirstCard(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.descendant(of: bigCard(), matching: find.text('DRINK')).hitTestable());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PickedUpCardPage), findsOneWidget);
+      expect(buzzes(), isEmpty);
+    });
+  });
+
+  testWidgets('reduce motion picks up and flips the card at once', (tester) async {
+    tester.view.physicalSize = const Size(384, 854) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final settings = AppSettings()
+      ..lastSeenAppVersion = appVersion
+      ..showHomeTips = false
+      ..reduceMotion = true;
+    await tester.pumpWidget(BeerTrackerApp(repository: BeerRepository(seedEntries: [for (var i = 0; i < 4; i++) _beer(i)]), settings: settings));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.byType(BeerCard).first, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pump();
+
+    await tester.tap(find.byType(BeerCard).first);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(PickedUpCardPage), findsOneWidget);
+    // Already all the way up: no flight to wait for.
+    expect(tester.widget<PickedUpCardPage>(find.byType(PickedUpCardPage)).animation.isCompleted, isTrue);
+
+    await tester.tap(bigCard());
+    await tester.pump();
+    expect(_backFace, findsOneWidget);
   });
 
   testWidgets('on Linux a tap still flips the card in place', (tester) async {
