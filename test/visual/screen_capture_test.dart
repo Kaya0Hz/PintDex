@@ -148,7 +148,7 @@ void main() {
   });
 
   testWidgets('stats', skip: skip != null, (tester) async {
-    await run(tester, 'stats', (r, s) => StatsPage(repository: r));
+    await run(tester, 'stats', (r, s) => StatsPage(repository: r, settings: s));
   });
 
   testWidgets('settings', skip: skip != null, (tester) async {

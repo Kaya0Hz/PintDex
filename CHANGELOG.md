@@ -11,13 +11,15 @@ The first official release. Earlier 0.1.x builds were never used outside develop
 - Add/Edit beer: title, type, photo (framed by dragging and pinching), brewery, style, ABV, IBU, notes up to 70 characters, five ratings, up to three flavors, where it was bought (with saved places), purchase date and optional time, serving size and prices
 - Drinks in Add/Edit beer: every drink, add past drinks on any day (time optional) or remove one. A new beer's first drink is its purchase date when one is set, otherwise the moment it is saved. Drinks and dates without a time show only the day
 - Delete a beer from Edit beer, after a confirmation; it removes the app's copy of the photo, never the one in your gallery
-- Favorites, search, type filters and stats
+- Favorites, search and type filters
+- Stats: a summary, beers / drinks / favorites / average, a rating bar, highlights (most drunk, last drink, top favorite), drinks per month for the last year, spending, your taste (average sweet, bitter, body, acidity and top flavors), types and top breweries, where you buy, and top beers (five, then "Show all"). Tap a beer to pick it up
 - Backups: export to wherever you choose (Android "Save as" screen) with every photo included, import to restore, "Last backup" date, and a home screen reminder when it is time to back up again (5+ beers and none yet, 5 new beers, or 30 days; "Later" waits a week)
 - Export a CSV spreadsheet of beers, ratings and drinks for Excel or Google Sheets
 - Settings:
   - Shelf: cards across, sort, open on Favorites
   - Cards & dates: "1 Oct 2026" or "Oct 1, 2026" (times follow the phone's 24-hour setting), currency ($ € £ ¥ kr), ml or US fl oz
   - Feel: haptic buzz, reduce motion, home tips, home slogan (new each launch, keep one, or off)
+  - Stats: show or hide drinks over time, spending, your taste, types & breweries, and where you buy
   - New beer defaults: serving size and "Bought at"
   - Saved places: rename (also renames them on your beers) or delete
   - Backup, About (version, release notes, licenses) and Erase all data (offers a backup first, then asks you to type ERASE; settings stay)

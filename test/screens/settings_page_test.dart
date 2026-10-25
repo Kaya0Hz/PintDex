@@ -69,6 +69,7 @@ void main() {
         'Shelf',
         'Cards & dates',
         'Feel',
+        'Stats',
         'New beer defaults',
         'Saved places',
         'Backup',
@@ -88,7 +89,7 @@ void main() {
     // Tall enough that the list builds every section.
     await _pumpSettings(tester, height: 6000);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(9));
+    expect(find.byType(GrungePanel), findsNWidgets(10));
     expect(find.byType(NeonButton), findsNWidgets(6));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     // Export backup and Export spreadsheet.
@@ -124,6 +125,12 @@ void main() {
       'Haptic buzz': () => settings.haptics,
       'Reduce motion': () => settings.reduceMotion,
     };
+    // In page order: the helper only scrolls down.
+    toggles['Drinks over time'] = () => settings.statsDrinksOverTime;
+    toggles['Spending'] = () => settings.statsSpending;
+    toggles['Your taste'] = () => settings.statsTaste;
+    toggles['Types & breweries'] = () => settings.statsTypesBreweries;
+    toggles['Where you buy'] = () => settings.statsPlaces;
     toggles['Backup reminder'] = () => settings.backupReminder;
     for (final entry in toggles.entries) {
       final before = entry.value();
@@ -143,7 +150,7 @@ void main() {
         final raw = file.readAsStringSync();
         if (raw.isNotEmpty) {
           final json = jsonDecode(raw) as Map<String, dynamic>;
-          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder) {
+          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder && json['statsPlaces'] == settings.statsPlaces) {
             saved = json;
           }
         }
@@ -324,7 +331,7 @@ void main() {
   });
 
   testWidgets('About shows the version and opens the licenses page', (tester) async {
-    await _pumpSettings(tester, height: 4000);
+    await _pumpSettings(tester, height: 8000);
     expect(find.textContaining('PintDex v$appVersion.'), findsOneWidget);
 
     await _tapVisible(tester, find.text('LICENSES'));

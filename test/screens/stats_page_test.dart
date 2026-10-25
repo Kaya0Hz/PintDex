@@ -3,10 +3,24 @@ import 'package:beer_tracker/screens/stats_page.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-BeerEntry _beer(String id, String title, {required int overall, required int drinks, bool favorite = false, String brewery = ''}) {
+BeerEntry _beer(
+  String id,
+  String title, {
+  required int overall,
+  required int drinks,
+  bool favorite = false,
+  String brewery = '',
+  List<DateTime>? drinkDates,
+  double? price,
+  double? total,
+  BeerType type = BeerType.ipa,
+  List<String> flavors = const [],
+  String place = '',
+}) {
   final day = DateTime(2026, 9, 1);
   return BeerEntry(
     id: id,
@@ -15,7 +29,7 @@ BeerEntry _beer(String id, String title, {required int overall, required int dri
     imageScale: 1,
     imageOffsetX: 0,
     imageOffsetY: 0,
-    type: BeerType.ipa,
+    type: type,
     sweetnessRating: 3,
     bitternessRating: 3,
     bodyRating: 3,
@@ -26,15 +40,15 @@ BeerEntry _beer(String id, String title, {required int overall, required int dri
     abv: null,
     ibu: null,
     notes: '',
-    flavorProfiles: const [],
+    flavorProfiles: flavors,
     purchaseLocationType: PurchaseLocationType.values.first,
-    purchaseLocation: '',
+    purchaseLocation: place,
     purchaseDate: null,
     productFormat: ProductFormat.values.first,
-    pricePerUnit: null,
-    totalCost: null,
+    pricePerUnit: price,
+    totalCost: total,
     favorite: favorite,
-    drinkHistory: [for (var i = 0; i < drinks; i++) day.add(Duration(days: i))],
+    drinkHistory: drinkDates ?? [for (var i = 0; i < drinks; i++) day.add(Duration(days: i))],
     createdAt: day,
   );
 }
@@ -45,17 +59,23 @@ final List<BeerEntry> _seed = [
   _beer('c', 'Forest Sour', overall: 6, drinks: 2, favorite: true, brewery: 'Wild Yard'),
 ];
 
-Future<void> _pumpStats(WidgetTester tester, List<BeerEntry> beers) async {
-  tester.view.physicalSize = const Size(412, 915) * 2;
+Future<AppSettings> _pumpStats(WidgetTester tester, List<BeerEntry> beers, {AppSettings? settings, DateTime? now, double height = 915}) async {
+  tester.view.physicalSize = Size(412, height) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
+  final appSettings = settings ?? AppSettings();
+  // Under the settings scope, as in the app, so prices use the chosen currency.
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildPintDexTheme(ThemePreset.rusticPub),
-      home: StatsPage(repository: BeerRepository(seedEntries: beers)),
+    AppSettingsScope(
+      settings: appSettings,
+      child: MaterialApp(
+        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        home: StatsPage(repository: BeerRepository(seedEntries: beers), settings: appSettings, now: now ?? DateTime(2026, 10, 25)),
+      ),
     ),
   );
   await tester.pump();
+  return appSettings;
 }
 
 /// The number shown under a counter label in the "At a glance" panel.
@@ -70,33 +90,42 @@ void main() {
     await _pumpStats(tester, _seed);
     expect(tester.takeException(), isNull);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.text('A quick read on how the shelf is drinking right now.'), findsOneWidget);
-    // Spray headers draw their title in capitals.
-    for (final title in ['STATS', 'CELLAR PULSE', 'AT A GLANCE', 'HIGHLIGHTS', 'TOP BEERS']) {
+    // 7 drinks in September; "today" is 25 Oct 2026.
+    expect(find.text('7 drinks of 3 beers from 2 breweries, none this month.'), findsOneWidget);
+    for (final title in ['STATS', 'CELLAR PULSE', 'AT A GLANCE', 'HIGHLIGHTS', 'DRINKS OVER TIME', 'SPENDING', 'YOUR TASTE', 'TYPES & BREWERIES', 'WHERE YOU BUY', 'TOP BEERS']) {
       await tester.scrollUntilVisible(find.widgetWithText(SprayHeader, title), 200);
       expect(find.widgetWithText(SprayHeader, title), findsOneWidget, reason: title);
     }
-    expect(find.ancestor(of: find.widgetWithText(SprayHeader, 'TOP BEERS'), matching: find.byType(GrungePanel)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('counts beers, drinks, favorites and average', (tester) async {
+  testWidgets('counts beers, drinks, favorites and the average out of 10', (tester) async {
     await _pumpStats(tester, _seed);
     expect(_counterValue(tester, 'Beers'), '3');
     expect(_counterValue(tester, 'Drinks'), '7');
     expect(_counterValue(tester, 'Favorites'), '2');
-    expect(_counterValue(tester, 'Avg'), '6.0');
+    expect(_counterValue(tester, 'Avg /10'), '6.0');
     expect(find.text('Low 1'), findsOneWidget);
     expect(find.text('Mid 1'), findsOneWidget);
     expect(find.text('Good 0'), findsOneWidget);
     expect(find.text('Great 1'), findsOneWidget);
   });
 
-  testWidgets('shows highlights', (tester) async {
+  testWidgets('highlights name the beer, the date and the best favorite', (tester) async {
     await _pumpStats(tester, _seed);
     expect(find.text('Midnight Stout (4)'), findsOneWidget);
+    expect(find.text('Midnight Stout, 4 Sep 2026'), findsOneWidget);
+    expect(find.text('Midnight Stout (9/10)'), findsOneWidget);
     expect(find.text('2'), findsWidgets); // unique breweries (also the favorites counter)
-    expect(find.text('Midnight Stout'), findsWidgets);
+  });
+
+  testWidgets('a tie for most drunk says so, and picks the best rated', (tester) async {
+    await _pumpStats(tester, [
+      _beer('a', 'Amber Lager', overall: 3, drinks: 3),
+      _beer('b', 'Bock', overall: 8, drinks: 3),
+      _beer('c', 'Cider', overall: 5, drinks: 1),
+    ]);
+    expect(find.text('Bock (3) +1 tied'), findsOneWidget);
   });
 
   testWidgets('ranks top beers by overall rating', (tester) async {
@@ -114,18 +143,43 @@ void main() {
     expect(find.text('1 drink'), findsOneWidget);
   });
 
-  testWidgets('rating bar segments are painted at full height', (tester) async {
-    await _pumpStats(tester, _seed);
-    final bar = find.byKey(const ValueKey('rating-bar'));
-    final segments = find.descendant(of: bar, matching: find.byType(ColoredBox));
-    expect(segments, findsNWidgets(4));
+  testWidgets('top beers shows five, then all on request; long ranks fit their slot', (tester) async {
+    await _pumpStats(tester, [
+      for (var i = 0; i < 12; i++) _beer('r$i', 'Beer $i', overall: 10 - i % 10, drinks: 1),
+    ], height: 6000);
+    expect(find.text('#5'), findsOneWidget);
+    expect(find.text('#6'), findsNothing);
+
+    await tester.tap(find.text('Show all 12'));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('#12'), 200);
+    final rank = tester.getRect(find.text('#12'));
+    final single = tester.getRect(find.text('#2'));
+    expect(rank.width, lessThanOrEqualTo(40));
+    expect(rank.height, lessThanOrEqualTo(single.height));
+    expect(find.text('Show top 5'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the rating bar only has slices for groups with beers, sized by share', (tester) async {
+    await _pumpStats(tester, [
+      for (var i = 0; i < 3; i++) _beer('l$i', 'Low $i', overall: 2, drinks: 1),
+      _beer('g', 'Great', overall: 10, drinks: 1),
+    ]);
+    final segments = find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(ColoredBox));
+    expect(segments, findsNWidgets(2));
+    final widths = [for (final element in segments.evaluate()) element.size!.width];
+    expect(widths[0] / widths[1], closeTo(3, 0.1));
     for (final element in segments.evaluate()) {
       expect(element.size!.height, greaterThan(0));
     }
   });
 
   testWidgets('rating buckets use four distinct colours shared by bar and legend', (tester) async {
-    await _pumpStats(tester, _seed);
+    // One beer in each group, so every colour is drawn.
+    await _pumpStats(tester, [
+      for (final (i, overall) in [(0, 2), (1, 5), (2, 8), (3, 10)]) _beer('b$i', 'Beer $i', overall: overall, drinks: 1),
+    ]);
     final segments = tester
         .widgetList<ColoredBox>(find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(ColoredBox)))
         .map((box) => box.color)
@@ -151,39 +205,105 @@ void main() {
     }
   });
 
+  testWidgets('drinks over time: this month, last month, and bars by month', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpStats(tester, [
+      _beer('a', 'Amber', overall: 5, drinks: 0, drinkDates: [DateTime(2026, 10, 2), DateTime(2026, 10, 20), DateTime(2025, 11, 5)]),
+      // October 2025 is 13 months back: off the chart.
+      _beer('b', 'Bock', overall: 5, drinks: 0, drinkDates: [DateTime(2026, 9, 1), DateTime(2026, 9, 2), DateTime(2026, 9, 3), DateTime(2025, 10, 31)]),
+    ], height: 3000);
+    expect(find.text('This month 2 · Last month 3'), findsOneWidget);
+    double height(int index) => tester.getSize(find.byKey(ValueKey('month-bar-$index'))).height;
+    expect(height(11), closeTo(80 * 2 / 3, 0.5)); // Oct 2026
+    expect(height(10), 80); // Sep 2026, the busiest
+    expect(height(0), closeTo(80 / 3, 0.5)); // Nov 2025
+    expect(height(5), 0);
+    expect(find.bySemanticsLabel('Oct 2026: 2 drinks'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('spending adds up per-drink prices and totals, in the chosen currency', (tester) async {
+    await _pumpStats(
+      tester,
+      [
+        _beer('a', 'Amber', overall: 5, drinks: 2, price: 4.5),
+        _beer('b', 'Bock', overall: 5, drinks: 4, total: 20),
+        _beer('c', 'Cider', overall: 5, drinks: 1),
+      ],
+      settings: AppSettings()..currencySymbol = '€',
+      height: 3000,
+    );
+    expect(find.text('€29.00'), findsOneWidget); // 2 × 4.50 + 20
+    expect(find.text('€4.83'), findsOneWidget); // 29 over 6 priced drinks
+    expect(find.text('Amber (€4.50)'), findsOneWidget);
+  });
+
+  testWidgets('without prices, spending says how to get them', (tester) async {
+    await _pumpStats(tester, _seed, height: 3000);
+    expect(find.text('Add prices in Edit beer to see what your shelf cost.'), findsOneWidget);
+  });
+
+  testWidgets('taste, types, breweries and places', (tester) async {
+    await _pumpStats(tester, [
+      _beer('a', 'Amber', overall: 8, drinks: 1, brewery: 'Hopline', type: BeerType.sour, flavors: const ['citrus', 'hop'], place: 'Corner Store'),
+      _beer('b', 'Bock', overall: 6, drinks: 1, brewery: 'hopline', type: BeerType.sour, flavors: const ['citrus'], place: 'corner store'),
+      _beer('c', 'Cider', overall: 4, drinks: 1, brewery: 'Wild Yard', type: BeerType.lager),
+    ], height: 4000);
+    expect(find.text('3.0/10'), findsNWidgets(4)); // every taste average
+    expect(find.text('Citrus'), findsOneWidget);
+    expect(find.text('Hop'), findsOneWidget);
+    expect(find.text(BeerType.sour.label), findsOneWidget);
+    expect(find.text(BeerType.lager.label), findsOneWidget);
+    expect(find.text('Hopline'), findsOneWidget);
+    expect(find.text('2 beers · 7.0/10'), findsOneWidget);
+    expect(find.text('Corner Store'), findsOneWidget);
+    expect(find.text('2 beers'), findsOneWidget);
+  });
+
+  testWidgets('Settings can hide each extra section', (tester) async {
+    final settings = AppSettings()
+      ..statsDrinksOverTime = false
+      ..statsSpending = false
+      ..statsTaste = false
+      ..statsTypesBreweries = false
+      ..statsPlaces = false;
+    await _pumpStats(tester, _seed, settings: settings, height: 4000);
+    for (final title in ['DRINKS OVER TIME', 'SPENDING', 'YOUR TASTE', 'TYPES & BREWERIES', 'WHERE YOU BUY']) {
+      expect(find.widgetWithText(SprayHeader, title), findsNothing, reason: title);
+    }
+    expect(find.widgetWithText(SprayHeader, 'TOP BEERS'), findsOneWidget);
+  });
+
+  testWidgets('tapping a beer picks it up', (tester) async {
+    await _pumpStats(tester, _seed, height: 4000);
+    await tester.tap(find.text('Midnight Stout (4)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PickedUpCardPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty shelf shows friendly placeholders', (tester) async {
-    await _pumpStats(tester, const []);
+    await _pumpStats(tester, const [], height: 4000);
     expect(tester.takeException(), isNull);
     expect(find.text('No beers tracked yet. Stats wake up after your first label.'), findsOneWidget);
     expect(_counterValue(tester, 'Beers'), '0');
-    expect(_counterValue(tester, 'Avg'), '0.0');
+    expect(_counterValue(tester, 'Avg /10'), '0.0');
     expect(find.text('None'), findsOneWidget);
     expect(find.text('None yet'), findsNWidgets(2));
-    await tester.scrollUntilVisible(find.text('Add a few beers to see rankings.'), 200);
+    expect(find.text('This month 0 · Last month 0'), findsOneWidget);
     expect(find.text('Add a few beers to see rankings.'), findsOneWidget);
-  });
-
-  testWidgets('double-digit ranks stay on one line inside their slot', (tester) async {
-    await _pumpStats(tester, [
-      for (var i = 0; i < 12; i++) _beer('r$i', 'Beer $i', overall: 10 - i % 10, drinks: 1),
-    ]);
-    await tester.scrollUntilVisible(find.text('#12'), 200);
-    final rank = tester.getRect(find.text('#12'));
-    final single = tester.getRect(find.text('#2'));
-    expect(rank.width, lessThanOrEqualTo(40));
-    expect(rank.height, lessThanOrEqualTo(single.height));
-    expect(tester.takeException(), isNull);
+    expect(find.text('Rate a few beers to see your taste.'), findsOneWidget);
   });
 
   testWidgets('long beer titles do not overflow', (tester) async {
     await _pumpStats(tester, [
-      _beer('x', 'An Extraordinarily Long Barrel Aged Imperial Breakfast Stout With Maple', overall: 8, drinks: 3, favorite: true),
-    ]);
+      _beer('x', 'An Extraordinarily Long Barrel Aged Imperial Breakfast Stout With Maple', overall: 8, drinks: 3, favorite: true, price: 12.5, place: 'An Extremely Long Bottle Shop Name On Main Street'),
+    ], height: 4000);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('every label uses an app font', (tester) async {
-    await _pumpStats(tester, _seed);
+    await _pumpStats(tester, _seed, height: 4000);
     for (final richText in tester.widgetList<RichText>(find.byType(RichText))) {
       final span = richText.text;
       if (span is TextSpan && span.toPlainText().trim().isEmpty) continue;

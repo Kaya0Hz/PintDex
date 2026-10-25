@@ -239,7 +239,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
       case _HomeDestination.search:
         return _buildSearchPage(context);
       case _HomeDestination.stats:
-        return StatsContent(repository: widget.repository);
+        return StatsContent(repository: widget.repository, settings: widget.settings);
     }
   }
 
@@ -680,7 +680,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
   Future<void> _openStats() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => StatsPage(repository: widget.repository)),
+      MaterialPageRoute(builder: (context) => StatsPage(repository: widget.repository, settings: widget.settings)),
     );
   }
 

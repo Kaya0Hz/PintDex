@@ -167,6 +167,20 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
+                  title: 'Stats',
+                  tone: NeonTone.purple,
+                  subtitle: 'Which extra sections the Stats page shows. At a glance, Highlights and Top beers always show.',
+                  child: Column(
+                    children: [
+                      _NeonSwitchTile(title: 'Drinks over time', subtitle: 'Drinks per month for the last year', value: settings.statsDrinksOverTime, onChanged: settings.setStatsDrinksOverTime),
+                      _NeonSwitchTile(title: 'Spending', subtitle: 'Total spent, per drink, and the priciest beer', value: settings.statsSpending, onChanged: settings.setStatsSpending),
+                      _NeonSwitchTile(title: 'Your taste', subtitle: 'Average sweet, bitter, body, acidity, and top flavors', value: settings.statsTaste, onChanged: settings.setStatsTaste),
+                      _NeonSwitchTile(title: 'Types & breweries', subtitle: 'How many of each type, and your top breweries', value: settings.statsTypesBreweries, onChanged: settings.setStatsTypesBreweries),
+                      _NeonSwitchTile(title: 'Where you buy', subtitle: 'The places you buy from most', value: settings.statsPlaces, onChanged: settings.setStatsPlaces),
+                    ],
+                  ),
+                ),
+                _Section(
                   title: 'New beer defaults',
                   subtitle: 'What Add beer starts with, so you type less. Editing a beer is not affected.',
                   child: Column(

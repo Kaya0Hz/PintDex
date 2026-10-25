@@ -104,6 +104,12 @@ class AppSettings extends ChangeNotifier {
   DateTime? lastBackupAt;
   bool backupReminder = true;
   DateTime? backupReminderSnoozedUntil;
+  /// Which optional Stats sections show (Settings > Stats).
+  bool statsDrinksOverTime = true;
+  bool statsSpending = true;
+  bool statsTaste = true;
+  bool statsTypesBreweries = true;
+  bool statsPlaces = true;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
   List<String> customPurchaseLocations = [];
@@ -138,6 +144,11 @@ class AppSettings extends ChangeNotifier {
     lastBackupAt = _dateFromStorage(decoded['lastBackupAt']);
     backupReminder = decoded['backupReminder'] as bool? ?? true;
     backupReminderSnoozedUntil = _dateFromStorage(decoded['backupReminderSnoozedUntil']);
+    statsDrinksOverTime = decoded['statsDrinksOverTime'] as bool? ?? true;
+    statsSpending = decoded['statsSpending'] as bool? ?? true;
+    statsTaste = decoded['statsTaste'] as bool? ?? true;
+    statsTypesBreweries = decoded['statsTypesBreweries'] as bool? ?? true;
+    statsPlaces = decoded['statsPlaces'] as bool? ?? true;
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
     customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
@@ -318,6 +329,41 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setStatsDrinksOverTime(bool value) async {
+    if (statsDrinksOverTime == value) return;
+    statsDrinksOverTime = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setStatsSpending(bool value) async {
+    if (statsSpending == value) return;
+    statsSpending = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setStatsTaste(bool value) async {
+    if (statsTaste == value) return;
+    statsTaste = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setStatsTypesBreweries(bool value) async {
+    if (statsTypesBreweries == value) return;
+    statsTypesBreweries = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setStatsPlaces(bool value) async {
+    if (statsPlaces == value) return;
+    statsPlaces = value;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -358,6 +404,11 @@ class AppSettings extends ChangeNotifier {
         'lastBackupAt': lastBackupAt?.toIso8601String(),
         'backupReminder': backupReminder,
         'backupReminderSnoozedUntil': backupReminderSnoozedUntil?.toIso8601String(),
+        'statsDrinksOverTime': statsDrinksOverTime,
+        'statsSpending': statsSpending,
+        'statsTaste': statsTaste,
+        'statsTypesBreweries': statsTypesBreweries,
+        'statsPlaces': statsPlaces,
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
         'customPurchaseLocations': customPurchaseLocations,
