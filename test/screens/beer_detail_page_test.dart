@@ -115,18 +115,14 @@ void main() {
     expect(find.byType(GrungePanel, skipOffstage: false), findsNWidgets(5));
   });
 
-  testWidgets('settings hide the optional panels', (tester) async {
-    final settings = AppSettings()
-      ..showAdvancedBeerInfo = false
-      ..showPurchaseDetails = false
-      ..showDrinkHistory = false;
-    await pumpPage(tester, BeerRepository(seedEntries: [_beer()]), settings, tall: true);
+  testWidgets('always shows beer details, purchase details and the drink history', (tester) async {
+    await pumpPage(tester, BeerRepository(seedEntries: [_beer()]), AppSettings(), tall: true);
 
-    expect(find.byType(GrungePanel, skipOffstage: false), findsNWidgets(3));
-    expect(find.widgetWithText(SprayHeader, 'Beer details', skipOffstage: false), findsNothing);
-    expect(find.widgetWithText(SprayHeader, 'Drink history', skipOffstage: false), findsNothing);
-    // Times drunk stays visible, as before the restyle.
-    expect(find.text('TIMES DRUNK', skipOffstage: false), findsOneWidget);
+    for (final title in ['BEER DETAILS', 'PURCHASE DETAILS', 'DRINK HISTORY']) {
+      expect(find.widgetWithText(SprayHeader, title, skipOffstage: false), findsOneWidget, reason: title);
+    }
+    // The seeded beer's two drinks are listed, each with its delete button.
+    expect(find.byTooltip('Delete drink', skipOffstage: false), findsNWidgets(2));
   });
 
   testWidgets('every text on the page resolves to an app font', (tester) async {
@@ -179,34 +175,14 @@ void main() {
     expect((saved.single as Map<String, dynamic>)['favorite'], isTrue);
   });
 
-  testWidgets('drink again logs a drink straight away when confirmation is off', (tester) async {
+  testWidgets('drink again logs a drink straight away, without asking', (tester) async {
     final repository = BeerRepository(seedEntries: [_beer(drinks: 2)]);
-    await pumpPage(tester, repository, AppSettings()..confirmDrinkAgain = false);
+    await pumpPage(tester, repository, AppSettings());
 
     await untilSaved(tester, repository, () => tester.tap(find.widgetWithText(NeonButton, 'DRINK AGAIN')));
 
     expect(repository.entries.single.drinkHistory, hasLength(3));
     expect(find.byType(AlertDialog), findsNothing);
-  });
-
-  testWidgets('drink again asks first when confirmation is on', (tester) async {
-    final repository = BeerRepository(seedEntries: [_beer(drinks: 2)]);
-    await pumpPage(tester, repository, AppSettings()..confirmDrinkAgain = true);
-
-    await tester.tap(find.widgetWithText(NeonButton, 'DRINK AGAIN'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add drink entry?'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(repository.entries.single.drinkHistory, hasLength(2));
-
-    await tester.tap(find.widgetWithText(NeonButton, 'DRINK AGAIN'));
-    await tester.pumpAndSettle();
-    await untilSaved(tester, repository, () async {
-      await tester.tap(find.text('Log it'));
-      await tester.pumpAndSettle();
-    });
-    expect(repository.entries.single.drinkHistory, hasLength(3));
   });
 
   testWidgets('drink history lists recent drinks, folds older ones and deletes', (tester) async {

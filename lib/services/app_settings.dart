@@ -51,10 +51,6 @@ class AppSettings extends ChangeNotifier {
   static const _fileName = 'app_settings.json';
 
   ThemePreset themePreset = ThemePreset.rusticPub;
-  bool showAdvancedBeerInfo = true;
-  bool showPurchaseDetails = true;
-  bool showDrinkHistory = true;
-  bool confirmDrinkAgain = false;
   bool showFavoritesOnlyOnHome = false;
   bool showHomeTips = true;
   int homeShelfColumns = 2;
@@ -74,10 +70,6 @@ class AppSettings extends ChangeNotifier {
     final raw = await file.readAsString();
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     themePreset = themePresetFromStorage(decoded['themePreset']);
-    showAdvancedBeerInfo = decoded['showAdvancedBeerInfo'] as bool? ?? true;
-    showPurchaseDetails = decoded['showPurchaseDetails'] as bool? ?? true;
-    showDrinkHistory = decoded['showDrinkHistory'] as bool? ?? true;
-    confirmDrinkAgain = decoded['confirmDrinkAgain'] as bool? ?? false;
     showFavoritesOnlyOnHome = decoded['showFavoritesOnlyOnHome'] as bool? ?? false;
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
     homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
@@ -94,34 +86,6 @@ class AppSettings extends ChangeNotifier {
   Future<void> setThemePreset(ThemePreset value) async {
     if (themePreset == value) return;
     themePreset = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setShowAdvancedBeerInfo(bool value) async {
-    if (showAdvancedBeerInfo == value) return;
-    showAdvancedBeerInfo = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setShowPurchaseDetails(bool value) async {
-    if (showPurchaseDetails == value) return;
-    showPurchaseDetails = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setShowDrinkHistory(bool value) async {
-    if (showDrinkHistory == value) return;
-    showDrinkHistory = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setConfirmDrinkAgain(bool value) async {
-    if (confirmDrinkAgain == value) return;
-    confirmDrinkAgain = value;
     notifyListeners();
     await _persist();
   }
@@ -173,10 +137,6 @@ class AppSettings extends ChangeNotifier {
 
   Map<String, Object?> toJson() => {
         'themePreset': themePreset.storageKey,
-        'showAdvancedBeerInfo': showAdvancedBeerInfo,
-        'showPurchaseDetails': showPurchaseDetails,
-        'showDrinkHistory': showDrinkHistory,
-        'confirmDrinkAgain': confirmDrinkAgain,
         'showFavoritesOnlyOnHome': showFavoritesOnlyOnHome,
         'showHomeTips': showHomeTips,
         'homeShelfColumns': homeShelfColumns,

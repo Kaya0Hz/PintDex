@@ -171,41 +171,37 @@ class BeerDetailPage extends StatelessWidget {
                               tone: NeonTone.purple,
                             ),
                           ),
-                          if (settings.showAdvancedBeerInfo) ...[
-                            gap,
-                            GrungePanel(
-                              title: 'Beer details',
-                              child: _InfoList([
-                                ('Style', beer.style),
-                                ('ABV', beer.abv == null ? '' : '${beer.abv!.toStringAsFixed(1)}%'),
-                                ('IBU', beer.ibu == null ? '' : beer.ibu!.toStringAsFixed(0)),
-                              ]),
-                            ),
-                          ],
-                          if (settings.showPurchaseDetails) ...[
-                            gap,
-                            GrungePanel(
-                              title: 'Purchase details',
-                              tone: NeonTone.purple,
-                              child: _NeonExpansion(
-                                title: 'More purchase details',
-                                subtitle: beer.purchaseDate == null ? 'No purchase date saved' : formatDateTime(context, beer.purchaseDate),
-                                tone: NeonTone.purple,
-                                children: [
-                                  _InfoList(
-                                    [
-                                      ('Total cost', formatMoney(beer.totalCost)),
-                                      ('Purchase date', formatDateTime(context, beer.purchaseDate)),
-                                    ],
-                                    tone: NeonTone.purple,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                           gap,
                           GrungePanel(
-                            title: settings.showDrinkHistory ? 'Drink history' : null,
+                            title: 'Beer details',
+                            child: _InfoList([
+                              ('Style', beer.style),
+                              ('ABV', beer.abv == null ? '' : '${beer.abv!.toStringAsFixed(1)}%'),
+                              ('IBU', beer.ibu == null ? '' : beer.ibu!.toStringAsFixed(0)),
+                            ]),
+                          ),
+                          gap,
+                          GrungePanel(
+                            title: 'Purchase details',
+                            tone: NeonTone.purple,
+                            child: _NeonExpansion(
+                              title: 'More purchase details',
+                              subtitle: beer.purchaseDate == null ? 'No purchase date saved' : formatDateTime(context, beer.purchaseDate),
+                              tone: NeonTone.purple,
+                              children: [
+                                _InfoList(
+                                  [
+                                    ('Total cost', formatMoney(beer.totalCost)),
+                                    ('Purchase date', formatDateTime(context, beer.purchaseDate)),
+                                  ],
+                                  tone: NeonTone.purple,
+                                ),
+                              ],
+                            ),
+                          ),
+                          gap,
+                          GrungePanel(
+                            title: 'Drink history',
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -213,31 +209,29 @@ class BeerDetailPage extends StatelessWidget {
                                   ('Times drunk', beer.timesDrunk.toString()),
                                   ('Last drank', beer.lastDrank == null ? 'Not set' : formatDateTime(context, beer.lastDrank!)),
                                 ]),
-                                if (settings.showDrinkHistory) ...[
-                                  const NeonDivider(),
-                                  if (beer.drinkHistory.isEmpty)
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(vertical: 6),
-                                      child: Text('No drink history yet.', style: TextStyle(color: _valueColor)),
-                                    )
-                                  else ...[
-                                    for (final drink in recentDrinks)
-                                      _DrinkHistoryTile(
-                                        when: drink,
-                                        onDelete: () => repository.removeDrink(beer.id, drink),
-                                      ),
-                                    if (olderDrinks.isNotEmpty)
-                                      _NeonExpansion(
-                                        title: 'Older drinks (${olderDrinks.length})',
-                                        children: [
-                                          for (final drink in olderDrinks)
-                                            _DrinkHistoryTile(
-                                              when: drink,
-                                              onDelete: () => repository.removeDrink(beer.id, drink),
-                                            ),
-                                        ],
-                                      ),
-                                  ],
+                                const NeonDivider(),
+                                if (beer.drinkHistory.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 6),
+                                    child: Text('No drink history yet.', style: TextStyle(color: _valueColor)),
+                                  )
+                                else ...[
+                                  for (final drink in recentDrinks)
+                                    _DrinkHistoryTile(
+                                      when: drink,
+                                      onDelete: () => repository.removeDrink(beer.id, drink),
+                                    ),
+                                  if (olderDrinks.isNotEmpty)
+                                    _NeonExpansion(
+                                      title: 'Older drinks (${olderDrinks.length})',
+                                      children: [
+                                        for (final drink in olderDrinks)
+                                          _DrinkHistoryTile(
+                                            when: drink,
+                                            onDelete: () => repository.removeDrink(beer.id, drink),
+                                          ),
+                                      ],
+                                    ),
                                 ],
                               ],
                             ),
@@ -256,26 +250,7 @@ class BeerDetailPage extends StatelessWidget {
   }
 
   Future<void> _recordDrink(BuildContext context, BeerEntry beer) async {
-    if (!settings.confirmDrinkAgain) {
-      await repository.recordDrink(beer.id);
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add drink entry?'),
-        content: Text('Log another drink for ${beer.title}?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Log it')),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await repository.recordDrink(beer.id);
-    }
+    await repository.recordDrink(beer.id);
   }
 }
 

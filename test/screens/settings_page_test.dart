@@ -63,8 +63,6 @@ void main() {
       const titles = [
         'Taproom controls',
         'Shelf layout',
-        'Profile sections',
-        'Behavior',
         'Home tips',
         'Backup',
         'Release notes',
@@ -81,7 +79,7 @@ void main() {
   testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
     await _pumpSettings(tester, height: 3000);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(7));
+    expect(find.byType(GrungePanel), findsNWidgets(5));
     expect(find.byType(NeonButton), findsNWidgets(3));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsOneWidget);
@@ -112,10 +110,6 @@ void main() {
   testWidgets('switches flip their settings and persist them', (tester) async {
     final settings = await _pumpSettings(tester);
     final toggles = <String, bool Function()>{
-      'Show advanced beer info': () => settings.showAdvancedBeerInfo,
-      'Show purchase details': () => settings.showPurchaseDetails,
-      'Show drink history': () => settings.showDrinkHistory,
-      'Confirm drink logging': () => settings.confirmDrinkAgain,
       'Show profile tips': () => settings.showHomeTips,
     };
     for (final entry in toggles.entries) {
@@ -136,16 +130,25 @@ void main() {
         final raw = file.readAsStringSync();
         if (raw.isNotEmpty) {
           final json = jsonDecode(raw) as Map<String, dynamic>;
-          if (json['showHomeTips'] == settings.showHomeTips && json['confirmDrinkAgain'] == settings.confirmDrinkAgain) {
+          if (json['showHomeTips'] == settings.showHomeTips) {
             saved = json;
           }
         }
       }
     }
     expect(saved, isNotNull, reason: 'settings were not written to disk');
-    expect(saved!['showAdvancedBeerInfo'], settings.showAdvancedBeerInfo);
-    expect(saved['showPurchaseDetails'], settings.showPurchaseDetails);
-    expect(saved['showDrinkHistory'], settings.showDrinkHistory);
+    // The removed options are no longer written.
+    for (final key in ['showAdvancedBeerInfo', 'showPurchaseDetails', 'showDrinkHistory', 'confirmDrinkAgain']) {
+      expect(saved!.containsKey(key), isFalse, reason: key);
+    }
+  });
+
+  testWidgets('the panel-hiding and confirm-drink options are gone', (tester) async {
+    await _pumpSettings(tester, height: 3000);
+    for (final title in ['Profile sections', 'Behavior', 'Show advanced beer info', 'Show purchase details', 'Show drink history', 'Confirm drink logging']) {
+      expect(find.text(title, skipOffstage: false), findsNothing, reason: title);
+      expect(find.text(title.toUpperCase(), skipOffstage: false), findsNothing, reason: title);
+    }
   });
 
   testWidgets('shelf layout toggles between one and two cards', (tester) async {

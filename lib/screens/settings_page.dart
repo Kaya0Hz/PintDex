@@ -79,45 +79,6 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
-                  title: 'Profile sections',
-                  subtitle: 'Hide the extra stuff when you want a cleaner profile.',
-                  child: Column(
-                    children: [
-                      _NeonSwitchTile(
-                        title: 'Show advanced beer info',
-                        subtitle: 'Brewery, style, and ABV',
-                        value: settings.showAdvancedBeerInfo,
-                        onChanged: settings.setShowAdvancedBeerInfo,
-                      ),
-                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
-                      _NeonSwitchTile(
-                        title: 'Show purchase details',
-                        subtitle: 'Total cost and purchase date',
-                        value: settings.showPurchaseDetails,
-                        onChanged: settings.setShowPurchaseDetails,
-                      ),
-                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
-                      _NeonSwitchTile(
-                        title: 'Show drink history',
-                        subtitle: 'The full list of drink dates',
-                        value: settings.showDrinkHistory,
-                        onChanged: settings.setShowDrinkHistory,
-                      ),
-                    ],
-                  ),
-                ),
-                _Section(
-                  title: 'Behavior',
-                  tone: NeonTone.purple,
-                  subtitle: 'Small workflow touches.',
-                  child: _NeonSwitchTile(
-                    title: 'Confirm drink logging',
-                    subtitle: 'Ask before adding a new drink entry',
-                    value: settings.confirmDrinkAgain,
-                    onChanged: settings.setConfirmDrinkAgain,
-                  ),
-                ),
-                _Section(
                   title: 'Home tips',
                   subtitle: 'Show or hide the quick usage hints on the home screen.',
                   child: _NeonSwitchTile(
