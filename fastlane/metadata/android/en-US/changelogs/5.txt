@@ -1,0 +1,6 @@
+PintDex 1.0, the first official release:
+- Tap a card to pick it up, read it and flip it
+- Log drinks, add past ones, set purchase date and time, delete beers
+- Backups now include photos and save where you choose; CSV export
+- Settings: sort, date style, currency, ml or oz, haptics, reduce motion, new beer defaults, saved places, backup reminder
+- Fixes for card layout on narrow phones

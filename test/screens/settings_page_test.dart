@@ -332,6 +332,19 @@ void main() {
     expect(find.byType(LicensePage), findsOneWidget);
   });
 
+  for (final (platform, line) in [
+    (TargetPlatform.android, 'Tap a card to pick it up and read it; tap it again to flip it.'),
+    (TargetPlatform.linux, 'Tap a card to flip it.'),
+  ]) {
+    testWidgets('release notes describe the card tap on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
+      await _pumpSettings(tester);
+      await _tapVisible(tester, find.text('VIEW RELEASE NOTES'));
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('has no theme picker', (tester) async {
     // Tall enough to build every section at once.
     await _pumpSettings(tester, height: 3000);
@@ -348,7 +361,8 @@ void main() {
 
     await _tapVisible(tester, find.text('VIEW RELEASE NOTES'));
     await tester.pumpAndSettle();
-    expect(find.text('What\'s New in v$appVersion'), findsOneWidget);
+    expect(find.text('Welcome to PintDex $appVersion'), findsOneWidget);
+    expect(find.textContaining('Long-press'), findsNothing);
 
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
