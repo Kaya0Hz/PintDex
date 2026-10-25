@@ -9,8 +9,13 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
+import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/utils/formatting.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+// Phones pick a shelf card up to read it; the desktop flips it in place.
+bool get _picksUpCards => defaultTargetPlatform == TargetPlatform.android;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -493,6 +498,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
         final compact = crossAxisCount == 2 && constraints.crossAxisExtent < 600;
         final side = compact ? 0.0 : 20.0;
         final gap = compact ? 8.0 : 18.0;
+        final pickUp = _picksUpCards;
         return SliverPadding(
           padding: EdgeInsets.fromLTRB(side, 0, side, 28),
           sliver: SliverGrid(
@@ -506,6 +512,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
                 onDrink: () => _drinkBeer(beers[index]),
                 onEdit: () => _openEditor(existing: beers[index]),
                 onToggleFavorite: () => widget.repository.toggleFavorite(beers[index].id),
+                onPickUp: pickUp ? () => _pickUpCard(beers[index]) : null,
               ),
               childCount: beers.length,
             ),
@@ -705,6 +712,23 @@ class _BeerHomePageState extends State<BeerHomePage> {
     await widget.repository.recordDrink(beer.id);
   }
 
+  Future<void> _pickUpCard(BeerEntry beer) {
+    return showPickedUpCard(
+      context,
+      repository: widget.repository,
+      beerId: beer.id,
+      heroTag: BeerCard.heroTagFor(beer.id),
+      onDrink: () => widget.repository.recordDrink(beer.id),
+      onEdit: () {
+        final latest = widget.repository.entries.where((item) => item.id == beer.id).firstOrNull;
+        if (latest != null) {
+          _openEditor(existing: latest);
+        }
+      },
+      onToggleFavorite: () => widget.repository.toggleFavorite(beer.id),
+    );
+  }
+
   Future<void> _openControlsSheet() async {
     final result = await showModalBottomSheet<_HomeControlsResult>(
       context: context,
@@ -727,7 +751,11 @@ class _BeerHomePageState extends State<BeerHomePage> {
 }
 
 class BeerCard extends StatefulWidget {
-  const BeerCard({super.key, required this.beer, required this.dense, required this.selected, required this.onTap, required this.onDrink, required this.onEdit, this.onToggleFavorite});
+  const BeerCard({super.key, required this.beer, required this.dense, required this.selected, required this.onTap, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
+
+  /// Only one shelf (home, favorites or search) is built at a time, so the
+  /// beer id alone keeps the tag unique.
+  static Object heroTagFor(String beerId) => 'beer-card-$beerId';
 
   final BeerEntry beer;
   final bool dense;
@@ -736,6 +764,8 @@ class BeerCard extends StatefulWidget {
   final Future<void> Function() onDrink;
   final VoidCallback onEdit;
   final VoidCallback? onToggleFavorite;
+  /// When set, a tap picks the card up instead of flipping it.
+  final VoidCallback? onPickUp;
 
   @override
   State<BeerCard> createState() => _BeerCardState();
@@ -744,16 +774,21 @@ class BeerCard extends StatefulWidget {
 class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
-    return BeerLabelCard(
+    final card = BeerLabelCard(
       beer: widget.beer,
       frontOnly: false,
       compact: widget.dense,
       selected: widget.selected,
       onTap: widget.onTap,
+      onPickUp: widget.onPickUp,
       onEdit: widget.onEdit,
       onDrink: widget.onDrink,
       onToggleFavorite: widget.onToggleFavorite,
     );
+    if (widget.onPickUp == null) {
+      return card;
+    }
+    return Hero(tag: BeerCard.heroTagFor(widget.beer.id), child: card);
   }
 }
 
@@ -767,7 +802,7 @@ class _TipsStrip extends StatelessWidget {
       spacing: 10,
       runSpacing: 10,
       children: [
-        _TipChip(icon: Icons.touch_app_rounded, text: 'Long-press cards to log a drink', color: scheme.tertiary),
+        _TipChip(icon: Icons.touch_app_rounded, text: _picksUpCards ? 'Tap a card to pick it up' : 'Tap a card to flip it', color: scheme.tertiary),
         _TipChip(icon: Icons.zoom_out_map_rounded, text: 'Tap photos to zoom', color: scheme.primary),
         _TipChip(icon: Icons.download_rounded, text: 'Back up from Settings', color: scheme.secondary),
       ],

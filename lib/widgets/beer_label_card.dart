@@ -101,6 +101,7 @@ class BeerLabelCard extends StatefulWidget {
     required this.beer,
     this.frontOnly = true,
     this.onTap,
+    this.onPickUp,
     this.onToggleFavorite,
     this.onEdit,
     this.onDrink,
@@ -111,6 +112,8 @@ class BeerLabelCard extends StatefulWidget {
   final BeerEntry beer;
   final bool frontOnly;
   final VoidCallback? onTap;
+  /// Replaces the flip on tap (the shelf picks the card up instead).
+  final VoidCallback? onPickUp;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onEdit;
   final Future<void> Function()? onDrink;
@@ -263,7 +266,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
         splashColor: Colors.transparent,
         focusColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        onTap: widget.frontOnly ? widget.onTap : _toggleFlip,
+        onTap: widget.frontOnly ? widget.onTap : (widget.onPickUp ?? _toggleFlip),
         child: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,

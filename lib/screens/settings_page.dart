@@ -122,7 +122,7 @@ class SettingsPage extends StatelessWidget {
                   subtitle: 'Show or hide the quick usage hints on the home screen.',
                   child: _NeonSwitchTile(
                     title: 'Show profile tips',
-                    subtitle: 'Long-press, zoom, and backup hints',
+                    subtitle: 'Card, zoom, and backup hints',
                     value: settings.showHomeTips,
                     onChanged: settings.setShowHomeTips,
                   ),

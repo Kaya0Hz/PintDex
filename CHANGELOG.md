@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Pick up a shelf card to read it (Android): tapping a card lifts it out of the shelf into a big copy over the dimmed shelf, where a tap flips it. Tap outside, swipe it down or go back to put it back in its slot. DRINK, EDIT and the favorite star still work on the small cards. The Linux desktop still flips cards in place
+
 ### Fixed
 - Export backup works on Android: it opens the system "Save as" screen (file_selector has no save dialog on Android, so the button silently did nothing). Export and import failures now show a message
 - Backups now include the beer photos, so restoring after a reinstall brings them back (older backups without photos still import)
@@ -15,6 +18,7 @@
 - Two-card shelf on phones uses tight margins (lined up with the masthead) and an 8px gap, so cards are about 12% bigger
 - Notes can be up to 70 characters (was 60), and the card shows all of them
 - Removed the purchase banner pin and the theme picker; PintDex has one design
+- The home tips no longer mention long-pressing a card to log a drink (there is no long-press); they say how a tap works instead
 
 ## [0.1.3] — 2026-10-18
 
