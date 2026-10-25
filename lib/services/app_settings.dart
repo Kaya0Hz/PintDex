@@ -7,6 +7,17 @@ import 'package:path_provider/path_provider.dart';
 
 const String appVersion = '0.1.3';
 
+enum BeerSortMode { title, best, oldest }
+
+extension BeerSortModeLabel on BeerSortMode {
+  // The same words as the home screen's sort chips.
+  String get label => switch (this) {
+        BeerSortMode.title => 'A-Z',
+        BeerSortMode.best => '10 to 1',
+        BeerSortMode.oldest => 'Oldest',
+      };
+}
+
 enum ThemePreset {
   rusticPub,
   neonGraffiti,
@@ -54,6 +65,7 @@ class AppSettings extends ChangeNotifier {
   bool showFavoritesOnlyOnHome = false;
   bool showHomeTips = true;
   int homeShelfColumns = 2;
+  BeerSortMode shelfSortMode = BeerSortMode.best;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
   List<String> customPurchaseLocations = [];
@@ -73,6 +85,7 @@ class AppSettings extends ChangeNotifier {
     showFavoritesOnlyOnHome = decoded['showFavoritesOnlyOnHome'] as bool? ?? false;
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
     homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
+    shelfSortMode = _enumFromStorage(BeerSortMode.values, decoded['shelfSortMode'], BeerSortMode.best);
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
     customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
@@ -112,6 +125,13 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setShelfSortMode(BeerSortMode value) async {
+    if (shelfSortMode == value) return;
+    shelfSortMode = value;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -140,6 +160,7 @@ class AppSettings extends ChangeNotifier {
         'showFavoritesOnlyOnHome': showFavoritesOnlyOnHome,
         'showHomeTips': showHomeTips,
         'homeShelfColumns': homeShelfColumns,
+        'shelfSortMode': shelfSortMode.name,
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
         'customPurchaseLocations': customPurchaseLocations,
@@ -161,6 +182,16 @@ class AppSettings extends ChangeNotifier {
     }
     return base;
   }
+}
+
+/// The stored enum by name, or [fallback] for a missing or unknown value.
+T _enumFromStorage<T extends Enum>(List<T> values, Object? stored, T fallback) {
+  for (final value in values) {
+    if (value.name == stored) {
+      return value;
+    }
+  }
+  return fallback;
 }
 
 ThemeData buildPintDexTheme(ThemePreset preset) {

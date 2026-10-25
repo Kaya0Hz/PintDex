@@ -32,12 +32,10 @@ class BeerTrackerApp extends StatelessWidget {
     super.key,
     required this.repository,
     AppSettings? settings,
-    this.initialSortMode = BeerSortMode.best,
   }) : settings = settings ?? AppSettings();
 
   final BeerRepository repository;
   final AppSettings settings;
-  final BeerSortMode initialSortMode;
 
   @override
   Widget build(BuildContext context) {
@@ -53,15 +51,12 @@ class BeerTrackerApp extends StatelessWidget {
           home: BeerHomePage(
             repository: repository,
             settings: settings,
-            initialSortMode: initialSortMode,
           ),
         );
       },
     );
   }
 }
-
-enum BeerSortMode { title, best, oldest }
 
 enum _HomeDestination { shelf, favorites, search, stats }
 
@@ -93,23 +88,19 @@ class BeerHomePage extends StatefulWidget {
     super.key,
     required this.repository,
     required this.settings,
-    this.initialSortMode = BeerSortMode.best,
   });
 
   final BeerRepository repository;
   final AppSettings settings;
-  final BeerSortMode initialSortMode;
 
   @override
   State<BeerHomePage> createState() => _BeerHomePageState();
 }
 
 class _BeerHomePageState extends State<BeerHomePage> {
-  late BeerSortMode _sortMode;
   late final TextEditingController _searchController;
   late Set<BeerType> _selectedTypes;
   late String _searchQuery;
-  late bool _favoritesOnly;
   _HomeDestination _destination = _HomeDestination.shelf;
   String? _selectedBeerId;
   bool _featureLogChecked = false;
@@ -117,11 +108,9 @@ class _BeerHomePageState extends State<BeerHomePage> {
   @override
   void initState() {
     super.initState();
-    _sortMode = widget.initialSortMode;
     _searchController = TextEditingController();
     _selectedTypes = <BeerType>{};
     _searchQuery = '';
-    _favoritesOnly = widget.settings.showFavoritesOnlyOnHome;
     WidgetsBinding.instance.addPostFrameCallback((_) => _showFeatureLogIfNeeded());
   }
 
@@ -131,13 +120,17 @@ class _BeerHomePageState extends State<BeerHomePage> {
     super.dispose();
   }
 
+  // Read live from settings, so changing them in Settings updates the shelf.
+  BeerSortMode get _sortMode => widget.settings.shelfSortMode;
+  bool get _favoritesOnly => widget.settings.showFavoritesOnlyOnHome;
+
   @override
   Widget build(BuildContext context) {
     final isPhoneLayout = MediaQuery.sizeOf(context).width < 980;
     final currentSlogan = _heroSlogans[widget.settings.heroSloganIndex % _heroSlogans.length];
 
     return AnimatedBuilder(
-      animation: widget.repository,
+      animation: Listenable.merge([widget.repository, widget.settings]),
       builder: (context, _) {
         final beers = _sortedBeers(
           widget.repository.entries.where(_matchesFilters).toList(),
@@ -552,11 +545,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
               onOpenSettings: _openSettings,
               onFavoritesTap: favorites == 0
                   ? null
-                  : () {
-                      final nextValue = !_favoritesOnly;
-                      setState(() => _favoritesOnly = nextValue);
-                      widget.settings.setShowFavoritesOnlyOnHome(nextValue);
-                    },
+                  : () => widget.settings.setShowFavoritesOnlyOnHome(!_favoritesOnly),
             ),
             const SizedBox(height: 0),
             if (showDeskHint && hasAnyEntries && beers.isNotEmpty) ...[
@@ -596,10 +585,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
               const SizedBox(height: 10),
               _FilterTag(
                 label: 'Favorites only',
-                onDeleted: () {
-                  setState(() => _favoritesOnly = false);
-                  widget.settings.setShowFavoritesOnlyOnHome(false);
-                },
+                onDeleted: () => widget.settings.setShowFavoritesOnlyOnHome(false),
               ),
             ],
             if (widget.settings.showHomeTips) ...[
@@ -742,10 +728,8 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
 
     if (result != null) {
-      setState(() {
-        _sortMode = result.sortMode;
-        _selectedTypes = result.selectedTypes;
-      });
+      setState(() => _selectedTypes = result.selectedTypes);
+      await widget.settings.setShelfSortMode(result.sortMode);
     }
   }
 }
@@ -1680,19 +1664,19 @@ class _HomeControlsSheetState extends State<_HomeControlsSheet> {
                 runSpacing: 10,
                 children: [
                   _ModeChip<BeerSortMode>(
-                    label: 'A-Z',
+                    label: BeerSortMode.title.label,
                     value: BeerSortMode.title,
                     groupValue: _sortMode,
                     onSelected: (value) => setState(() => _sortMode = value),
                   ),
                   _ModeChip<BeerSortMode>(
-                    label: '10 to 1',
+                    label: BeerSortMode.best.label,
                     value: BeerSortMode.best,
                     groupValue: _sortMode,
                     onSelected: (value) => setState(() => _sortMode = value),
                   ),
                   _ModeChip<BeerSortMode>(
-                    label: 'Oldest',
+                    label: BeerSortMode.oldest.label,
                     value: BeerSortMode.oldest,
                     groupValue: _sortMode,
                     onSelected: (value) => setState(() => _sortMode = value),

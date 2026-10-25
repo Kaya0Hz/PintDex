@@ -1,0 +1,131 @@
+import 'dart:io';
+
+import 'package:beer_tracker/main.dart';
+import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/services/app_settings.dart';
+import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const MethodChannel _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+
+BeerEntry _beer(String id, String title, {required int rating, required int day, bool favorite = false}) {
+  return BeerEntry(
+    id: id,
+    title: title,
+    imagePath: '',
+    imageScale: 1,
+    imageOffsetX: 0,
+    imageOffsetY: 0,
+    type: BeerType.sour,
+    sweetnessRating: 3,
+    bitternessRating: 3,
+    bodyRating: 3,
+    acidityRating: 3,
+    overallRating: rating,
+    brewery: '',
+    style: '',
+    abv: null,
+    ibu: null,
+    notes: '',
+    flavorProfiles: const [],
+    purchaseLocationType: PurchaseLocationType.values.first,
+    purchaseLocation: '',
+    purchaseDate: null,
+    productFormat: ProductFormat.values.first,
+    pricePerUnit: null,
+    totalCost: null,
+    favorite: favorite,
+    drinkHistory: [DateTime(2026, 10, day)],
+    createdAt: DateTime(2026, 10, day),
+  );
+}
+
+// Best: Cherry, Amber, Bock. A-Z: Amber, Bock, Cherry. Oldest: Bock, Cherry, Amber.
+final _beers = [
+  _beer('a', 'Amber', rating: 7, day: 3),
+  _beer('b', 'Bock', rating: 5, day: 1, favorite: true),
+  _beer('c', 'Cherry', rating: 9, day: 2),
+];
+
+void main() {
+  late Directory appData;
+
+  setUp(() {
+    appData = Directory.systemTemp.createTempSync('pintdex_home_settings_test');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_pathProvider, (call) async => appData.path);
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_pathProvider, null);
+    appData.deleteSync(recursive: true);
+  });
+
+  Future<AppSettings> pumpHome(WidgetTester tester, AppSettings settings) async {
+    tester.view.physicalSize = const Size(384, 1800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    settings
+      ..lastSeenAppVersion = appVersion
+      ..showHomeTips = false;
+    await tester.pumpWidget(MaterialApp(
+      theme: buildPintDexTheme(ThemePreset.rusticPub),
+      home: BeerHomePage(repository: BeerRepository(seedEntries: _beers), settings: settings),
+    ));
+    await tester.pump();
+    return settings;
+  }
+
+  List<String> shelfTitles(WidgetTester tester) =>
+      [for (final card in tester.widgetList<BeerCard>(find.byType(BeerCard, skipOffstage: false))) card.beer.title];
+
+  testWidgets('the shelf opens in the saved sort', (tester) async {
+    await pumpHome(tester, AppSettings()..shelfSortMode = BeerSortMode.title);
+    expect(shelfTitles(tester), ['Amber', 'Bock', 'Cherry']);
+  });
+
+  testWidgets('the default sort is best first', (tester) async {
+    await pumpHome(tester, AppSettings());
+    expect(shelfTitles(tester), ['Cherry', 'Amber', 'Bock']);
+  });
+
+  testWidgets('changing settings while the shelf is open re-sorts and filters it', (tester) async {
+    final settings = await pumpHome(tester, AppSettings());
+
+    await tester.runAsync(() => settings.setShelfSortMode(BeerSortMode.oldest));
+    await tester.pump();
+    expect(shelfTitles(tester), ['Bock', 'Cherry', 'Amber']);
+
+    await tester.runAsync(() => settings.setShowFavoritesOnlyOnHome(true));
+    await tester.pump();
+    expect(shelfTitles(tester), ['Bock']);
+  });
+
+  testWidgets('Open on Favorites starts the shelf filtered', (tester) async {
+    await pumpHome(tester, AppSettings()..showFavoritesOnlyOnHome = true);
+    expect(shelfTitles(tester), ['Bock']);
+    expect(find.text('Favorites only'), findsOneWidget);
+  });
+
+  testWidgets('a sort picked in Filters is remembered', (tester) async {
+    final settings = await pumpHome(tester, AppSettings());
+
+    final search = find.byWidgetPredicate((widget) {
+      if (widget is! Image || widget.image is! ResizeImage) return false;
+      final provider = (widget.image as ResizeImage).imageProvider;
+      return provider is AssetImage && provider.assetName == 'assets/search-beer-icon-v2.png';
+    });
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A-Z'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    expect(settings.shelfSortMode, BeerSortMode.title);
+    expect(shelfTitles(tester), ['Amber', 'Bock', 'Cherry']);
+  });
+}

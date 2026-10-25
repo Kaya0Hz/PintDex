@@ -62,7 +62,7 @@ void main() {
       await _pumpSettings(tester, preset: preset);
       const titles = [
         'Taproom controls',
-        'Shelf layout',
+        'Shelf',
         'Home tips',
         'Backup',
         'Release notes',
@@ -158,6 +158,20 @@ void main() {
     expect(settings.homeShelfColumns, 1);
     await _tapVisible(tester, find.text('2 cards'));
     expect(settings.homeShelfColumns, 2);
+  });
+
+  testWidgets('shelf sort and Open on Favorites change their settings', (tester) async {
+    final settings = await _pumpSettings(tester);
+    expect(settings.shelfSortMode, BeerSortMode.best);
+
+    await _tapVisible(tester, find.text('Oldest'));
+    expect(settings.shelfSortMode, BeerSortMode.oldest);
+    await _tapVisible(tester, find.text('A-Z'));
+    expect(settings.shelfSortMode, BeerSortMode.title);
+
+    expect(settings.showFavoritesOnlyOnHome, isFalse);
+    await _tapVisible(tester, find.text('Open on Favorites'));
+    expect(settings.showFavoritesOnlyOnHome, isTrue);
   });
 
   testWidgets('has no theme picker', (tester) async {

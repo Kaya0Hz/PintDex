@@ -57,7 +57,7 @@ class SettingsPage extends StatelessWidget {
               children: [
                 _Section(
                   title: 'Taproom controls',
-                  subtitle: 'Tune the shelf, backups, and profile details without touching your beer data.',
+                  subtitle: 'Tune the shelf, cards, and backups without touching your beer data.',
                   child: Row(
                     children: [
                       const NeonIcon(NeonGlyph.tune, tone: NeonTone.purple, size: 30),
@@ -69,13 +69,33 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
-                  title: 'Shelf layout',
+                  title: 'Shelf',
                   tone: NeonTone.purple,
-                  subtitle: 'Choose how many beer cards show across when the screen is wide enough.',
-                  child: _NeonSegments<int>(
-                    options: const [(1, '1 card'), (2, '2 cards')],
-                    selected: settings.homeShelfColumns,
-                    onSelected: settings.setHomeShelfColumns,
+                  subtitle: 'How the home shelf looks when you open the app.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _SubLabel('Cards across, when the screen is wide enough'),
+                      _NeonSegments<int>(
+                        options: const [(1, '1 card'), (2, '2 cards')],
+                        selected: settings.homeShelfColumns,
+                        onSelected: settings.setHomeShelfColumns,
+                      ),
+                      const SizedBox(height: 16),
+                      const _SubLabel('Sort'),
+                      _NeonSegments<BeerSortMode>(
+                        options: [for (final mode in [BeerSortMode.best, BeerSortMode.title, BeerSortMode.oldest]) (mode, mode.label)],
+                        selected: settings.shelfSortMode,
+                        onSelected: settings.setShelfSortMode,
+                      ),
+                      const SizedBox(height: 8),
+                      _NeonSwitchTile(
+                        title: 'Open on Favorites',
+                        subtitle: 'Show only favorites on the shelf (same as the heart on the home screen)',
+                        value: settings.showFavoritesOnlyOnHome,
+                        onChanged: settings.setShowFavoritesOnlyOnHome,
+                      ),
+                    ],
                   ),
                 ),
                 _Section(
@@ -274,6 +294,21 @@ class _Section extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A small heading for one control inside a section.
+class _SubLabel extends StatelessWidget {
+  const _SubLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: _bodyStyle(color: _ink, size: 15)),
     );
   }
 }
