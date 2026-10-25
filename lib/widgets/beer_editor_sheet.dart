@@ -617,7 +617,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         ),
                         const SizedBox(height: 14),
                         NeonButton(
-                          label: _purchaseDate == null ? 'Set purchase date' : MaterialLocalizations.of(context).formatShortDate(_purchaseDate!),
+                          label: _purchaseDate == null ? 'Set purchase date' : formatDay(context, _purchaseDate!),
                           glyph: NeonGlyph.calendar,
                           tone: NeonTone.purple,
                           expand: true,
@@ -631,9 +631,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                               TextButton(
                                 onPressed: _pickPurchaseTime,
                                 child: Text(
-                                  hasTimeOfDay(_purchaseDate!)
-                                      ? 'At ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_purchaseDate!))}'
-                                      : 'Add time',
+                                  hasTimeOfDay(_purchaseDate!) ? 'At ${formatTime(context, _purchaseDate!)}' : 'Add time',
                                 ),
                               ),
                               const Spacer(),

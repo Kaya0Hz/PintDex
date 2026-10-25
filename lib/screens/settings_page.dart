@@ -99,6 +99,35 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 _Section(
+                  title: 'Cards & dates',
+                  subtitle: "How dates, prices and serving sizes read. Times follow your phone's 24-hour setting.",
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _SubLabel('Date style'),
+                      _NeonSegments<DateStyle>(
+                        options: const [(DateStyle.dayFirst, '1 Oct 2026'), (DateStyle.monthFirst, 'Oct 1, 2026')],
+                        selected: settings.dateStyle,
+                        onSelected: settings.setDateStyle,
+                      ),
+                      const SizedBox(height: 16),
+                      const _SubLabel('Currency'),
+                      _NeonChoiceWrap<String>(
+                        options: [for (final symbol in currencySymbols) (symbol, symbol)],
+                        selected: settings.currencySymbol,
+                        onSelected: settings.setCurrencySymbol,
+                      ),
+                      const SizedBox(height: 16),
+                      const _SubLabel('Serving sizes'),
+                      _NeonSegments<VolumeUnit>(
+                        options: const [(VolumeUnit.ml, 'ml'), (VolumeUnit.usFlOz, 'US fl oz')],
+                        selected: settings.volumeUnit,
+                        onSelected: settings.setVolumeUnit,
+                      ),
+                    ],
+                  ),
+                ),
+                _Section(
                   title: 'Home tips',
                   subtitle: 'Show or hide the quick usage hints on the home screen.',
                   child: _NeonSwitchTile(
@@ -384,6 +413,35 @@ class _NeonSegments<T> extends StatelessWidget {
 }
 
 /// Dark stencil pill with a neon outline and glow when [selected].
+/// Like [_NeonSegments], for many short options: they wrap onto more rows.
+class _NeonChoiceWrap<T> extends StatelessWidget {
+  const _NeonChoiceWrap({required this.options, required this.selected, required this.onSelected});
+
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final (value, label) in options)
+          SizedBox(
+            width: 64,
+            child: _NeonToggle(
+              label: label,
+              selected: value == selected,
+              tone: NeonTone.green,
+              onTap: () => onSelected(value),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _NeonToggle extends StatelessWidget {
   const _NeonToggle({required this.label, required this.selected, required this.tone, required this.onTap});
 

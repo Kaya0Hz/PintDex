@@ -212,16 +212,18 @@ void main() {
   });
 
   group('drink dates', () {
-    Future<void> pumpCard(WidgetTester tester, List<DateTime> drinks, {bool back = false}) async {
+    Future<void> pumpCard(WidgetTester tester, List<DateTime> drinks, {bool back = false, AppSettings? settings, bool full = false}) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildPintDexTheme(ThemePreset.rusticPub),
-          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer().copyWith(drinkHistory: drinks), frontOnly: false)))),
-        ),
+      Widget app = MaterialApp(
+        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: full).copyWith(drinkHistory: drinks), frontOnly: false)))),
       );
+      if (settings != null) {
+        app = AppSettingsScope(settings: settings, child: app);
+      }
+      await tester.pumpWidget(app);
       if (back) {
         await tester.tap(find.byType(BeerLabelCard));
       }
@@ -244,6 +246,27 @@ void main() {
       expect(find.text('02 APR 2024'), findsOneWidget);
       expect(find.text('9:40 PM'), findsOneWidget);
       expect(find.text('12:00 AM'), findsNothing);
+    });
+
+    testWidgets('month-first dates on the front and back', (tester) async {
+      final settings = AppSettings()..dateStyle = DateStyle.monthFirst;
+      await pumpCard(tester, [DateTime(2024, 3, 9, 18, 5)], settings: settings);
+      expect(find.text('Mar 9, 2024 6:05pm'), findsOneWidget);
+
+      await pumpCard(tester, [DateTime(2024, 3, 9)], settings: settings, back: true);
+      expect(find.text('MAR 09, 2024'), findsOneWidget);
+    });
+
+    testWidgets('the back shows the chosen currency and serving unit', (tester) async {
+      final settings = AppSettings()
+        ..currencySymbol = '€'
+        ..volumeUnit = VolumeUnit.usFlOz;
+      // Two drinks, so the total (€9.00) differs from the single price.
+      await pumpCard(tester, [DateTime(2024, 3, 9), DateTime(2024, 3, 10)], settings: settings, back: true, full: true);
+      expect(find.text('€4.50'), findsOneWidget);
+      expect(find.text('€9.00'), findsOneWidget);
+      expect(find.text('CAN 12 OZ'), findsOneWidget);
+      expect(find.textContaining('\$'), findsNothing);
     });
   });
 

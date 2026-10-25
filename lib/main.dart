@@ -42,15 +42,18 @@ class BeerTrackerApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: settings,
       builder: (context, _) {
-        return MaterialApp(
-          title: 'PintDex',
-          debugShowCheckedModeBanner: false,
-          themeMode: ThemeMode.dark,
-          // PintDex has one design; older saved presets no longer change it.
-          theme: buildPintDexTheme(ThemePreset.rusticPub),
-          home: BeerHomePage(
-            repository: repository,
-            settings: settings,
+        return AppSettingsScope(
+          settings: settings,
+          child: MaterialApp(
+            title: 'PintDex',
+            debugShowCheckedModeBanner: false,
+            themeMode: ThemeMode.dark,
+            // PintDex has one design; older saved presets no longer change it.
+            theme: buildPintDexTheme(ThemePreset.rusticPub),
+            home: BeerHomePage(
+              repository: repository,
+              settings: settings,
+            ),
           ),
         );
       },

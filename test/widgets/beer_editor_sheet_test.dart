@@ -183,7 +183,7 @@ void main() {
 
     _expectAllTextHasFont(tester, find.byType(BeerEditorSheet));
     _expectStencilTextHasFallback(tester, find.byType(BeerEditorSheet));
-    expect(find.widgetWithText(NeonButton, 'OCT 1, 2026'), findsOneWidget);
+    expect(find.widgetWithText(NeonButton, '1 OCT 2026'), findsOneWidget);
   });
 
   testWidgets('saving sends the edited draft and closes the sheet', (tester) async {
@@ -251,14 +251,14 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<NeonButton>(purchaseButton).label, 'Oct 15, 2026');
+      expect(tester.widget<NeonButton>(purchaseButton).label, '15 Oct 2026');
       expect(find.widgetWithText(TextButton, 'Add time'), findsOneWidget);
       expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15));
     });
 
     testWidgets('a picked time is saved and shown on the button', (tester) async {
       final repository = await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
-      expect(tester.widget<NeonButton>(purchaseButton).label, 'Oct 1, 2026');
+      expect(tester.widget<NeonButton>(purchaseButton).label, '1 Oct 2026');
       expect(find.widgetWithText(TextButton, 'At 6:30 PM'), findsOneWidget);
 
       await pickThe15th(tester);
@@ -266,7 +266,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<NeonButton>(purchaseButton).label, 'Oct 15, 2026');
+      expect(tester.widget<NeonButton>(purchaseButton).label, '15 Oct 2026');
       expect(find.widgetWithText(TextButton, 'At 6:30 PM'), findsOneWidget);
       expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15, 18, 30));
     });
@@ -374,7 +374,7 @@ void main() {
     testWidgets('an existing beer keeps its drinks when they are not touched', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
       expect(find.text('1 drink'), findsOneWidget);
-      expect(find.text('Oct 1, 2026'), findsOneWidget);
+      expect(find.text('1 Oct 2026'), findsOneWidget);
 
       expect((await save(tester, repository)).drinkHistory, [DateTime(2026, 10, 1)]);
     });
@@ -426,13 +426,13 @@ void main() {
       await _openSheet(tester, initial: _existing.copyWith(drinkHistory: [for (var d = 1; d <= 8; d++) DateTime(2025, 5, d)]));
       expect(find.text('8 drinks'), findsOneWidget);
       expect(removeButtons, findsNWidgets(5));
-      expect(find.text('May 8, 2025'), findsOneWidget);
-      expect(find.text('May 3, 2025'), findsNothing);
+      expect(find.text('8 May 2025'), findsOneWidget);
+      expect(find.text('3 May 2025'), findsNothing);
 
       await _tapVisible(tester, find.widgetWithText(TextButton, 'Show all 8'));
 
       expect(removeButtons, findsNWidgets(8));
-      expect(find.text('May 3, 2025'), findsOneWidget);
+      expect(find.text('3 May 2025'), findsOneWidget);
     });
   });
 

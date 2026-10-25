@@ -711,7 +711,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
         SizedBox(height: y(2)),
         _FrontInfoBlock(label: 'Brewery', value: _displayStatBrewery(widget.beer), labelStyle: statLabelStyle, valueStyle: statValueStyle, gap: y(2)),
         SizedBox(height: y(8)),
-        _FrontInfoBlock(label: 'Last had', value: _displayLastHad(widget.beer.lastDrank), labelStyle: statLabelStyle, valueStyle: statValueStyle, gap: y(2)),
+        _FrontInfoBlock(label: 'Last had', value: _displayLastHad(context, widget.beer.lastDrank), labelStyle: statLabelStyle, valueStyle: statValueStyle, gap: y(2)),
       ],
     );
   }
@@ -831,9 +831,9 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                       flex: 1,
                       child: _BackPurchaseSplitRow(
                         leftLabel: 'SINGLE',
-                        leftValue: formatMoney(widget.beer.pricePerUnit),
+                        leftValue: formatMoney(context, widget.beer.pricePerUnit),
                         rightLabel: 'TOTAL',
-                        rightValue: _displayDrinkTotal(widget.beer),
+                        rightValue: _displayDrinkTotal(context, widget.beer),
                         labelColor: purple,
                         compact: compact,
                       ),
@@ -851,7 +851,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                       ),
                     ),
                     if (rowGap > 0) SizedBox(height: rowGap),
-                    Expanded(flex: 1, child: _BackPurchaseLineRow(label: 'SIZE', value: _displayFormatWithVolume(widget.beer.productFormat), labelColor: purple, compact: compact, valueMaxLines: 1)),
+                    Expanded(flex: 1, child: _BackPurchaseLineRow(label: 'SIZE', value: formatServingSize(context, widget.beer.productFormat), labelColor: purple, compact: compact, valueMaxLines: 1)),
                   ],
                 ),
               );
@@ -1456,10 +1456,10 @@ class _BackHistoryRow extends StatelessWidget {
           children: [
             Image.asset('assets/back-card/beer-mug-purple-filled.png', width: iconHeight * 0.8, height: iconHeight, fit: BoxFit.contain, filterQuality: FilterQuality.high),
             const SizedBox(width: 5),
-            Expanded(child: Text(_formatHistoryDate(when), style: dateStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(formatDay(context, when, padDay: true).toUpperCase(), style: dateStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
             // A drink added with only a day has no time to show.
             if (hasTimeOfDay(when)) ...[
-              Text(_formatHistoryTime(when), style: timeStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(formatTime(context, when), style: timeStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(width: 4),
               Image.asset('assets/back-card/green-clock.png', width: iconHeight * 0.72, height: iconHeight * 0.72, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100),
             ],
@@ -1577,23 +1577,13 @@ String _displayPurchaseSource(BeerEntry beer) {
   return beer.purchaseLocationType.label.toUpperCase();
 }
 
-String _displayDrinkTotal(BeerEntry beer) {
+String _displayDrinkTotal(BuildContext context, BeerEntry beer) {
   final single = beer.pricePerUnit;
   if (single == null) {
-    return formatMoney(beer.totalCost);
+    return formatMoney(context, beer.totalCost);
   }
-  return formatMoney(single * beer.timesDrunk);
+  return formatMoney(context, single * beer.timesDrunk);
 }
-
-String _displayFormatWithVolume(ProductFormat format) => switch (format) {
-      ProductFormat.can => 'CAN 355ML',
-      ProductFormat.bottle => 'BOTTLE 341ML',
-      ProductFormat.tallCan => 'TALL CAN 473ML',
-      ProductFormat.glass => 'GLASS 473ML',
-      ProductFormat.pint => 'PINT 568ML',
-      ProductFormat.draft => 'DRAFT 473ML',
-      ProductFormat.other => format.label.toUpperCase(),
-    };
 
 String _displayBackNotes(String notes) {
   final trimmed = notes.trim();
@@ -1607,31 +1597,12 @@ String _displayBackNotes(String notes) {
   return '${trimmed.substring(0, beerNotesMaxLength - 3).trimRight()}...';
 }
 
-String _displayLastHad(DateTime? value) {
+String _displayLastHad(BuildContext context, DateTime? value) {
   if (value == null) {
     return '?';
   }
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  final day = '${value.day} ${months[value.month - 1]} ${value.year}';
-  if (!hasTimeOfDay(value)) {
-    return day;
-  }
-  final hour = value.hour == 0 ? 12 : value.hour > 12 ? value.hour - 12 : value.hour;
-  final minute = value.minute.toString().padLeft(2, '0');
-  final meridiem = value.hour >= 12 ? 'pm' : 'am';
-  return '$day $hour:$minute$meridiem';
-}
-
-String _formatHistoryDate(DateTime value) {
-  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  return '${value.day.toString().padLeft(2, '0')} ${months[value.month - 1]} ${value.year}';
-}
-
-String _formatHistoryTime(DateTime value) {
-  final hour = value.hour == 0 ? 12 : value.hour > 12 ? value.hour - 12 : value.hour;
-  final minute = value.minute.toString().padLeft(2, '0');
-  final meridiem = value.hour >= 12 ? 'PM' : 'AM';
-  return '$hour:$minute $meridiem';
+  final day = formatDay(context, value);
+  return hasTimeOfDay(value) ? '$day ${formatCompactTime(context, value)}' : day;
 }
 
 List<String> _frontFlavorKeys(BeerEntry beer) {

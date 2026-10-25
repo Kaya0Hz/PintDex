@@ -63,6 +63,7 @@ void main() {
       const titles = [
         'Taproom controls',
         'Shelf',
+        'Cards & dates',
         'Home tips',
         'Backup',
         'Release notes',
@@ -79,7 +80,7 @@ void main() {
   testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
     await _pumpSettings(tester, height: 3000);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(5));
+    expect(find.byType(GrungePanel), findsNWidgets(6));
     expect(find.byType(NeonButton), findsNWidgets(3));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsOneWidget);
@@ -172,6 +173,25 @@ void main() {
     expect(settings.showFavoritesOnlyOnHome, isFalse);
     await _tapVisible(tester, find.text('Open on Favorites'));
     expect(settings.showFavoritesOnlyOnHome, isTrue);
+  });
+
+  testWidgets('date style, currency and serving units change their settings', (tester) async {
+    final settings = await _pumpSettings(tester);
+    expect(settings.dateStyle, DateStyle.dayFirst);
+    await _tapVisible(tester, find.text('Oct 1, 2026'));
+    expect(settings.dateStyle, DateStyle.monthFirst);
+    await _tapVisible(tester, find.text('1 Oct 2026'));
+    expect(settings.dateStyle, DateStyle.dayFirst);
+
+    expect(settings.currencySymbol, '\$');
+    await _tapVisible(tester, find.text('€'));
+    expect(settings.currencySymbol, '€');
+    await _tapVisible(tester, find.text('kr'));
+    expect(settings.currencySymbol, 'kr');
+
+    expect(settings.volumeUnit, VolumeUnit.ml);
+    await _tapVisible(tester, find.text('US fl oz'));
+    expect(settings.volumeUnit, VolumeUnit.usFlOz);
   });
 
   testWidgets('has no theme picker', (tester) async {

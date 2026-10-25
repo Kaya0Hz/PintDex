@@ -60,6 +60,24 @@ void main() {
     expect(reloaded.shelfSortMode, BeerSortMode.oldest);
   });
 
+  test('a currency the app cannot draw falls back to the dollar', () async {
+    final settings = await loadFrom({'currencySymbol': '₹'});
+    expect(settings.currencySymbol, '\$');
+  });
+
+  test('date style, currency and serving unit are saved and loaded back', () async {
+    final settings = AppSettings();
+    await settings.setDateStyle(DateStyle.monthFirst);
+    await settings.setCurrencySymbol('kr');
+    await settings.setVolumeUnit(VolumeUnit.usFlOz);
+
+    final reloaded = AppSettings();
+    await reloaded.load();
+    expect(reloaded.dateStyle, DateStyle.monthFirst);
+    expect(reloaded.currencySymbol, 'kr');
+    expect(reloaded.volumeUnit, VolumeUnit.usFlOz);
+  });
+
   test('an unknown stored sort falls back to the default', () async {
     final settings = await loadFrom({'shelfSortMode': 'shuffle'});
     expect(settings.shelfSortMode, BeerSortMode.best);

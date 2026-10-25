@@ -166,7 +166,7 @@ class BeerDetailPage extends StatelessWidget {
                                 ('Brewery', beer.brewery),
                                 ('Purchase location', beer.purchaseLocation),
                                 ('Purchase type', beer.purchaseLocationType.label),
-                                ('Price per unit', formatMoney(beer.pricePerUnit)),
+                                ('Price per unit', formatMoney(context, beer.pricePerUnit)),
                               ],
                               tone: NeonTone.purple,
                             ),
@@ -191,7 +191,7 @@ class BeerDetailPage extends StatelessWidget {
                               children: [
                                 _InfoList(
                                   [
-                                    ('Total cost', formatMoney(beer.totalCost)),
+                                    ('Total cost', formatMoney(context, beer.totalCost)),
                                     ('Purchase date', formatDateTime(context, beer.purchaseDate)),
                                   ],
                                   tone: NeonTone.purple,

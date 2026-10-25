@@ -96,6 +96,15 @@ void main() {
     });
   }
 
+  test('the card font draws every currency symbol Settings offers', () {
+    final covered = _coveredCodePoints(_specialElite);
+    for (final symbol in currencySymbols) {
+      for (final rune in symbol.runes) {
+        expect(covered, contains(rune), reason: '"$symbol" would print in a fallback font on the card');
+      }
+    }
+  });
+
   testWidgets('NeonButton falls back to Special Elite', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: buildPintDexTheme(ThemePreset.rusticPub),

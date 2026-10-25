@@ -9,6 +9,15 @@ const String appVersion = '0.1.3';
 
 enum BeerSortMode { title, best, oldest }
 
+/// "1 Oct 2026" or "Oct 1, 2026". Times follow the phone's 24-hour setting.
+enum DateStyle { dayFirst, monthFirst }
+
+enum VolumeUnit { ml, usFlOz }
+
+/// Shown before the amount, except "kr" which goes after ("4.50 kr"). Only
+/// symbols the card fonts can draw (Special Elite has no ₹ or ₩).
+const List<String> currencySymbols = ['\$', '€', '£', '¥', 'kr'];
+
 extension BeerSortModeLabel on BeerSortMode {
   // The same words as the home screen's sort chips.
   String get label => switch (this) {
@@ -66,6 +75,9 @@ class AppSettings extends ChangeNotifier {
   bool showHomeTips = true;
   int homeShelfColumns = 2;
   BeerSortMode shelfSortMode = BeerSortMode.best;
+  DateStyle dateStyle = DateStyle.dayFirst;
+  String currencySymbol = currencySymbols.first;
+  VolumeUnit volumeUnit = VolumeUnit.ml;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
   List<String> customPurchaseLocations = [];
@@ -86,6 +98,10 @@ class AppSettings extends ChangeNotifier {
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
     homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
     shelfSortMode = _enumFromStorage(BeerSortMode.values, decoded['shelfSortMode'], BeerSortMode.best);
+    dateStyle = _enumFromStorage(DateStyle.values, decoded['dateStyle'], DateStyle.dayFirst);
+    final storedCurrency = decoded['currencySymbol'];
+    currencySymbol = currencySymbols.contains(storedCurrency) ? storedCurrency as String : currencySymbols.first;
+    volumeUnit = _enumFromStorage(VolumeUnit.values, decoded['volumeUnit'], VolumeUnit.ml);
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
     customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
@@ -132,6 +148,27 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setDateStyle(DateStyle value) async {
+    if (dateStyle == value) return;
+    dateStyle = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setCurrencySymbol(String value) async {
+    if (currencySymbol == value || !currencySymbols.contains(value)) return;
+    currencySymbol = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setVolumeUnit(VolumeUnit value) async {
+    if (volumeUnit == value) return;
+    volumeUnit = value;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -161,6 +198,9 @@ class AppSettings extends ChangeNotifier {
         'showHomeTips': showHomeTips,
         'homeShelfColumns': homeShelfColumns,
         'shelfSortMode': shelfSortMode.name,
+        'dateStyle': dateStyle.name,
+        'currencySymbol': currencySymbol,
+        'volumeUnit': volumeUnit.name,
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
         'customPurchaseLocations': customPurchaseLocations,
@@ -182,6 +222,15 @@ class AppSettings extends ChangeNotifier {
     }
     return base;
   }
+}
+
+/// Makes the app's settings reachable from any widget below it, for display
+/// choices such as the date style. Without one (e.g. in a widget test) the
+/// display falls back to the defaults.
+class AppSettingsScope extends InheritedNotifier<AppSettings> {
+  const AppSettingsScope({super.key, required AppSettings settings, required super.child}) : super(notifier: settings);
+
+  static AppSettings? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
 }
 
 /// The stored enum by name, or [fallback] for a missing or unknown value.
