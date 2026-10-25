@@ -123,11 +123,26 @@ class BeerRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Writes a backup: every beer plus its photo, so a reinstall loses nothing.
+  ///
+  /// Format 2 adds `photos`: beer id -> {extension, data (base64)}. Format 1
+  /// (no photos) and the bare beer list still import.
   Future<void> exportBackup(String path) async {
+    final photos = <String, Map<String, String>>{};
+    for (final beer in _entries) {
+      if (beer.imagePath.isEmpty) continue;
+      final file = File(beer.imagePath);
+      if (!await file.exists()) continue;
+      photos[beer.id] = {
+        'extension': _photoExtension(beer.imagePath),
+        'data': base64Encode(await file.readAsBytes()),
+      };
+    }
     final backup = {
-      'version': 1,
+      'version': 2,
       'exportedAt': DateTime.now().toIso8601String(),
       'beers': _entries.map((item) => item.toJson()).toList(),
+      'photos': photos,
     };
     await File(path).writeAsString(jsonEncode(backup));
   }
@@ -141,11 +156,20 @@ class BeerRepository extends ChangeNotifier {
         : decoded is List<dynamic>
             ? decoded
             : const [];
+    final photos = decoded is Map<String, dynamic> && decoded['photos'] is Map<String, dynamic>
+        ? decoded['photos'] as Map<String, dynamic>
+        : const <String, dynamic>{};
 
-    final imported = beersJson
-        .map((item) => BeerEntry.fromJson(item as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final imported = <BeerEntry>[];
+    for (final item in beersJson) {
+      var beer = BeerEntry.fromJson(item as Map<String, dynamic>);
+      final restored = await _restorePhoto(photos[beer.id]);
+      if (restored != null) {
+        beer = beer.copyWith(imagePath: restored);
+      }
+      imported.add(beer);
+    }
+    imported.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     _entries
       ..clear()
@@ -156,16 +180,49 @@ class BeerRepository extends ChangeNotifier {
   }
 
   Future<String?> _importImage(XFile file) async {
+    final destination = await _newImagePath(_photoExtension(file.path));
+    final copied = await File(file.path).copy(destination);
+    return copied.path;
+  }
+
+  /// Writes a backed-up photo into the app's images folder. Returns null (the
+  /// beer keeps its old path) when the backup has no usable photo for it.
+  Future<String?> _restorePhoto(Object? photo) async {
+    if (photo is! Map<String, dynamic> || photo['data'] is! String) return null;
+    final List<int> bytes;
+    try {
+      bytes = base64Decode(photo['data'] as String);
+    } on FormatException {
+      return null;
+    }
+    if (bytes.isEmpty) return null;
+    final destination = await _newImagePath(_photoExtension('photo${photo['extension'] ?? ''}'));
+    await File(destination).writeAsBytes(bytes, flush: true);
+    return destination;
+  }
+
+  /// A fresh path in the images folder that no existing photo uses.
+  Future<String> _newImagePath(String extension) async {
     final base = _baseDirectory ??= await _resolveBaseDirectory();
     final imageDir = Directory(p.join(base.path, 'images'));
     if (!await imageDir.exists()) {
       await imageDir.create(recursive: true);
     }
+    var destination = p.join(imageDir.path, '${_createId()}$extension');
+    for (var n = 1; await File(destination).exists(); n++) {
+      destination = p.join(imageDir.path, '${_createId()}-$n$extension');
+    }
+    return destination;
+  }
 
-    final extension = p.extension(file.path).isEmpty ? '.jpg' : p.extension(file.path);
-    final destination = p.join(imageDir.path, '${_createId()}$extension');
-    final copied = await File(file.path).copy(destination);
-    return copied.path;
+  static const _photoExtensions = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.gif'};
+
+  /// The file's extension if it is a known photo type, else ".jpg". Backups
+  /// are untrusted input, so nothing else from them reaches a file name.
+  /// (Images are decoded by content, so the name never breaks display.)
+  static String _photoExtension(String path) {
+    final extension = p.extension(path).toLowerCase();
+    return _photoExtensions.contains(extension) ? extension : '.jpg';
   }
 
   Future<void> _persist() async {

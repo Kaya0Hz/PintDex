@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:beer_tracker/screens/settings_page.dart';
+import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
@@ -178,5 +179,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.lastSeenAppVersion, appVersion);
     expect(find.text('You are up to date on this device.'), findsOneWidget);
+  });
+
+  group('export on Android', () {
+    final android = TargetPlatformVariant.only(TargetPlatform.android);
+    late List<MethodCall> calls;
+    late String? backupAtSave;
+    late bool tempExistedAtSave;
+
+    /// [reply] answers the native "Save as": true (saved), false (cancelled) or throws.
+    void mockSaveAs(Future<bool> Function() reply) {
+      calls = [];
+      backupAtSave = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(androidFilesChannel, (call) async {
+        calls.add(call);
+        final source = File((call.arguments as Map)['sourcePath'] as String);
+        tempExistedAtSave = source.existsSync();
+        backupAtSave = tempExistedAtSave ? source.readAsStringSync() : null;
+        return reply();
+      });
+      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(androidFilesChannel, null));
+    }
+
+    // Export writes real files; give that IO real time until [done] holds.
+    Future<void> waitFor(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+    }
+
+    testWidgets('hands a complete backup to the system Save as screen', variant: android, (tester) async {
+      mockSaveAs(() async => true);
+      await _pumpSettings(tester);
+      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await waitFor(tester, () => find.text('Backup exported').evaluate().isNotEmpty);
+
+      expect(calls, hasLength(1));
+      final args = calls.single.arguments as Map;
+      expect(calls.single.method, 'saveAs');
+      expect(args['suggestedName'], matches(RegExp(r'^pintdex-backup-\d{4}-\d{2}-\d{2}\.json$')));
+      expect(args['mimeType'], 'application/json');
+      expect(tempExistedAtSave, isTrue);
+      expect((jsonDecode(backupAtSave!) as Map)['version'], 2);
+      expect(find.text('Backup exported'), findsOneWidget);
+      // The temporary copy in the app's cache is cleaned up.
+      await waitFor(tester, () => !File(args['sourcePath'] as String).existsSync());
+      expect(File(args['sourcePath'] as String).existsSync(), isFalse);
+    });
+
+    testWidgets('cancelling the Save as screen says nothing', variant: android, (tester) async {
+      mockSaveAs(() async => false);
+      await _pumpSettings(tester);
+      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await waitFor(tester, () => calls.isNotEmpty);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      expect(calls, hasLength(1));
+      expect(find.text('Backup exported'), findsNothing);
+      expect(find.textContaining('Could not export'), findsNothing);
+    });
+
+    testWidgets('a failed save shows an error instead of failing silently', variant: android, (tester) async {
+      mockSaveAs(() async => throw PlatformException(code: 'write_failed', message: 'disk full'));
+      await _pumpSettings(tester);
+      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await waitFor(tester, () => find.textContaining('Could not export the backup').evaluate().isNotEmpty);
+      expect(find.textContaining('Could not export the backup'), findsOneWidget);
+      expect(find.textContaining('disk full'), findsOneWidget);
+    });
+  });
+
+  test('backup file names are dated', () {
+    expect(backupFileName(DateTime(2026, 3, 7)), 'pintdex-backup-2026-03-07.json');
   });
 }

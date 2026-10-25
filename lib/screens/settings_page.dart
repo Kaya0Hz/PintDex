@@ -1,6 +1,12 @@
+import 'dart:io';
+
+import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
@@ -197,21 +203,45 @@ class SettingsPage extends StatelessWidget {
   }
 
   Future<void> _exportBackup(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = backupFileName(DateTime.now());
+    try {
+      final saved = defaultTargetPlatform == TargetPlatform.android ? await _exportOnAndroid(name) : await _exportWithSaveDialog(name);
+      if (saved) {
+        messenger.showSnackBar(const SnackBar(content: Text('Backup exported')));
+      }
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not export the backup: $error')));
+    }
+  }
+
+  /// file_selector has no "Save as" on Android, so build the backup in the
+  /// app's cache and let the system picker copy it wherever the user chooses.
+  Future<bool> _exportOnAndroid(String name) async {
+    final temp = File(p.join((await getTemporaryDirectory()).path, name));
+    try {
+      await repository.exportBackup(temp.path);
+      return await saveFileAsOnAndroid(sourcePath: temp.path, suggestedName: name);
+    } finally {
+      if (await temp.exists()) {
+        await temp.delete();
+      }
+    }
+  }
+
+  Future<bool> _exportWithSaveDialog(String name) async {
     final location = await getSaveLocation(
-      suggestedName: 'pintdex-backup.json',
+      suggestedName: name,
       confirmButtonText: 'Save backup',
       acceptedTypeGroups: [
         XTypeGroup(label: 'JSON', extensions: ['json']),
       ],
     );
     if (location == null) {
-      return;
+      return false;
     }
-
     await repository.exportBackup(location.path);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Backup exported')));
-    }
+    return true;
   }
 
   Future<void> _importBackup(BuildContext context) async {
@@ -239,16 +269,24 @@ class SettingsPage extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed != true) {
+    if (confirmed != true || !context.mounted) {
       return;
     }
 
-    final count = await repository.importBackup(file.path);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported $count beers')));
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final count = await repository.importBackup(file.path);
+      messenger.showSnackBar(SnackBar(content: Text('Imported $count beers')));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not import that file: $error')));
     }
   }
 }
+
+/// Dated so backups don't overwrite each other, e.g. pintdex-backup-2026-10-24.json.
+@visibleForTesting
+String backupFileName(DateTime when) =>
+    'pintdex-backup-${when.year}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}.json';
 
 /// A framed board with a sprayed title, a short explainer and its controls.
 class _Section extends StatelessWidget {
