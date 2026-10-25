@@ -38,12 +38,18 @@ class BeerDetailPage extends StatelessWidget {
         final gap = SizedBox(height: isPhoneLayout ? 14 : 18);
         final actionCount = image == null ? 2 : 3;
 
-        void openEditor() => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
-            );
+        Future<void> openEditor() async {
+          final deleted = await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: beer),
+          );
+          // The beer is gone, so its page has nothing left to show.
+          if (deleted == true && context.mounted) {
+            Navigator.of(context).pop();
+          }
+        }
 
         return Scaffold(
           backgroundColor: const Color(0xFF1C1C1C),

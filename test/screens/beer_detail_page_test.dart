@@ -248,4 +248,42 @@ void main() {
     await pumpPage(tester, BeerRepository(), AppSettings());
     expect(find.text('Beer not found'), findsOneWidget);
   });
+
+  testWidgets('deleting the beer from its editor closes the page', (tester) async {
+    tester.view.physicalSize = _phone * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final repository = BeerRepository(seedEntries: [_beer()]);
+    final settings = AppSettings();
+    await tester.pumpWidget(MaterialApp(
+      theme: buildPintDexTheme(settings.themePreset),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (context) => BeerDetailPage(repository: repository, settings: settings, beerId: 'beer-1')),
+            ),
+            child: const Text('shelf'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('shelf'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit beer'));
+    await tester.pumpAndSettle();
+    final delete = find.widgetWithText(NeonButton, 'DELETE BEER');
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await untilSaved(tester, repository, () => tester.tap(find.widgetWithText(FilledButton, 'Delete')));
+    await tester.pumpAndSettle();
+
+    expect(repository.entries, isEmpty);
+    expect(find.byType(BeerDetailPage), findsNothing);
+    expect(find.text('Beer not found'), findsNothing);
+    expect(find.text('shelf'), findsOneWidget);
+  });
 }

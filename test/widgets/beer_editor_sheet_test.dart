@@ -18,10 +18,16 @@ class _RecordingRepository extends BeerRepository {
   _RecordingRepository() : super(seedEntries: const []);
 
   final List<({BeerEntry? existing, BeerDraft draft})> saves = [];
+  final List<String> deletes = [];
 
   @override
   Future<void> upsertBeer({BeerEntry? existing, required BeerDraft draft}) async {
     saves.add((existing: existing, draft: draft));
+  }
+
+  @override
+  Future<void> deleteBeer(String id) async {
+    deletes.add(id);
   }
 }
 
@@ -218,6 +224,39 @@ void main() {
     expect(saved.draft.flavorProfiles, ['citrus', 'hop']);
     expect(saved.draft.productFormat, ProductFormat.can);
     expect(saved.draft.purchaseDate, DateTime(2026, 10, 1));
+  });
+
+  testWidgets('a new beer has no delete button', (tester) async {
+    await _openSheet(tester);
+
+    expect(find.widgetWithText(NeonButton, 'DELETE BEER'), findsNothing);
+  });
+
+  testWidgets('delete asks first, and cancel keeps the beer', (tester) async {
+    final repository = await _openSheet(tester, initial: _existing);
+
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DELETE BEER'));
+    expect(find.text('Delete beer?'), findsOneWidget);
+    expect(find.textContaining('Sunset Hazy IPA'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(repository.deletes, isEmpty);
+    expect(find.byType(BeerEditorSheet), findsOneWidget);
+  });
+
+  testWidgets('confirming delete removes the beer and closes the sheet', (tester) async {
+    final repository = await _openSheet(tester, initial: _existing);
+
+    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DELETE BEER'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(repository.deletes, ['beer-1']);
+    expect(repository.saves, isEmpty);
+    expect(find.byType(BeerEditorSheet), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('flavor picker opens, picks a flavor, and feeds the draft', (tester) async {

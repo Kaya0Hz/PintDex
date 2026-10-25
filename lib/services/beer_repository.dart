@@ -86,6 +86,34 @@ class BeerRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes a beer and its drinks. Its photo goes too when the app owns the
+  /// file (a copy in the images folder that no other beer uses).
+  Future<void> deleteBeer(String id) async {
+    final index = _entries.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      return;
+    }
+    final removed = _entries.removeAt(index);
+    await _persist();
+    notifyListeners();
+    await _deleteOwnedPhoto(removed.imagePath);
+  }
+
+  Future<void> _deleteOwnedPhoto(String path) async {
+    if (path.isEmpty || _entries.any((beer) => beer.imagePath == path)) {
+      return;
+    }
+    final base = _baseDirectory ??= await _resolveBaseDirectory();
+    if (!p.isWithin(p.join(base.path, 'images'), path)) {
+      return;
+    }
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Already gone; nothing to clean up.
+    }
+  }
+
   Future<void> toggleFavorite(String id) async {
     final index = _entries.indexWhere((item) => item.id == id);
     if (index == -1) {

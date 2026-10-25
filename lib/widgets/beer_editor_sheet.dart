@@ -219,6 +219,30 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     }
   }
 
+  /// Pops the sheet with `true` once the beer is deleted.
+  Future<void> _confirmDelete() async {
+    final beer = widget.initial!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete beer?'),
+        content: Text("Delete ${beer.title}? Its drinks and photo go with it. This can't be undone."),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() => _saving = true);
+    await widget.repository.deleteBeer(beer.id);
+    if (mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
   String get _savedPurchaseSelectionPrefix => 'saved:';
 
   bool get _usesCustomPurchaseLocation =>
@@ -610,6 +634,16 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                     busy: _saving,
                     onPressed: _save,
                   ),
+                  if (widget.initial != null) ...[
+                    const SizedBox(height: 12),
+                    NeonButton(
+                      label: 'Delete beer',
+                      glyph: NeonGlyph.close,
+                      tone: NeonTone.purple,
+                      expand: true,
+                      onPressed: _saving ? null : _confirmDelete,
+                    ),
+                  ],
                 ],
               ),
             ),

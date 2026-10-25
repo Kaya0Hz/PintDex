@@ -4,6 +4,7 @@
 
 ### Added
 - Pick up a shelf card to read it (Android): tapping a card lifts it out of the shelf into a big copy over the dimmed shelf, where a tap flips it. Tap outside, swipe it down or go back to put it back in its slot. DRINK, EDIT and the favorite star still work on the small cards. The Linux desktop still flips cards in place
+- Delete a beer: "Delete beer" at the bottom of Edit beer asks first, then removes the beer, its drinks and the app's copy of its photo (photos in your gallery are never touched). Deleting from a beer's own page closes that page
 
 ### Fixed
 - Export backup works on Android: it opens the system "Save as" screen (file_selector has no save dialog on Android, so the button silently did nothing). Export and import failures now show a message
