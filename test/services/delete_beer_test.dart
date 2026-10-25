@@ -97,6 +97,21 @@ void main() {
     expect(shared.existsSync(), isTrue);
   });
 
+  test('erase all removes every beer and the app photo folder, and stays erased', () async {
+    final owned = photo(p.join(appData.path, 'images'), 'a.jpg');
+    final gallery = photo(p.join(sandbox.path, 'DCIM'), 'beer.jpg');
+    final repository = BeerRepository(seedEntries: [_beer('a', owned.path), _beer('b', gallery.path)]);
+
+    await repository.eraseAll();
+
+    expect(repository.entries, isEmpty);
+    expect(Directory(p.join(appData.path, 'images')).existsSync(), isFalse);
+    expect(gallery.existsSync(), isTrue);
+    final reloaded = BeerRepository();
+    await reloaded.load();
+    expect(reloaded.entries, isEmpty);
+  });
+
   test('a missing photo file or unknown id does not throw', () async {
     final repository = BeerRepository(seedEntries: [_beer('a', p.join(appData.path, 'images', 'gone.jpg'))]);
 

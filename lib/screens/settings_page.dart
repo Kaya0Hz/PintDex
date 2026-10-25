@@ -286,6 +286,18 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                _Section(
+                  title: 'Danger zone',
+                  tone: NeonTone.purple,
+                  subtitle: 'Erase every beer, photo, drink and saved place from this phone. Your settings stay.',
+                  child: NeonButton(
+                    label: 'Erase all data',
+                    glyph: NeonGlyph.close,
+                    tone: NeonTone.purple,
+                    expand: true,
+                    onPressed: () => _eraseAll(context),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Center(
                   child: Container(
@@ -310,6 +322,37 @@ class SettingsPage extends StatelessWidget {
 
   Future<bool> _exportBackup(BuildContext context) =>
       runExportWithMessages(context, () => exportBackupFile(repository, settings), done: 'Backup exported', failed: 'Could not export the backup');
+
+  /// Offers a backup first (a cancelled or failed one stops here), then asks
+  /// for ERASE to be typed before erasing.
+  Future<void> _eraseAll(BuildContext context) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Export a backup first?'),
+        content: const Text('Erasing removes every beer, photo, drink and saved place from this phone. A backup lets you bring them back.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(context).pop('skip'), child: const Text('Skip')),
+          FilledButton(onPressed: () => Navigator.of(context).pop('export'), child: const Text('Export backup')),
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice == 'export' && !await _exportBackup(context)) return;
+    if (!context.mounted) return;
+
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => const _EraseConfirmDialog());
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Future.wait([repository.eraseAll(), settings.clearAfterErase()]);
+      messenger.showSnackBar(const SnackBar(content: Text('All beers erased')));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not erase everything: $error')));
+    }
+  }
 
   Future<void> _importBackup(BuildContext context) async {
     final file = await openFile(
@@ -472,6 +515,51 @@ class _SavedPlaces extends StatelessWidget {
     if (confirmed == true) {
       await settings.removeCustomPurchaseLocation(place);
     }
+  }
+}
+
+/// Pops true once ERASE is typed and Erase tapped.
+class _EraseConfirmDialog extends StatefulWidget {
+  const _EraseConfirmDialog();
+
+  @override
+  State<_EraseConfirmDialog> createState() => _EraseConfirmDialogState();
+}
+
+class _EraseConfirmDialogState extends State<_EraseConfirmDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final typed = _controller.text.trim().toUpperCase() == 'ERASE';
+    return AlertDialog(
+      title: const Text('Erase all data?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("This can't be undone. Type ERASE to confirm."),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Type ERASE'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+        FilledButton(onPressed: typed ? () => Navigator.of(context).pop(true) : null, child: const Text('Erase')),
+      ],
+    );
   }
 }
 

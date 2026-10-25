@@ -73,6 +73,7 @@ void main() {
         'Saved places',
         'Backup',
         'About',
+        'Danger zone',
       ];
       for (final title in titles) {
         // Spray headers draw their title in capitals.
@@ -87,8 +88,8 @@ void main() {
     // Tall enough that the list builds every section.
     await _pumpSettings(tester, height: 6000);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(8));
-    expect(find.byType(NeonButton), findsNWidgets(5));
+    expect(find.byType(GrungePanel), findsNWidgets(9));
+    expect(find.byType(NeonButton), findsNWidgets(6));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     // Export backup and Export spreadsheet.
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsNWidgets(2));
@@ -435,6 +436,138 @@ void main() {
       expect(bytesAtSave!.take(3), [0xEF, 0xBB, 0xBF]);
       expect(backupAtSave, contains('Title,Type,Brewery'));
       expect(settings.lastBackupAt, isNull);
+    });
+
+    group('erase all data', () {
+      BeerEntry beer(String id) => BeerEntry(
+            id: id,
+            title: 'Beer $id',
+            imagePath: '',
+            imageScale: 1,
+            imageOffsetX: 0,
+            imageOffsetY: 0,
+            type: BeerType.sour,
+            sweetnessRating: 3,
+            bitternessRating: 3,
+            bodyRating: 3,
+            acidityRating: 3,
+            overallRating: 7,
+            brewery: '',
+            style: '',
+            abv: null,
+            ibu: null,
+            notes: '',
+            flavorProfiles: const [],
+            purchaseLocationType: PurchaseLocationType.other,
+            purchaseLocation: '',
+            purchaseDate: null,
+            productFormat: ProductFormat.other,
+            pricePerUnit: null,
+            totalCost: null,
+            favorite: false,
+            drinkHistory: [DateTime(2026, 10, 1)],
+            createdAt: DateTime(2026, 10, 1),
+          );
+
+      Future<(BeerRepository, AppSettings)> pumpWithBeers(WidgetTester tester) async {
+        final repository = BeerRepository(seedEntries: [beer('a'), beer('b')]);
+        final settings = AppSettings()
+          ..customPurchaseLocations = ['Corner Store']
+          ..defaultPurchaseSelection = 'saved:Corner Store'
+          ..lastBackupAt = DateTime(2026, 10, 1)
+          ..dateStyle = DateStyle.monthFirst
+          ..currencySymbol = '€';
+        Directory('${_supportDir.path}/images').createSync(recursive: true);
+        File('${_supportDir.path}/images/a.jpg').writeAsBytesSync([1, 2, 3]);
+        await _pumpSettings(tester, settings: settings, repository: repository, height: 6000);
+        return (repository, settings);
+      }
+
+      Future<void> startErase(WidgetTester tester) async {
+        await _tapVisible(tester, find.text('ERASE ALL DATA'));
+        await tester.pumpAndSettle();
+        expect(find.text('Export a backup first?'), findsOneWidget);
+      }
+
+      testWidgets('cancel at the first or second step erases nothing', variant: android, (tester) async {
+        final (repository, settings) = await pumpWithBeers(tester);
+
+        await startErase(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+        expect(repository.entries, hasLength(2));
+
+        await startErase(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+        await tester.pumpAndSettle();
+        expect(find.text('Erase all data?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+        expect(repository.entries, hasLength(2));
+        expect(settings.customPurchaseLocations, ['Corner Store']);
+      });
+
+      testWidgets('Erase stays off until ERASE is typed, then erases beers, photos and places only', variant: android, (tester) async {
+        final (repository, settings) = await pumpWithBeers(tester);
+        await startErase(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+        await tester.pumpAndSettle();
+
+        FilledButton erase() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Erase'));
+        expect(erase().onPressed, isNull);
+        await tester.enterText(find.byType(TextField), 'eras');
+        await tester.pump();
+        expect(erase().onPressed, isNull);
+        await tester.enterText(find.byType(TextField), 'erase');
+        await tester.pump();
+        expect(erase().onPressed, isNotNull);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Erase'));
+        await waitFor(tester, () => find.text('All beers erased').evaluate().isNotEmpty);
+
+        expect(repository.entries, isEmpty);
+        expect(Directory('${_supportDir.path}/images').existsSync(), isFalse);
+        expect(settings.customPurchaseLocations, isEmpty);
+        expect(settings.defaultPurchaseSelection, isNull);
+        expect(settings.lastBackupAt, isNull);
+        // Everything else is kept.
+        expect(settings.dateStyle, DateStyle.monthFirst);
+        expect(settings.currencySymbol, '€');
+      });
+
+      testWidgets('choosing Export backup and not saving it stops the erase', variant: android, (tester) async {
+        mockSaveAs(() async => false);
+        final (repository, _) = await pumpWithBeers(tester);
+        await startErase(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Export backup'));
+        await waitFor(tester, () => calls.isNotEmpty);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Erase all data?'), findsNothing);
+        expect(repository.entries, hasLength(2));
+      });
+
+      testWidgets('a failed backup stops the erase too', variant: android, (tester) async {
+        mockSaveAs(() async => throw PlatformException(code: 'write_failed', message: 'disk full'));
+        final (repository, _) = await pumpWithBeers(tester);
+        await startErase(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Export backup'));
+        await waitFor(tester, () => find.textContaining('Could not export the backup').evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Erase all data?'), findsNothing);
+        expect(repository.entries, hasLength(2));
+      });
+
+      testWidgets('a saved backup moves on to the erase step', variant: android, (tester) async {
+        mockSaveAs(() async => true);
+        await pumpWithBeers(tester);
+        await startErase(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Export backup'));
+        await waitFor(tester, () => find.text('Erase all data?').evaluate().isNotEmpty);
+        expect(find.text('Erase all data?'), findsOneWidget);
+      });
     });
 
     testWidgets('cancelling the Save as screen says nothing', variant: android, (tester) async {

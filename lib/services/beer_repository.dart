@@ -114,6 +114,19 @@ class BeerRepository extends ChangeNotifier {
     }
   }
 
+  /// Settings > Erase all data: every beer and drink, saved, and the app's
+  /// photo copies (photos elsewhere, e.g. the gallery, are not touched).
+  Future<void> eraseAll() async {
+    _entries.clear();
+    await _persist();
+    notifyListeners();
+    final base = _baseDirectory ??= await _resolveBaseDirectory();
+    final images = Directory(p.join(base.path, 'images'));
+    if (await images.exists()) {
+      await images.delete(recursive: true);
+    }
+  }
+
   /// Gives every beer bought at [from] (any letter case, as Add beer matches
   /// saved places) the place's new name [to].
   Future<void> renamePurchaseLocation(String from, String to) async {

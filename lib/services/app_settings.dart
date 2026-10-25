@@ -305,6 +305,19 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  /// After Erase all data: forget the saved places and the backup history;
+  /// every other choice stays.
+  Future<void> clearAfterErase() async {
+    customPurchaseLocations = [];
+    if (defaultPurchaseSelection?.startsWith(savedPurchaseSelectionPrefix) ?? false) {
+      defaultPurchaseSelection = null;
+    }
+    lastBackupAt = null;
+    backupReminderSnoozedUntil = null;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
