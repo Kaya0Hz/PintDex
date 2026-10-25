@@ -183,7 +183,7 @@ void main() {
 
     _expectAllTextHasFont(tester, find.byType(BeerEditorSheet));
     _expectStencilTextHasFallback(tester, find.byType(BeerEditorSheet));
-    expect(find.widgetWithText(NeonButton, 'BOUGHT THU, OCT 1'), findsOneWidget);
+    expect(find.widgetWithText(NeonButton, 'BOUGHT OCT 1'), findsOneWidget);
   });
 
   testWidgets('saving sends the edited draft and closes the sheet', (tester) async {
@@ -224,6 +224,96 @@ void main() {
     expect(saved.draft.flavorProfiles, ['citrus', 'hop']);
     expect(saved.draft.productFormat, ProductFormat.can);
     expect(saved.draft.purchaseDate, DateTime(2026, 10, 1));
+  });
+
+  group('purchase date and time', () {
+    final purchaseButton = find.byWidgetPredicate((widget) => widget is NeonButton && widget.label.startsWith('Bought'));
+
+    /// Opens the picker from the purchase button and picks the 15th.
+    Future<void> pickThe15th(WidgetTester tester) async {
+      await _tapVisible(tester, purchaseButton);
+      await tester.tap(find.text('15'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Purchase time (optional)'), findsOneWidget);
+    }
+
+    Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      return repository.saves.single.draft;
+    }
+
+    testWidgets('skipping the time keeps just the day', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+
+      await pickThe15th(tester);
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<NeonButton>(purchaseButton).label, 'Bought Oct 15');
+      expect(find.widgetWithText(TextButton, 'Add time'), findsOneWidget);
+      expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15));
+    });
+
+    testWidgets('a picked time is saved and shown on the button', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
+      expect(tester.widget<NeonButton>(purchaseButton).label, 'Bought Oct 1');
+      expect(find.widgetWithText(TextButton, 'At 6:30 PM'), findsOneWidget);
+
+      await pickThe15th(tester);
+      // The time picker starts at the beer's time; accept it.
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<NeonButton>(purchaseButton).label, 'Bought Oct 15');
+      expect(find.widgetWithText(TextButton, 'At 6:30 PM'), findsOneWidget);
+      expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15, 18, 30));
+    });
+
+    testWidgets('changing the day and skipping the time keeps the old time', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
+
+      await pickThe15th(tester);
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15, 18, 30));
+    });
+
+    testWidgets('the time can be changed on its own, without picking the day again', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+
+      await _tapVisible(tester, find.widgetWithText(TextButton, 'Add time'));
+      expect(find.text('Purchase time (optional)'), findsOneWidget);
+      expect(find.byType(DatePickerDialog), findsNothing);
+      // Type the time instead of using the dial.
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(of: find.byType(TimePickerDialog), matching: find.byType(TextField));
+      await tester.enterText(fields.at(0), '9');
+      await tester.enterText(fields.at(1), '15');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      final draft = await save(tester, repository);
+      expect(draft.purchaseDate?.year, 2026);
+      expect(draft.purchaseDate?.month, 10);
+      expect(draft.purchaseDate?.day, 1);
+      expect(draft.purchaseDate?.minute, 15);
+      expect(draft.purchaseDate?.hour, anyOf(9, 21));
+    });
+
+    testWidgets('cancelling the day changes nothing', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+
+      await _tapVisible(tester, purchaseButton);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Purchase time (optional)'), findsNothing);
+      expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 1));
+    });
   });
 
   testWidgets('a new beer has no delete button', (tester) async {

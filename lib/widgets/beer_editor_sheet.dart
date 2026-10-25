@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
@@ -609,7 +610,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         ),
                         const SizedBox(height: 14),
                         NeonButton(
-                          label: _purchaseDate == null ? 'Set purchase date' : 'Bought ${MaterialLocalizations.of(context).formatMediumDate(_purchaseDate!)}',
+                          label: _purchaseDate == null ? 'Set purchase date' : 'Bought ${MaterialLocalizations.of(context).formatShortMonthDay(_purchaseDate!)}',
                           glyph: NeonGlyph.calendar,
                           tone: NeonTone.purple,
                           expand: true,
@@ -617,9 +618,20 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         ),
                         if (_purchaseDate != null) ...[
                           const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(onPressed: () => setState(() => _purchaseDate = null), child: const Text('Clear date')),
+                          // The time sits here, not on the button, so narrow phones fit the date.
+                          Row(
+                            children: [
+                              TextButton(
+                                onPressed: _pickPurchaseTime,
+                                child: Text(
+                                  hasPurchaseTime(_purchaseDate!)
+                                      ? 'At ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_purchaseDate!))}'
+                                      : 'Add time',
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton(onPressed: () => setState(() => _purchaseDate = null), child: const Text('Clear date')),
+                            ],
                           ),
                         ],
                       ],
@@ -677,16 +689,40 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     return double.tryParse(trimmed);
   }
 
+  /// Picks the day, then the time. Skipping the time keeps the day (and any
+  /// time it already had).
   Future<void> _pickPurchaseDate() async {
-    final picked = await showDatePicker(
+    final day = await showDatePicker(
       context: context,
       initialDate: _purchaseDate ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
     );
-    if (picked != null) {
-      setState(() => _purchaseDate = picked);
+    if (day == null || !mounted) {
+      return;
     }
+    final previous = _purchaseDate;
+    setState(() => _purchaseDate = previous != null && hasPurchaseTime(previous)
+        ? DateTime(day.year, day.month, day.day, previous.hour, previous.minute)
+        : day);
+    await _pickPurchaseTime();
+  }
+
+  Future<void> _pickPurchaseTime() async {
+    final current = _purchaseDate;
+    if (current == null) {
+      return;
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: hasPurchaseTime(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.now(),
+      helpText: 'Purchase time (optional)',
+      cancelText: 'Skip',
+    );
+    if (time == null || !mounted) {
+      return;
+    }
+    setState(() => _purchaseDate = DateTime(current.year, current.month, current.day, time.hour, time.minute));
   }
 }
 
