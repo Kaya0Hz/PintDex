@@ -483,13 +483,19 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
   }
 
-  SliverPadding _buildShelfList(List<BeerEntry> beers, {required bool dense, required bool selectable}) {
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-      sliver: SliverLayoutBuilder(
-        builder: (context, constraints) {
-          final crossAxisCount = constraints.crossAxisExtent < 320 ? 1 : widget.settings.homeShelfColumns;
-          return SliverGrid(
+  Widget _buildShelfList(List<BeerEntry> beers, {required bool dense, required bool selectable}) {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        // Single column below 360 wide (320 of shelf after the normal 20px sides).
+        final crossAxisCount = constraints.crossAxisExtent - 40 < 320 ? 1 : widget.settings.homeShelfColumns;
+        // Two cards on a phone: no extra sides (the page's 5px margin lines the
+        // cards up with the masthead) and a tight gap, so the cards get the width.
+        final compact = crossAxisCount == 2 && constraints.crossAxisExtent < 600;
+        final side = compact ? 0.0 : 20.0;
+        final gap = compact ? 8.0 : 18.0;
+        return SliverPadding(
+          padding: EdgeInsets.fromLTRB(side, 0, side, 28),
+          sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate(
               (context, index) => BeerCard(
                 key: ValueKey(beers[index].id),
@@ -505,13 +511,13 @@ class _BeerHomePageState extends State<BeerHomePage> {
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              mainAxisSpacing: 18,
-              crossAxisSpacing: 18,
+              mainAxisSpacing: gap,
+              crossAxisSpacing: gap,
               childAspectRatio: 420 / 700,
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

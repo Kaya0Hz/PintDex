@@ -10,6 +10,7 @@
 - Moving and pinching the photo in Add/Edit beer: drags no longer scroll the sheet or get caught by the preview/reset buttons, the photo always fills its frame, and the card shows the same framing as the editor
 
 ### Changed
+- Two-card shelf on phones uses tight margins (lined up with the masthead) and an 8px gap, so cards are about 12% bigger
 - Notes can be up to 70 characters (was 60), and the card shows all of them
 - Removed the purchase banner pin and the theme picker; PintDex has one design
 
