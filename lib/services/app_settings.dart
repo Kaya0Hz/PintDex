@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -13,6 +14,16 @@ enum BeerSortMode { title, best, oldest }
 enum DateStyle { dayFirst, monthFirst }
 
 enum VolumeUnit { ml, usFlOz }
+
+/// "Bought at" choices are stored as `type:<PurchaseLocationType name>` for
+/// the kinds of place, or `saved:<name>` for a saved place.
+const List<PurchaseLocationType> purchasePlaceTypes = [PurchaseLocationType.bottleShop, PurchaseLocationType.pub, PurchaseLocationType.brewery];
+
+String purchaseSelectionForType(PurchaseLocationType type) => 'type:${type.name}';
+
+const String savedPurchaseSelectionPrefix = 'saved:';
+
+String purchaseSelectionForSaved(String place) => '$savedPurchaseSelectionPrefix$place';
 
 /// The home header slogan: a new one each launch, one chosen, or none.
 enum SloganMode { rotate, fixed, off }
@@ -85,6 +96,10 @@ class AppSettings extends ChangeNotifier {
   bool reduceMotion = false;
   SloganMode sloganMode = SloganMode.rotate;
   int fixedSloganIndex = 0;
+  ProductFormat defaultProductFormat = ProductFormat.other;
+  /// What Add beer starts "Bought at" on (see [purchaseSelectionForType]);
+  /// null leaves it on Custom, empty.
+  String? defaultPurchaseSelection;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
   List<String> customPurchaseLocations = [];
@@ -113,6 +128,9 @@ class AppSettings extends ChangeNotifier {
     reduceMotion = decoded['reduceMotion'] as bool? ?? false;
     sloganMode = _enumFromStorage(SloganMode.values, decoded['sloganMode'], SloganMode.rotate);
     fixedSloganIndex = decoded['fixedSloganIndex'] as int? ?? 0;
+    defaultProductFormat = _enumFromStorage(ProductFormat.values, decoded['defaultProductFormat'], ProductFormat.other);
+    final storedPlace = decoded['defaultPurchaseSelection'];
+    defaultPurchaseSelection = storedPlace is String && (storedPlace.startsWith('type:') || storedPlace.startsWith(savedPurchaseSelectionPrefix)) ? storedPlace : null;
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
     customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
@@ -208,6 +226,57 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setDefaultProductFormat(ProductFormat value) async {
+    if (defaultProductFormat == value) return;
+    defaultProductFormat = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setDefaultPurchaseSelection(String? value) async {
+    if (defaultPurchaseSelection == value) return;
+    defaultPurchaseSelection = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  bool _isSavedPlace(String place, {String? except}) =>
+      customPurchaseLocations.any((item) => item != except && item.toLowerCase() == place.toLowerCase());
+
+  /// Whether saved place [from] can be renamed to [to]: not empty, and not
+  /// the name of another saved place (letter case aside).
+  bool canRenameCustomPurchaseLocation(String from, String to) {
+    final trimmed = to.trim();
+    return customPurchaseLocations.contains(from) && trimmed.isNotEmpty && !_isSavedPlace(trimmed, except: from);
+  }
+
+  /// Renames a saved place (and the Add beer default if it points there).
+  /// Returns false when [canRenameCustomPurchaseLocation] says no.
+  Future<bool> renameCustomPurchaseLocation(String from, String to) async {
+    if (!canRenameCustomPurchaseLocation(from, to)) return false;
+    final trimmed = to.trim();
+    final index = customPurchaseLocations.indexOf(from);
+    if (trimmed == from) return true;
+    customPurchaseLocations = [...customPurchaseLocations]..[index] = trimmed;
+    if (defaultPurchaseSelection == purchaseSelectionForSaved(from)) {
+      defaultPurchaseSelection = purchaseSelectionForSaved(trimmed);
+    }
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  /// Removes a saved place from the list; beers bought there keep the name.
+  Future<void> removeCustomPurchaseLocation(String place) async {
+    if (!customPurchaseLocations.contains(place)) return;
+    customPurchaseLocations = customPurchaseLocations.where((item) => item != place).toList();
+    if (defaultPurchaseSelection == purchaseSelectionForSaved(place)) {
+      defaultPurchaseSelection = null;
+    }
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -224,8 +293,7 @@ class AppSettings extends ChangeNotifier {
   Future<void> addCustomPurchaseLocation(String value) async {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return;
-    final exists = customPurchaseLocations.any((item) => item.toLowerCase() == trimmed.toLowerCase());
-    if (exists) return;
+    if (_isSavedPlace(trimmed)) return;
     customPurchaseLocations = [...customPurchaseLocations, trimmed];
     notifyListeners();
     await _persist();
@@ -244,6 +312,8 @@ class AppSettings extends ChangeNotifier {
         'reduceMotion': reduceMotion,
         'sloganMode': sloganMode.name,
         'fixedSloganIndex': fixedSloganIndex,
+        'defaultProductFormat': defaultProductFormat.name,
+        'defaultPurchaseSelection': defaultPurchaseSelection,
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
         'customPurchaseLocations': customPurchaseLocations,

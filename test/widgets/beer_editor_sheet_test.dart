@@ -62,16 +62,16 @@ final BeerEntry _existing = BeerEntry(
 );
 
 /// Opens the sheet the way the home page does and returns the repository.
-Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial}) async {
+Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial, AppSettings? settings}) async {
   tester.view.physicalSize = const Size(412, 915) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
 
   final repository = _RecordingRepository();
-  final settings = AppSettings();
+  final appSettings = settings ?? AppSettings();
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildPintDexTheme(settings.themePreset),
+      theme: buildPintDexTheme(appSettings.themePreset),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -79,7 +79,7 @@ Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,
-              builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: initial),
+              builder: (context) => BeerEditorSheet(repository: repository, settings: appSettings, initial: initial),
             ),
             child: const Text('open'),
           ),
@@ -433,6 +433,56 @@ void main() {
 
       expect(removeButtons, findsNWidgets(8));
       expect(find.text('3 May 2025'), findsOneWidget);
+    });
+  });
+
+  group('new beer defaults', () {
+    Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      return repository.saves.single.draft;
+    }
+
+    testWidgets('Add beer starts on the default serving size and kind of place', (tester) async {
+      final settings = AppSettings()
+        ..defaultProductFormat = ProductFormat.tallCan
+        ..defaultPurchaseSelection = 'type:pub';
+      final repository = await _openSheet(tester, settings: settings);
+
+      final draft = await save(tester, repository);
+      expect(draft.productFormat, ProductFormat.tallCan);
+      expect(draft.purchaseLocationType, PurchaseLocationType.pub);
+      expect(draft.purchaseLocation, '');
+    });
+
+    testWidgets('a default saved place fills in Bought at', (tester) async {
+      final settings = AppSettings()
+        ..customPurchaseLocations = ['Corner Store']
+        ..defaultPurchaseSelection = 'saved:Corner Store';
+      final repository = await _openSheet(tester, settings: settings);
+
+      final draft = await save(tester, repository);
+      expect(draft.purchaseLocation, 'Corner Store');
+    });
+
+    testWidgets('a default place that was deleted leaves Bought at empty', (tester) async {
+      final settings = AppSettings()..defaultPurchaseSelection = 'saved:Gone Shop';
+      final repository = await _openSheet(tester, settings: settings);
+
+      final draft = await save(tester, repository);
+      expect(draft.purchaseLocation, '');
+      expect(draft.purchaseLocationType, PurchaseLocationType.other);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('editing a beer keeps its own serving size and place', (tester) async {
+      final settings = AppSettings()
+        ..defaultProductFormat = ProductFormat.pint
+        ..defaultPurchaseSelection = 'type:brewery';
+      final repository = await _openSheet(tester, initial: _existing, settings: settings);
+
+      final draft = await save(tester, repository);
+      expect(draft.productFormat, ProductFormat.can);
+      expect(draft.purchaseLocationType, PurchaseLocationType.pub);
     });
   });
 

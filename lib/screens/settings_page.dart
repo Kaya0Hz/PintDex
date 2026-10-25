@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/slogans.dart';
@@ -169,6 +170,38 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ],
                   ),
+                ),
+                _Section(
+                  title: 'New beer defaults',
+                  subtitle: 'What Add beer starts with, so you type less. Editing a beer is not affected.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _NeonDropdown<ProductFormat>(
+                        label: 'Serving size',
+                        value: settings.defaultProductFormat,
+                        items: [for (final format in ProductFormat.values) (format, format.label)],
+                        onChanged: settings.setDefaultProductFormat,
+                      ),
+                      const SizedBox(height: 14),
+                      _NeonDropdown<String?>(
+                        label: 'Bought at',
+                        value: settings.defaultPurchaseSelection,
+                        items: [
+                          (null, 'Custom (type it each time)'),
+                          for (final type in purchasePlaceTypes) (purchaseSelectionForType(type), type.label),
+                          for (final place in settings.customPurchaseLocations) (purchaseSelectionForSaved(place), place),
+                        ],
+                        onChanged: settings.setDefaultPurchaseSelection,
+                      ),
+                    ],
+                  ),
+                ),
+                _Section(
+                  title: 'Saved places',
+                  tone: NeonTone.purple,
+                  subtitle: 'Places you saved under "Bought at". Renaming one also renames it on your beers; deleting only takes it off this list.',
+                  child: _SavedPlaces(repository: repository, settings: settings),
                 ),
                 _Section(
                   title: 'Backup',
@@ -356,6 +389,150 @@ class _Section extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A labelled dropdown in the settings look.
+class _NeonDropdown<T> extends StatelessWidget {
+  const _NeonDropdown({required this.label, required this.value, required this.items, required this.onChanged});
+
+  final String label;
+  final T value;
+  final List<(T, String)> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    // A dropdown throws on a value it does not list (say, a default place
+    // that was since deleted), so show the first option instead.
+    final shown = items.any((item) => item.$1 == value) ? value : items.first.$1;
+    return DropdownButtonFormField<T>(
+      key: ValueKey(shown),
+      // ignore: deprecated_member_use
+      value: shown,
+      isExpanded: true,
+      style: _bodyStyle(color: _ink, size: 16),
+      dropdownColor: const Color(0xFF151515),
+      decoration: InputDecoration(labelText: label, labelStyle: _bodyStyle(color: NeonTone.green.color)),
+      items: [
+        for (final (itemValue, text) in items)
+          DropdownMenuItem<T>(value: itemValue, child: Text(text, overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: (picked) {
+        if (picked != null || null is T) {
+          onChanged(picked as T);
+        }
+      },
+    );
+  }
+}
+
+/// The saved "Bought at" places, each with rename and delete.
+class _SavedPlaces extends StatelessWidget {
+  const _SavedPlaces({required this.repository, required this.settings});
+
+  final BeerRepository repository;
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final places = settings.customPurchaseLocations;
+    if (places.isEmpty) {
+      return Text('None yet. In Add beer, pick Bought at: Custom, type the place and tap Save.', style: _bodyStyle(color: _ink));
+    }
+    return Column(
+      children: [
+        for (final place in places)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Expanded(child: Text(place, style: _bodyStyle(color: _ink, size: 16))),
+                NeonIconButton(glyph: NeonGlyph.edit, size: 22, tooltip: 'Rename $place', onPressed: () => _rename(context, place)),
+                const SizedBox(width: 6),
+                NeonIconButton(glyph: NeonGlyph.close, tone: NeonTone.purple, size: 22, tooltip: 'Delete $place', onPressed: () => _delete(context, place)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _rename(BuildContext context, String place) async {
+    final renamed = await showDialog<String>(
+      context: context,
+      builder: (context) => _RenamePlaceDialog(place: place, settings: settings),
+    );
+    if (renamed == null || renamed == place || !settings.canRenameCustomPurchaseLocation(place, renamed)) return;
+    await Future.wait([
+      settings.renameCustomPurchaseLocation(place, renamed),
+      repository.renamePurchaseLocation(place, renamed),
+    ]);
+  }
+
+  Future<void> _delete(BuildContext context, String place) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete saved place?'),
+        content: Text('Take "$place" off your saved places? Beers bought there keep it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await settings.removeCustomPurchaseLocation(place);
+    }
+  }
+}
+
+/// Pops the new name; Save is off while it is empty or already saved.
+class _RenamePlaceDialog extends StatefulWidget {
+  const _RenamePlaceDialog({required this.place, required this.settings});
+
+  final String place;
+  final AppSettings settings;
+
+  @override
+  State<_RenamePlaceDialog> createState() => _RenamePlaceDialogState();
+}
+
+class _RenamePlaceDialogState extends State<_RenamePlaceDialog> {
+  late final TextEditingController _controller = TextEditingController(text: widget.place);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String? get _problem {
+    if (_controller.text.trim().isEmpty) return 'Type a name';
+    return widget.settings.canRenameCustomPurchaseLocation(widget.place, _controller.text) ? null : 'Already saved';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = _problem;
+    return AlertDialog(
+      title: const Text('Rename place'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(labelText: 'Name', errorText: problem),
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: problem == null ? () => Navigator.of(context).pop(_controller.text.trim()) : null,
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

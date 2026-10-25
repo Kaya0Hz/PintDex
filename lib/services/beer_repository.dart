@@ -114,6 +114,24 @@ class BeerRepository extends ChangeNotifier {
     }
   }
 
+  /// Gives every beer bought at [from] (any letter case, as Add beer matches
+  /// saved places) the place's new name [to].
+  Future<void> renamePurchaseLocation(String from, String to) async {
+    final match = from.trim().toLowerCase();
+    var changed = false;
+    for (var i = 0; i < _entries.length; i++) {
+      if (_entries[i].purchaseLocation.trim().toLowerCase() == match) {
+        _entries[i] = _entries[i].copyWith(purchaseLocation: to);
+        changed = true;
+      }
+    }
+    if (!changed) {
+      return;
+    }
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> toggleFavorite(String id) async {
     final index = _entries.indexWhere((item) => item.id == id);
     if (index == -1) {

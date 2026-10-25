@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const MethodChannel _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 
-BeerDraft _draft({List<DateTime>? drinkHistory}) => BeerDraft(
+BeerDraft _draft({List<DateTime>? drinkHistory, String purchaseLocation = ''}) => BeerDraft(
       title: 'Jam Stand',
       type: BeerType.sour,
       imageScale: 1,
@@ -25,7 +25,7 @@ BeerDraft _draft({List<DateTime>? drinkHistory}) => BeerDraft(
       notes: '',
       flavorProfiles: const [],
       purchaseLocationType: PurchaseLocationType.values.first,
-      purchaseLocation: '',
+      purchaseLocation: purchaseLocation,
       purchaseDate: null,
       productFormat: ProductFormat.values.first,
       pricePerUnit: null,
@@ -75,6 +75,23 @@ void main() {
     await repository.upsertBeer(existing: repository.entries.single, draft: _draft(drinkHistory: const []));
 
     expect(repository.entries.single.drinkHistory, isEmpty);
+  });
+
+  test('renaming a place renames it on matching beers, any letter case', () async {
+    final repository = BeerRepository();
+    for (final place in ['Corner Store', 'corner store ', 'Elsewhere']) {
+      await repository.upsertBeer(draft: _draft(purchaseLocation: place));
+    }
+    var notified = 0;
+    repository.addListener(() => notified++);
+
+    await repository.renamePurchaseLocation('Corner Store', 'Corner Market');
+
+    expect(repository.entries.map((beer) => beer.purchaseLocation).toList()..sort(), ['Corner Market', 'Corner Market', 'Elsewhere']);
+    expect(notified, 1);
+
+    await repository.renamePurchaseLocation('Nowhere', 'Somewhere');
+    expect(notified, 1);
   });
 
   test('deleting one of two same-day drinks keeps the other', () async {

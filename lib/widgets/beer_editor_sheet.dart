@@ -73,7 +73,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     _totalCostController = TextEditingController(text: widget.initial?.totalCost?.toString() ?? '');
     _type = widget.initial?.type ?? BeerType.ale;
     _purchaseLocationType = widget.initial?.purchaseLocationType ?? PurchaseLocationType.other;
-    _productFormat = widget.initial?.productFormat ?? ProductFormat.other;
+    _productFormat = widget.initial?.productFormat ?? widget.settings.defaultProductFormat;
     _selectedFlavorProfiles = [...widget.initial?.flavorProfiles ?? const <String>[]];
     _sweetnessRating = widget.initial?.sweetnessRating ?? 5;
     _bitternessRating = widget.initial?.bitternessRating ?? 6;
@@ -86,6 +86,9 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     _imageScale = widget.initial?.imageScale ?? 1.0;
     _imageOffsetX = widget.initial?.imageOffsetX ?? 0.0;
     _imageOffsetY = widget.initial?.imageOffsetY ?? 0.0;
+    if (widget.initial == null) {
+      _applyDefaultPurchasePlace();
+    }
     _purchaseSelection = _resolveInitialPurchaseSelection();
   }
 
@@ -251,10 +254,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     }
   }
 
-  String get _savedPurchaseSelectionPrefix => 'saved:';
-
   bool get _usesCustomPurchaseLocation =>
-      _purchaseSelection == _customPurchaseSelection || _purchaseSelection.startsWith(_savedPurchaseSelectionPrefix);
+      _purchaseSelection == _customPurchaseSelection || _purchaseSelection.startsWith(savedPurchaseSelectionPrefix);
 
   bool get _canSaveCustomPurchaseLocation {
     if (_purchaseSelection != _customPurchaseSelection) return false;
@@ -263,9 +264,25 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     return !widget.settings.customPurchaseLocations.any((item) => item.toLowerCase() == trimmed.toLowerCase());
   }
 
-  String _purchaseSelectionForType(PurchaseLocationType type) => 'type:${type.name}';
-
-  String _purchaseSelectionForSaved(String value) => 'saved:$value';
+  /// Settings' "Bought at" default for new beers, set up so that
+  /// [_resolveInitialPurchaseSelection] picks it. A saved place that has since
+  /// been deleted leaves the default (Custom, empty).
+  void _applyDefaultPurchasePlace() {
+    final preset = widget.settings.defaultPurchaseSelection;
+    if (preset == null) return;
+    if (preset.startsWith(savedPurchaseSelectionPrefix)) {
+      final place = preset.substring(savedPurchaseSelectionPrefix.length);
+      if (widget.settings.customPurchaseLocations.contains(place)) {
+        _purchaseLocationController.text = place;
+      }
+      return;
+    }
+    for (final type in purchasePlaceTypes) {
+      if (preset == purchaseSelectionForType(type)) {
+        _purchaseLocationType = type;
+      }
+    }
+  }
 
   String _resolveInitialPurchaseSelection() {
     final existingLocation = _purchaseLocationController.text.trim();
@@ -273,14 +290,14 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       for (final saved in widget.settings.customPurchaseLocations) {
         if (saved.toLowerCase() == existingLocation.toLowerCase()) {
           _purchaseLocationController.text = saved;
-          return _purchaseSelectionForSaved(saved);
+          return purchaseSelectionForSaved(saved);
         }
       }
       return _customPurchaseSelection;
     }
     return switch (_purchaseLocationType) {
       PurchaseLocationType.bottleShop || PurchaseLocationType.pub || PurchaseLocationType.brewery =>
-        _purchaseSelectionForType(_purchaseLocationType),
+        purchaseSelectionForType(_purchaseLocationType),
       PurchaseLocationType.bar => () {
           _purchaseLocationController.text = PurchaseLocationType.bar.label;
           return _customPurchaseSelection;
@@ -291,12 +308,10 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   List<DropdownMenuItem<String>> _purchaseSelectionItems() {
     return [
-      DropdownMenuItem(value: _purchaseSelectionForType(PurchaseLocationType.bottleShop), child: const Text('Bottle shop')),
-      DropdownMenuItem(value: _purchaseSelectionForType(PurchaseLocationType.pub), child: const Text('Pub')),
-      DropdownMenuItem(value: _purchaseSelectionForType(PurchaseLocationType.brewery), child: const Text('Brewery')),
+      for (final type in purchasePlaceTypes) DropdownMenuItem(value: purchaseSelectionForType(type), child: Text(type.label)),
       const DropdownMenuItem(value: _customPurchaseSelection, child: Text('Custom')),
       ...widget.settings.customPurchaseLocations
-          .map((item) => DropdownMenuItem(value: _purchaseSelectionForSaved(item), child: Text(item))),
+          .map((item) => DropdownMenuItem(value: purchaseSelectionForSaved(item), child: Text(item))),
     ];
   }
 
@@ -308,9 +323,9 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
         _purchaseLocationType = PurchaseLocationType.other;
         return;
       }
-      if (value.startsWith(_savedPurchaseSelectionPrefix)) {
+      if (value.startsWith(savedPurchaseSelectionPrefix)) {
         _purchaseLocationType = PurchaseLocationType.other;
-        _purchaseLocationController.text = value.substring(_savedPurchaseSelectionPrefix.length);
+        _purchaseLocationController.text = value.substring(savedPurchaseSelectionPrefix.length);
         return;
       }
       _purchaseLocationType = PurchaseLocationTypeLabel.fromJsonValue(value.substring(5));
@@ -332,7 +347,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     setState(() {
       _purchaseLocationType = PurchaseLocationType.other;
       _purchaseLocationController.text = savedValue;
-      _purchaseSelection = _purchaseSelectionForSaved(savedValue);
+      _purchaseSelection = purchaseSelectionForSaved(savedValue);
     });
   }
 

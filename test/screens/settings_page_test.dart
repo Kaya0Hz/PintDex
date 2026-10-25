@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
@@ -18,6 +19,7 @@ late Directory _supportDir;
 Future<AppSettings> _pumpSettings(
   WidgetTester tester, {
   AppSettings? settings,
+  BeerRepository? repository,
   ThemePreset preset = ThemePreset.rusticPub,
   double height = 915,
 }) async {
@@ -28,7 +30,7 @@ Future<AppSettings> _pumpSettings(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildPintDexTheme(appSettings.themePreset),
-      home: SettingsPage(repository: BeerRepository(), settings: appSettings),
+      home: SettingsPage(repository: repository ?? BeerRepository(), settings: appSettings),
     ),
   );
   await tester.pump();
@@ -66,6 +68,8 @@ void main() {
         'Shelf',
         'Cards & dates',
         'Feel',
+        'New beer defaults',
+        'Saved places',
         'Backup',
         'Release notes',
       ];
@@ -81,7 +85,7 @@ void main() {
   testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
     await _pumpSettings(tester, height: 3000);
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(6));
+    expect(find.byType(GrungePanel), findsNWidgets(8));
     expect(find.byType(NeonButton), findsNWidgets(3));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsOneWidget);
@@ -215,6 +219,105 @@ void main() {
     expect(find.text('Tap to choose another'), findsNothing);
   });
 
+  group('saved places and new beer defaults', () {
+    BeerEntry beerAt(String id, String place) => BeerEntry(
+          id: id,
+          title: 'Beer $id',
+          imagePath: '',
+          imageScale: 1,
+          imageOffsetX: 0,
+          imageOffsetY: 0,
+          type: BeerType.sour,
+          sweetnessRating: 3,
+          bitternessRating: 3,
+          bodyRating: 3,
+          acidityRating: 3,
+          overallRating: 7,
+          brewery: '',
+          style: '',
+          abv: null,
+          ibu: null,
+          notes: '',
+          flavorProfiles: const [],
+          purchaseLocationType: PurchaseLocationType.other,
+          purchaseLocation: place,
+          purchaseDate: null,
+          productFormat: ProductFormat.other,
+          pricePerUnit: null,
+          totalCost: null,
+          favorite: false,
+          drinkHistory: [DateTime(2026, 10, 1)],
+          createdAt: DateTime(2026, 10, 1),
+        );
+
+    testWidgets('with nothing saved, says how to save a place', (tester) async {
+      await _pumpSettings(tester, height: 3400);
+      expect(find.textContaining('None yet.'), findsOneWidget);
+    });
+
+    testWidgets('renaming a place renames it on the beers bought there too', (tester) async {
+      final settings = AppSettings()..customPurchaseLocations = ['Corner Store', 'Hop Shop'];
+      final repository = BeerRepository(seedEntries: [beerAt('a', 'Corner Store'), beerAt('b', 'corner store'), beerAt('c', 'Elsewhere')]);
+      await _pumpSettings(tester, settings: settings, repository: repository, height: 3400);
+
+      await _tapVisible(tester, find.byTooltip('Rename Corner Store'));
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Hop Shop');
+      await tester.pump();
+      expect(find.text('Already saved'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNull);
+
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '  Corner Market ');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(settings.customPurchaseLocations, ['Corner Market', 'Hop Shop']);
+      expect(repository.entries.map((beer) => beer.purchaseLocation), ['Corner Market', 'Corner Market', 'Elsewhere']);
+    });
+
+    testWidgets('deleting a place asks first and leaves the beers alone', (tester) async {
+      final settings = AppSettings()
+        ..customPurchaseLocations = ['Corner Store']
+        ..defaultPurchaseSelection = 'saved:Corner Store';
+      final repository = BeerRepository(seedEntries: [beerAt('a', 'Corner Store')]);
+      await _pumpSettings(tester, settings: settings, repository: repository, height: 3400);
+
+      await _tapVisible(tester, find.byTooltip('Delete Corner Store'));
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(settings.customPurchaseLocations, ['Corner Store']);
+
+      await _tapVisible(tester, find.byTooltip('Delete Corner Store'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(settings.customPurchaseLocations, isEmpty);
+      expect(settings.defaultPurchaseSelection, isNull);
+      expect(repository.entries.single.purchaseLocation, 'Corner Store');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the defaults dropdowns set the serving size and place', (tester) async {
+      final settings = AppSettings()..customPurchaseLocations = ['Corner Store'];
+      await _pumpSettings(tester, settings: settings, height: 3400);
+
+      await _tapVisible(tester, find.widgetWithText(DropdownButtonFormField<ProductFormat>, 'Other'));
+      await tester.tap(find.text('Tall can').last);
+      await tester.pumpAndSettle();
+      expect(settings.defaultProductFormat, ProductFormat.tallCan);
+
+      await _tapVisible(tester, find.widgetWithText(DropdownButtonFormField<String?>, 'Custom (type it each time)'));
+      await tester.tap(find.text('Corner Store').last);
+      await tester.pumpAndSettle();
+      expect(settings.defaultPurchaseSelection, 'saved:Corner Store');
+
+      await _tapVisible(tester, find.widgetWithText(DropdownButtonFormField<String?>, 'Corner Store'));
+      await tester.tap(find.text('Custom (type it each time)').last);
+      await tester.pumpAndSettle();
+      expect(settings.defaultPurchaseSelection, isNull);
+    });
+  });
+
   testWidgets('has no theme picker', (tester) async {
     // Tall enough to build every section at once.
     await _pumpSettings(tester, height: 3000);
@@ -312,3 +415,4 @@ void main() {
     expect(backupFileName(DateTime(2026, 3, 7)), 'pintdex-backup-2026-03-07.json');
   });
 }
+

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +77,56 @@ void main() {
     expect(reloaded.dateStyle, DateStyle.monthFirst);
     expect(reloaded.currencySymbol, 'kr');
     expect(reloaded.volumeUnit, VolumeUnit.usFlOz);
+  });
+
+  group('saved places', () {
+    test('rename keeps the order and refuses empty or taken names', () async {
+      final settings = AppSettings()..customPurchaseLocations = ['Corner Store', 'Hop Shop'];
+      expect(await settings.renameCustomPurchaseLocation('Corner Store', '   '), isFalse);
+      expect(await settings.renameCustomPurchaseLocation('Corner Store', 'hop shop'), isFalse);
+      expect(await settings.renameCustomPurchaseLocation('Nowhere', 'Fine'), isFalse);
+      expect(settings.customPurchaseLocations, ['Corner Store', 'Hop Shop']);
+
+      expect(await settings.renameCustomPurchaseLocation('Corner Store', ' Corner Market '), isTrue);
+      expect(settings.customPurchaseLocations, ['Corner Market', 'Hop Shop']);
+      // Fixing only the letter case is fine.
+      expect(await settings.renameCustomPurchaseLocation('Hop Shop', 'HOP shop'), isTrue);
+      expect(settings.customPurchaseLocations, ['Corner Market', 'HOP shop']);
+    });
+
+    test('the Add beer default follows a rename and goes with a delete', () async {
+      final settings = AppSettings()
+        ..customPurchaseLocations = ['Corner Store']
+        ..defaultPurchaseSelection = 'saved:Corner Store';
+      await settings.renameCustomPurchaseLocation('Corner Store', 'Corner Market');
+      expect(settings.defaultPurchaseSelection, 'saved:Corner Market');
+
+      await settings.removeCustomPurchaseLocation('Corner Market');
+      expect(settings.customPurchaseLocations, isEmpty);
+      expect(settings.defaultPurchaseSelection, isNull);
+    });
+
+    test('a default pointing at a kind of place survives deleting a saved place', () async {
+      final settings = AppSettings()
+        ..customPurchaseLocations = ['Corner Store']
+        ..defaultPurchaseSelection = 'type:pub';
+      await settings.removeCustomPurchaseLocation('Corner Store');
+      expect(settings.defaultPurchaseSelection, 'type:pub');
+    });
+  });
+
+  test('new beer defaults are saved and loaded back; junk is ignored', () async {
+    final settings = AppSettings();
+    await settings.setDefaultProductFormat(ProductFormat.tallCan);
+    await settings.setDefaultPurchaseSelection('type:brewery');
+    final reloaded = AppSettings();
+    await reloaded.load();
+    expect(reloaded.defaultProductFormat, ProductFormat.tallCan);
+    expect(reloaded.defaultPurchaseSelection, 'type:brewery');
+
+    final junk = await loadFrom({'defaultProductFormat': 'keg', 'defaultPurchaseSelection': 'moon'});
+    expect(junk.defaultProductFormat, ProductFormat.other);
+    expect(junk.defaultPurchaseSelection, isNull);
   });
 
   test('an unknown stored sort falls back to the default', () async {
