@@ -100,6 +100,10 @@ class AppSettings extends ChangeNotifier {
   /// What Add beer starts "Bought at" on (see [purchaseSelectionForType]);
   /// null leaves it on Custom, empty.
   String? defaultPurchaseSelection;
+  /// When a full backup was last exported (not the CSV spreadsheet).
+  DateTime? lastBackupAt;
+  bool backupReminder = true;
+  DateTime? backupReminderSnoozedUntil;
   int heroSloganIndex = 0;
   String? lastSeenAppVersion;
   List<String> customPurchaseLocations = [];
@@ -131,6 +135,9 @@ class AppSettings extends ChangeNotifier {
     defaultProductFormat = _enumFromStorage(ProductFormat.values, decoded['defaultProductFormat'], ProductFormat.other);
     final storedPlace = decoded['defaultPurchaseSelection'];
     defaultPurchaseSelection = storedPlace is String && (storedPlace.startsWith('type:') || storedPlace.startsWith(savedPurchaseSelectionPrefix)) ? storedPlace : null;
+    lastBackupAt = _dateFromStorage(decoded['lastBackupAt']);
+    backupReminder = decoded['backupReminder'] as bool? ?? true;
+    backupReminderSnoozedUntil = _dateFromStorage(decoded['backupReminderSnoozedUntil']);
     heroSloganIndex = decoded['heroSloganIndex'] as int? ?? 0;
     lastSeenAppVersion = decoded['lastSeenAppVersion'] as String?;
     customPurchaseLocations = ((decoded['customPurchaseLocations'] as List<dynamic>?) ?? const [])
@@ -277,6 +284,27 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> markBackedUp(DateTime when) async {
+    lastBackupAt = when;
+    backupReminderSnoozedUntil = null;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setBackupReminder(bool value) async {
+    if (backupReminder == value) return;
+    backupReminder = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// "Later" on the home reminder: quiet until [until].
+  Future<void> snoozeBackupReminder(DateTime until) async {
+    backupReminderSnoozedUntil = until;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> bumpHeroSloganIndex() async {
     heroSloganIndex += 1;
     notifyListeners();
@@ -314,6 +342,9 @@ class AppSettings extends ChangeNotifier {
         'fixedSloganIndex': fixedSloganIndex,
         'defaultProductFormat': defaultProductFormat.name,
         'defaultPurchaseSelection': defaultPurchaseSelection,
+        'lastBackupAt': lastBackupAt?.toIso8601String(),
+        'backupReminder': backupReminder,
+        'backupReminderSnoozedUntil': backupReminderSnoozedUntil?.toIso8601String(),
         'heroSloganIndex': heroSloganIndex,
         'lastSeenAppVersion': lastSeenAppVersion,
         'customPurchaseLocations': customPurchaseLocations,
@@ -348,6 +379,8 @@ class AppSettingsScope extends InheritedNotifier<AppSettings> {
   /// For event handlers: reads without rebuilding on changes.
   static AppSettings? read(BuildContext context) => context.getInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
 }
+
+DateTime? _dateFromStorage(Object? stored) => stored is String ? DateTime.tryParse(stored) : null;
 
 /// The stored enum by name, or [fallback] for a missing or unknown value.
 T _enumFromStorage<T extends Enum>(List<T> values, Object? stored, T fallback) {

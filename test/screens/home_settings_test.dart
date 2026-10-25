@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:beer_tracker/main.dart';
 import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/slogans.dart';
@@ -63,7 +64,7 @@ void main() {
     appData.deleteSync(recursive: true);
   });
 
-  Future<AppSettings> pumpHome(WidgetTester tester, AppSettings settings) async {
+  Future<AppSettings> pumpHome(WidgetTester tester, AppSettings settings, {List<BeerEntry>? beers}) async {
     tester.view.physicalSize = const Size(384, 1800) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -72,7 +73,7 @@ void main() {
       ..showHomeTips = false;
     await tester.pumpWidget(MaterialApp(
       theme: buildPintDexTheme(ThemePreset.rusticPub),
-      home: BeerHomePage(repository: BeerRepository(seedEntries: _beers), settings: settings),
+      home: BeerHomePage(repository: BeerRepository(seedEntries: beers ?? _beers), settings: settings),
     ));
     await tester.pump();
     return settings;
@@ -125,6 +126,60 @@ void main() {
       expect(find.text(slogan), findsNothing);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  group('backup reminder', () {
+    final five = [for (var i = 1; i <= 5; i++) _beer('r$i', 'Beer $i', rating: 5, day: i)];
+    final banner = find.text('TIME FOR A BACKUP');
+
+    testWidgets('five beers and no backup: the home screen says so; Later hides it for a week', (tester) async {
+      final settings = await pumpHome(tester, AppSettings(), beers: five);
+      expect(banner, findsOneWidget);
+      expect(find.textContaining('Last backup: never.'), findsOneWidget);
+
+      final before = DateTime.now();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Later'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      expect(banner, findsNothing);
+      final until = settings.backupReminderSnoozedUntil!;
+      expect(until.difference(before).inHours, inInclusiveRange(167, 168));
+    });
+
+    testWidgets('fewer than five beers, a fresh backup, or the reminder off: nothing', (tester) async {
+      await pumpHome(tester, AppSettings());
+      expect(banner, findsNothing);
+      await pumpHome(tester, AppSettings()..lastBackupAt = DateTime.now(), beers: five);
+      expect(banner, findsNothing);
+      await pumpHome(tester, AppSettings()..backupReminder = false, beers: five);
+      expect(banner, findsNothing);
+    });
+
+    testWidgets('Back up now exports and the reminder goes away', variant: TargetPlatformVariant.only(TargetPlatform.android), (tester) async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(androidFilesChannel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(androidFilesChannel, null));
+      final settings = await pumpHome(tester, AppSettings(), beers: five);
+
+      await tester.tap(find.text('BACK UP NOW'));
+      for (var i = 0; i < 100 && find.text('Backup exported').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      await tester.pump();
+
+      expect(calls.single.method, 'saveAs');
+      expect((calls.single.arguments as Map)['mimeType'], 'application/json');
+      expect(settings.lastBackupAt, isNotNull);
+      expect(banner, findsNothing);
+      expect(find.text('Backup exported'), findsOneWidget);
+    });
   });
 
   testWidgets('a sort picked in Filters is remembered', (tester) async {

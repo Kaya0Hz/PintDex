@@ -1,14 +1,9 @@
-import 'dart:io';
-
 import 'package:beer_tracker/models/beer_entry.dart';
-import 'package:beer_tracker/services/android_file_saver.dart';
+import 'package:beer_tracker/services/backup_export.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/slogans.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
@@ -206,10 +201,12 @@ class SettingsPage extends StatelessWidget {
                 _Section(
                   title: 'Backup',
                   tone: NeonTone.purple,
-                  subtitle: 'Export or import your local beer data.',
+                  subtitle: 'A backup holds every beer with its photos and drinks, so a new phone gets it all back.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Text(lastBackupText(settings.lastBackupAt, DateTime.now()), style: _bodyStyle(color: _ink, size: 15)),
+                      const SizedBox(height: 12),
                       NeonButton(
                         label: 'Export backup',
                         glyph: NeonGlyph.download,
@@ -224,6 +221,24 @@ class SettingsPage extends StatelessWidget {
                         tone: NeonTone.purple,
                         expand: true,
                         onPressed: () => _importBackup(context),
+                      ),
+                      const SizedBox(height: 4),
+                      _NeonSwitchTile(
+                        title: 'Backup reminder',
+                        subtitle: 'A note on the home screen when it is time to back up again',
+                        value: settings.backupReminder,
+                        onChanged: settings.setBackupReminder,
+                      ),
+                      const NeonDivider(margin: EdgeInsets.symmetric(vertical: 8)),
+                      const _SubLabel('Spreadsheet'),
+                      Text('A table of your beers, ratings and drinks for Excel or Google Sheets. It is not a backup: no photos, and it cannot be imported.', style: _bodyStyle()),
+                      const SizedBox(height: 12),
+                      NeonButton(
+                        label: 'Export CSV',
+                        glyph: NeonGlyph.download,
+                        tone: NeonTone.purple,
+                        expand: true,
+                        onPressed: () => runExportWithMessages(context, () => exportCsvFile(repository), done: 'Spreadsheet exported', failed: 'Could not export the spreadsheet'),
                       ),
                     ],
                   ),
@@ -278,47 +293,8 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _exportBackup(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final name = backupFileName(DateTime.now());
-    try {
-      final saved = defaultTargetPlatform == TargetPlatform.android ? await _exportOnAndroid(name) : await _exportWithSaveDialog(name);
-      if (saved) {
-        messenger.showSnackBar(const SnackBar(content: Text('Backup exported')));
-      }
-    } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('Could not export the backup: $error')));
-    }
-  }
-
-  /// file_selector has no "Save as" on Android, so build the backup in the
-  /// app's cache and let the system picker copy it wherever the user chooses.
-  Future<bool> _exportOnAndroid(String name) async {
-    final temp = File(p.join((await getTemporaryDirectory()).path, name));
-    try {
-      await repository.exportBackup(temp.path);
-      return await saveFileAsOnAndroid(sourcePath: temp.path, suggestedName: name);
-    } finally {
-      if (await temp.exists()) {
-        await temp.delete();
-      }
-    }
-  }
-
-  Future<bool> _exportWithSaveDialog(String name) async {
-    final location = await getSaveLocation(
-      suggestedName: name,
-      confirmButtonText: 'Save backup',
-      acceptedTypeGroups: [
-        XTypeGroup(label: 'JSON', extensions: ['json']),
-      ],
-    );
-    if (location == null) {
-      return false;
-    }
-    await repository.exportBackup(location.path);
-    return true;
-  }
+  Future<bool> _exportBackup(BuildContext context) =>
+      runExportWithMessages(context, () => exportBackupFile(repository, settings), done: 'Backup exported', failed: 'Could not export the backup');
 
   Future<void> _importBackup(BuildContext context) async {
     final file = await openFile(
@@ -358,11 +334,6 @@ class SettingsPage extends StatelessWidget {
     }
   }
 }
-
-/// Dated so backups don't overwrite each other, e.g. pintdex-backup-2026-10-24.json.
-@visibleForTesting
-String backupFileName(DateTime when) =>
-    'pintdex-backup-${when.year}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}.json';
 
 /// A framed board with a sprayed title, a short explainer and its controls.
 class _Section extends StatelessWidget {

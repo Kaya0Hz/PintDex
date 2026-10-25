@@ -5,6 +5,7 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
+import 'package:beer_tracker/services/backup_export.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
@@ -83,12 +84,14 @@ void main() {
   }
 
   testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
-    await _pumpSettings(tester, height: 3000);
+    // Tall enough that the list builds every section.
+    await _pumpSettings(tester, height: 6000);
     expect(find.byType(GrungeBackground), findsOneWidget);
     expect(find.byType(GrungePanel), findsNWidgets(8));
-    expect(find.byType(NeonButton), findsNWidgets(3));
+    expect(find.byType(NeonButton), findsNWidgets(4));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsOneWidget);
+    // Export backup and Export spreadsheet.
+    expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsNWidgets(2));
     expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.upload), findsOneWidget);
     expect(find.byType(SegmentedButton<int>), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
@@ -120,6 +123,7 @@ void main() {
       'Haptic buzz': () => settings.haptics,
       'Reduce motion': () => settings.reduceMotion,
     };
+    toggles['Backup reminder'] = () => settings.backupReminder;
     for (final entry in toggles.entries) {
       final before = entry.value();
       await _tapVisible(tester, find.text(entry.key));
@@ -138,7 +142,7 @@ void main() {
         final raw = file.readAsStringSync();
         if (raw.isNotEmpty) {
           final json = jsonDecode(raw) as Map<String, dynamic>;
-          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion) {
+          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder) {
             saved = json;
           }
         }
@@ -346,6 +350,7 @@ void main() {
     final android = TargetPlatformVariant.only(TargetPlatform.android);
     late List<MethodCall> calls;
     late String? backupAtSave;
+    late List<int>? bytesAtSave;
     late bool tempExistedAtSave;
 
     /// [reply] answers the native "Save as": true (saved), false (cancelled) or throws.
@@ -357,6 +362,7 @@ void main() {
         final source = File((call.arguments as Map)['sourcePath'] as String);
         tempExistedAtSave = source.existsSync();
         backupAtSave = tempExistedAtSave ? source.readAsStringSync() : null;
+        bytesAtSave = tempExistedAtSave ? source.readAsBytesSync() : null;
         return reply();
       });
       addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(androidFilesChannel, null));
@@ -387,6 +393,39 @@ void main() {
       // The temporary copy in the app's cache is cleaned up.
       await waitFor(tester, () => !File(args['sourcePath'] as String).existsSync());
       expect(File(args['sourcePath'] as String).existsSync(), isFalse);
+    });
+
+    testWidgets('a backup updates "Last backup"; cancelling does not', variant: android, (tester) async {
+      mockSaveAs(() async => false);
+      final settings = await _pumpSettings(tester, height: 4000);
+      expect(find.text('Last backup: never'), findsOneWidget);
+      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await waitFor(tester, () => calls.isNotEmpty);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      expect(settings.lastBackupAt, isNull);
+
+      mockSaveAs(() async => true);
+      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await waitFor(tester, () => find.text('Backup exported').evaluate().isNotEmpty);
+      await waitFor(tester, () => settings.lastBackupAt != null);
+      expect(settings.lastBackupAt, isNotNull);
+      expect(find.text('Last backup: today'), findsOneWidget);
+    });
+
+    testWidgets('the spreadsheet goes to Save as as a CSV, and is not a backup', variant: android, (tester) async {
+      mockSaveAs(() async => true);
+      final settings = await _pumpSettings(tester, height: 4000);
+      await _tapVisible(tester, find.text('EXPORT CSV'));
+      await waitFor(tester, () => find.text('Spreadsheet exported').evaluate().isNotEmpty);
+
+      final args = calls.single.arguments as Map;
+      expect(args['mimeType'], 'text/csv');
+      expect(args['suggestedName'], matches(RegExp(r'^pintdex-beers-\d{4}-\d{2}-\d{2}\.csv$')));
+      // UTF-8 byte order mark (reading it as a string would drop it).
+      expect(bytesAtSave!.take(3), [0xEF, 0xBB, 0xBF]);
+      expect(backupAtSave, contains('Title,Type,Brewery'));
+      expect(settings.lastBackupAt, isNull);
     });
 
     testWidgets('cancelling the Save as screen says nothing', variant: android, (tester) async {

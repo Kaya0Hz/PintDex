@@ -4,11 +4,13 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/screens/beer_detail_page.dart';
 import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/screens/stats_page.dart';
+import 'package:beer_tracker/services/backup_export.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
+import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
@@ -582,6 +584,19 @@ class _BeerHomePageState extends State<BeerHomePage> {
                 onDeleted: () => widget.settings.setShowFavoritesOnlyOnHome(false),
               ),
             ],
+            if (shouldRemindToBackUp(beers: widget.repository.entries, settings: widget.settings, now: DateTime.now())) ...[
+              const SizedBox(height: 14),
+              _BackupReminder(
+                lastBackup: lastBackupText(widget.settings.lastBackupAt, DateTime.now()),
+                onBackUp: () => runExportWithMessages(
+                  context,
+                  () => exportBackupFile(widget.repository, widget.settings),
+                  done: 'Backup exported',
+                  failed: 'Could not export the backup',
+                ),
+                onLater: () => widget.settings.snoozeBackupReminder(DateTime.now().add(const Duration(days: 7))),
+              ),
+            ],
             if (widget.settings.showHomeTips) ...[
               const SizedBox(height: 14),
               const _TipsStrip(),
@@ -785,6 +800,40 @@ class _TipsStrip extends StatelessWidget {
         _TipChip(icon: Icons.zoom_out_map_rounded, text: 'Tap photos to zoom', color: scheme.primary),
         _TipChip(icon: Icons.download_rounded, text: 'Back up from Settings', color: scheme.secondary),
       ],
+    );
+  }
+}
+
+/// "Time for a backup" on the home screen (see [shouldRemindToBackUp]).
+class _BackupReminder extends StatelessWidget {
+  const _BackupReminder({required this.lastBackup, required this.onBackUp, required this.onLater});
+
+  final String lastBackup;
+  final VoidCallback onBackUp;
+  final VoidCallback onLater;
+
+  @override
+  Widget build(BuildContext context) {
+    return GrungePanel(
+      title: 'Time for a backup',
+      tone: NeonTone.purple,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '$lastBackup. A backup keeps your beers and photos safe if this phone is lost or reset.',
+            style: const TextStyle(fontFamily: 'Special Elite', color: Color(0xFFF4E2BF), fontSize: 14, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: NeonButton(label: 'Back up now', glyph: NeonGlyph.download, filled: true, expand: true, onPressed: onBackUp)),
+              const SizedBox(width: 10),
+              TextButton(onPressed: onLater, child: const Text('Later')),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
