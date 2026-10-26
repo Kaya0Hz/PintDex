@@ -867,18 +867,22 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           height: y(_LabelLayout.backNotesPanel.height),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Notes banner (top 242, height 40) overlaps the panel (top 240):
-              // keep text below banner bottom (42 design px) + margin.
-              final notesPaddingTop = (constraints.maxHeight * (48.0 / 192.0)).clamp(14.0, 56.0);
+              // Write on the paper's rules. The image (stretched to fill) has
+              // them 129.6px apart in its 1024px height; the first one below
+              // the NOTES banner is at 349.5px.
+              const fontSize = 16.0;
+              final ruleGap = constraints.maxHeight * (129.6 / 1024);
+              final firstRule = constraints.maxHeight * (349.5 / 1024);
+              // Special Elite's baseline sits 70% down its line box; lift the
+              // letters 1.5px so they rest on the rule rather than through it.
+              final notesPaddingTop = firstRule - ruleGap * 0.703 - 1.5;
               return _BackPaperPanel(
                 backgroundAsset: 'assets/back-card/paper-background-lined1.png',
-                padding: EdgeInsets.fromLTRB(25, notesPaddingTop, 0, 5),
-                child: Padding(
-                  padding: EdgeInsets.zero,
-                  child: Text(
-                    _displayBackNotes(widget.beer.notes),
-                    style: textTheme.bodyMedium?.copyWith(fontFamily: 'Special Elite', color: const Color(0xFF1E120A), fontSize: 16, height: 1.4),
-                  ),
+                padding: EdgeInsets.fromLTRB(25, notesPaddingTop, 0, 0),
+                child: Text(
+                  _displayBackNotes(widget.beer.notes),
+                  strutStyle: StrutStyle(fontFamily: 'Special Elite', fontSize: fontSize, height: ruleGap / fontSize, forceStrutHeight: true),
+                  style: textTheme.bodyMedium?.copyWith(fontFamily: 'Special Elite', color: const Color(0xFF1E120A), fontSize: fontSize, height: ruleGap / fontSize),
                 ),
               );
             },
