@@ -211,6 +211,27 @@ void main() {
     });
   });
 
+  testWidgets('the back is only built while the card is turned', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: buildPintDexTheme(ThemePreset.rusticPub),
+      home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: true), frontOnly: false)))),
+    ));
+    await tester.pump();
+    final back = find.text('DRINK HISTORY (LAST 5)', skipOffstage: false);
+    expect(back, findsNothing);
+
+    await tester.tap(find.byType(BeerLabelCard));
+    await tester.pumpAndSettle();
+    expect(back, findsOneWidget);
+
+    await tester.tap(find.byType(BeerLabelCard));
+    await tester.pumpAndSettle();
+    expect(back, findsNothing);
+  });
+
   group('drink dates', () {
     Future<void> pumpCard(WidgetTester tester, List<DateTime> drinks, {bool back = false, AppSettings? settings, bool full = false}) async {
       tester.view.physicalSize = const Size(800, 1200);

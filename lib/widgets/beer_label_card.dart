@@ -223,7 +223,10 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                                 ),
                               ),
                             ),
-                            if (!widget.frontOnly)
+                            // The back is only built once the card turns: a shelf
+                            // full of hidden backs (50 score mugs each) made
+                            // scrolling slow.
+                            if (!widget.frontOnly && (_flipController.value > 0 || _flipController.isAnimating))
                               IgnorePointer(
                                 ignoring: !_showBack,
                                 child: Opacity(
