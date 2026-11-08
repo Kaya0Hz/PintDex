@@ -612,6 +612,13 @@ class _BeerHomePageState extends State<BeerHomePage> {
   List<BeerEntry> _sortedBeers(List<BeerEntry> beers) {
     final sorted = [...beers];
     switch (_sortMode) {
+      case BeerSortMode.newest:
+        // Most recently added first; same moment: by title, so the order holds.
+        sorted.sort((a, b) {
+          final byAdded = b.createdAt.compareTo(a.createdAt);
+          return byAdded != 0 ? byAdded : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        });
+        break;
       case BeerSortMode.title:
         sorted.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
         break;
@@ -1711,24 +1718,13 @@ class _HomeControlsSheetState extends State<_HomeControlsSheet> {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  _ModeChip<BeerSortMode>(
-                    label: BeerSortMode.title.label,
-                    value: BeerSortMode.title,
-                    groupValue: _sortMode,
-                    onSelected: (value) => setState(() => _sortMode = value),
-                  ),
-                  _ModeChip<BeerSortMode>(
-                    label: BeerSortMode.best.label,
-                    value: BeerSortMode.best,
-                    groupValue: _sortMode,
-                    onSelected: (value) => setState(() => _sortMode = value),
-                  ),
-                  _ModeChip<BeerSortMode>(
-                    label: BeerSortMode.oldest.label,
-                    value: BeerSortMode.oldest,
-                    groupValue: _sortMode,
-                    onSelected: (value) => setState(() => _sortMode = value),
-                  ),
+                  for (final mode in BeerSortMode.values)
+                    _ModeChip<BeerSortMode>(
+                      label: mode.label,
+                      value: mode,
+                      groupValue: _sortMode,
+                      onSelected: (value) => setState(() => _sortMode = value),
+                    ),
                 ],
               ),
               const SizedBox(height: 16),

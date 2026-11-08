@@ -49,7 +49,7 @@ void main() {
     expect(settings.homeShelfColumns, 1);
     expect(settings.customPurchaseLocations, ['Corner Store']);
     // Settings that did not exist yet get their defaults.
-    expect(settings.shelfSortMode, BeerSortMode.best);
+    expect(settings.shelfSortMode, BeerSortMode.newest);
   });
 
   test('the shelf sort is saved and loaded back', () async {
@@ -131,6 +131,6 @@ void main() {
 
   test('an unknown stored sort falls back to the default', () async {
     final settings = await loadFrom({'shelfSortMode': 'shuffle'});
-    expect(settings.shelfSortMode, BeerSortMode.best);
+    expect(settings.shelfSortMode, BeerSortMode.newest);
   });
 }

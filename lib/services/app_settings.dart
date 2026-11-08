@@ -8,7 +8,8 @@ import 'package:path_provider/path_provider.dart';
 
 const String appVersion = '1.0.0';
 
-enum BeerSortMode { title, best, oldest }
+/// Shelf order. [newest] (most recently added first) is the default.
+enum BeerSortMode { newest, best, title, oldest }
 
 /// "1 Oct 2026" or "Oct 1, 2026". Times follow the phone's 24-hour setting.
 enum DateStyle { dayFirst, monthFirst }
@@ -35,6 +36,7 @@ const List<String> currencySymbols = ['\$', '€', '£', '¥', 'kr'];
 extension BeerSortModeLabel on BeerSortMode {
   // The same words as the home screen's sort chips.
   String get label => switch (this) {
+        BeerSortMode.newest => 'Newest',
         BeerSortMode.title => 'A-Z',
         BeerSortMode.best => '10 to 1',
         BeerSortMode.oldest => 'Oldest',
@@ -88,7 +90,7 @@ class AppSettings extends ChangeNotifier {
   bool showFavoritesOnlyOnHome = false;
   bool showHomeTips = true;
   int homeShelfColumns = 2;
-  BeerSortMode shelfSortMode = BeerSortMode.best;
+  BeerSortMode shelfSortMode = BeerSortMode.newest;
   DateStyle dateStyle = DateStyle.dayFirst;
   String currencySymbol = currencySymbols.first;
   VolumeUnit volumeUnit = VolumeUnit.ml;
@@ -129,7 +131,7 @@ class AppSettings extends ChangeNotifier {
     showFavoritesOnlyOnHome = decoded['showFavoritesOnlyOnHome'] as bool? ?? false;
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
     homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
-    shelfSortMode = _enumFromStorage(BeerSortMode.values, decoded['shelfSortMode'], BeerSortMode.best);
+    shelfSortMode = _enumFromStorage(BeerSortMode.values, decoded['shelfSortMode'], BeerSortMode.newest);
     dateStyle = _enumFromStorage(DateStyle.values, decoded['dateStyle'], DateStyle.dayFirst);
     final storedCurrency = decoded['currencySymbol'];
     currencySymbol = currencySymbols.contains(storedCurrency) ? storedCurrency as String : currencySymbols.first;

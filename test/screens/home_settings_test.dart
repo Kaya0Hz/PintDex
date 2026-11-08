@@ -87,9 +87,23 @@ void main() {
     expect(shelfTitles(tester), ['Amber', 'Bock', 'Cherry']);
   });
 
-  testWidgets('the default sort is best first', (tester) async {
+  testWidgets('the default sort is newest first (most recently added)', (tester) async {
     await pumpHome(tester, AppSettings());
+    expect(shelfTitles(tester), ['Amber', 'Cherry', 'Bock']);
+  });
+
+  testWidgets('10 to 1 still sorts by rating', (tester) async {
+    await pumpHome(tester, AppSettings()..shelfSortMode = BeerSortMode.best);
     expect(shelfTitles(tester), ['Cherry', 'Amber', 'Bock']);
+  });
+
+  testWidgets('beers added at the same moment keep a steady order (by title)', (tester) async {
+    await pumpHome(tester, AppSettings(), beers: [
+      _beer('z', 'Zwickel', rating: 5, day: 4),
+      _beer('y', 'Altbier', rating: 5, day: 4),
+      _beer('x', 'Kolsch', rating: 5, day: 1),
+    ]);
+    expect(shelfTitles(tester), ['Altbier', 'Zwickel', 'Kolsch']);
   });
 
   testWidgets('changing settings while the shelf is open re-sorts and filters it', (tester) async {

@@ -80,11 +80,18 @@ class SettingsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       const _SubLabel('Sort'),
-                      _NeonSegments<BeerSortMode>(
-                        options: [for (final mode in [BeerSortMode.best, BeerSortMode.title, BeerSortMode.oldest]) (mode, mode.label)],
-                        selected: settings.shelfSortMode,
-                        onSelected: settings.setShelfSortMode,
-                      ),
+                      // Two rows of two: four in one row are cut off on a 360dp phone.
+                      for (final row in [
+                        [BeerSortMode.newest, BeerSortMode.best],
+                        [BeerSortMode.title, BeerSortMode.oldest],
+                      ]) ...[
+                        if (row.first != BeerSortMode.newest) const SizedBox(height: 10),
+                        _NeonSegments<BeerSortMode>(
+                          options: [for (final mode in row) (mode, mode.label)],
+                          selected: settings.shelfSortMode,
+                          onSelected: settings.setShelfSortMode,
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       _NeonSwitchTile(
                         title: 'Open on Favorites',

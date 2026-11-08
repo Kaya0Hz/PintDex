@@ -182,12 +182,16 @@ void main() {
 
   testWidgets('shelf sort and Open on Favorites change their settings', (tester) async {
     final settings = await _pumpSettings(tester);
-    expect(settings.shelfSortMode, BeerSortMode.best);
+    expect(settings.shelfSortMode, BeerSortMode.newest);
 
     await _tapVisible(tester, find.text('Oldest'));
     expect(settings.shelfSortMode, BeerSortMode.oldest);
     await _tapVisible(tester, find.text('A-Z'));
     expect(settings.shelfSortMode, BeerSortMode.title);
+    await _tapVisible(tester, find.text('10 to 1'));
+    expect(settings.shelfSortMode, BeerSortMode.best);
+    await _tapVisible(tester, find.text('Newest'));
+    expect(settings.shelfSortMode, BeerSortMode.newest);
 
     expect(settings.showFavoritesOnlyOnHome, isFalse);
     await _tapVisible(tester, find.text('Open on Favorites'));

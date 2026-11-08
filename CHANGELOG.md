@@ -5,7 +5,7 @@
 The first official release. Earlier 0.1.x builds were never used outside development; their history is in git.
 
 ### Added
-- A shelf of beer cards, one or two across, sorted 10 to 1, A-Z or oldest first (the choice is remembered). Each card shows the photo, type, ABV, IBU, brewery, last drink and three flavors on the front, and the five ratings, purchase info, notes and the last five drinks on the back
+- A shelf of beer cards, one or two across, newest first by default, or sorted 10 to 1, A-Z or oldest first (the choice is remembered). Each card shows the photo, type, ABV, IBU, brewery, last drink and three flavors on the front, and the five ratings, purchase info, notes and the last five drinks on the back
 - Pick up a card (Android): tapping it lifts it into a big copy over the darkened shelf, where a tap flips it; tap outside, swipe it down or go back to put it back. The Linux desktop flips cards in place
 - DRINK on a card or the beer page logs a drink now, with a light haptic buzz
 - Add/Edit beer: title, type, photo (framed by dragging and pinching), brewery, style, ABV, IBU, notes up to 70 characters, five ratings, up to three flavors, where it was bought (with saved places), purchase date and optional time, serving size and prices
