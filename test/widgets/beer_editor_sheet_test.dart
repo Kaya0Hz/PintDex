@@ -6,6 +6,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
@@ -599,6 +600,35 @@ void main() {
       // A tall photo fills the frame's width exactly, so it can't move sideways.
       expect(draft.imageOffsetX, 0);
       expect(draft.imageScale, 1);
+    });
+
+    testWidgets('the photo shows through the frame window, the same shape as on the card', (tester) async {
+      final path = await writePhoto(tester, const Size(300, 300));
+      await cachePhoto(tester, path);
+      await _openSheet(tester, initial: _existing.copyWith(imagePath: path));
+      await settleImage(tester);
+
+      final frame = tester.getRect(find.byKey(const ValueKey('photo-frame')));
+      final window = tester.getRect(find.byType(FramedPhoto));
+      // The frame art fills the tile, which has the card frame's 180:304 shape.
+      expect(frame.width / frame.height, closeTo(photoFrameWidth / photoFrameHeight, 0.01));
+      // The photo sits inside it, 20 units in on every side: 140:264, as on the card.
+      expect(window.left - frame.left, closeTo(frame.width * photoFrameInset / photoFrameWidth, 0.5));
+      expect(frame.right - window.right, closeTo(frame.width * photoFrameInset / photoFrameWidth, 0.5));
+      expect(window.top - frame.top, closeTo(frame.height * photoFrameInset / photoFrameHeight, 0.5));
+      expect(frame.bottom - window.bottom, closeTo(frame.height * photoFrameInset / photoFrameHeight, 0.5));
+      final editorShape = window.width / window.height;
+      expect(editorShape, closeTo(140 / 264, 0.01));
+
+      // The card's photo window has the same shape, so the framing matches.
+      // (A fresh tree: reusing the app would keep the editor sheet open.)
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: Center(child: SizedBox(width: 300, child: BeerLabelCard(beer: _existing.copyWith(imagePath: path))))),
+      ));
+      await tester.pump();
+      final card = tester.getRect(find.byType(FramedPhoto));
+      expect(card.width / card.height, closeTo(editorShape, 0.01));
     });
 
     testWidgets('a tap on the photo still offers to pick another one', (tester) async {

@@ -2,6 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+/// The card's photo frame, in card design units: the frame art fills a
+/// 180 x 304 box and the photo shows through its window, inset 20 on every
+/// side (140 x 264). The editor draws the same frame, so what is framed there
+/// is what the card shows.
+const double photoFrameWidth = 180;
+const double photoFrameHeight = 304;
+const double photoFrameInset = 20;
+const String photoFrameAsset = 'assets/cards/shared/rectangle-photoframev2.png';
+
 /// Smallest and largest zoom for a beer photo inside its frame.
 const double framedPhotoMinScale = 1.0;
 const double framedPhotoMaxScale = 3.0;

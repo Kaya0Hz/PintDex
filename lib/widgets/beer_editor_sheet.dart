@@ -423,28 +423,43 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                       children: [
                         SizedBox(
                           width: 118,
-                          child: AspectRatio(
-                            aspectRatio: 180 / 304,
-                            child: _ImagePickerTile(
-                              image: image,
-                              onTap: _pickImage,
-                              imageScale: _imageScale,
-                              imageOffsetX: _imageOffsetX,
-                              imageOffsetY: _imageOffsetY,
-                              onImageTransformChanged: (scale, offsetX, offsetY) {
-                                setState(() {
-                                  _imageScale = scale;
-                                  _imageOffsetX = offsetX;
-                                  _imageOffsetY = offsetY;
-                                });
-                              },
-                              onResetImageTransform: image == null
-                                  ? null
-                                  : () => setState(() {
-                                        _resetImageTransform();
-                                      }),
-                              onPreview: image == null ? null : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
-                            ),
+                          child: Column(
+                            children: [
+                              AspectRatio(
+                                aspectRatio: photoFrameWidth / photoFrameHeight,
+                                child: _ImagePickerTile(
+                                  image: image,
+                                  onTap: _pickImage,
+                                  imageScale: _imageScale,
+                                  imageOffsetX: _imageOffsetX,
+                                  imageOffsetY: _imageOffsetY,
+                                  onImageTransformChanged: (scale, offsetX, offsetY) {
+                                    setState(() {
+                                      _imageScale = scale;
+                                      _imageOffsetX = offsetX;
+                                      _imageOffsetY = offsetY;
+                                    });
+                                  },
+                                  onResetImageTransform: image == null
+                                      ? null
+                                      : () => setState(() {
+                                            _resetImageTransform();
+                                          }),
+                                  onPreview: image == null ? null : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                                ),
+                              ),
+                              // Under the frame, not on the photo: the frame's
+                              // window is too narrow for it.
+                              if (image != null)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    'Drag / pinch to frame',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1350,123 +1365,110 @@ class _ImagePickerTile extends StatelessWidget {
       side: BorderSide(color: green.withValues(alpha: 0.7)),
     );
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: const Color(0xFF0C0C0C),
-          border: Border.all(color: purple, width: 2),
-          boxShadow: [BoxShadow(color: purple.withValues(alpha: 0.35), blurRadius: 14)],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xFF181818),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _edge),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: image == null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Image.asset('assets/beer-icon.png', width: 48, height: 48, fit: BoxFit.contain, cacheWidth: 150),
-                              const SizedBox(height: 8),
-                              Text(
-                                'ADD PHOTO',
-                                semanticsLabel: 'Add photo',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: green),
-                              ),
-                              const SizedBox(height: 4),
-                              const Text('Tap to capture', textAlign: TextAlign.center, style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted)),
-                            ],
-                          ),
+    final current = image;
+    if (current == null) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFF0C0C0C),
+            border: Border.all(color: purple, width: 2),
+            boxShadow: [BoxShadow(color: purple.withValues(alpha: 0.35), blurRadius: 14)],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF181818),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _edge),
+                ),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset('assets/beer-icon.png', width: 48, height: 48, fit: BoxFit.contain, cacheWidth: 150),
+                        const SizedBox(height: 8),
+                        Text(
+                          'ADD PHOTO',
+                          semanticsLabel: 'Add photo',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: green),
                         ),
-                      )
-                    : Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _AdjustableImagePreview(
-                            imagePath: image!.path,
-                            scale: imageScale,
-                            offsetX: imageOffsetX,
-                            offsetY: imageOffsetY,
-                            onChanged: onImageTransformChanged,
-                            onTap: onTap,
-                          ),
-                          const IgnorePointer(
-                            child: Image(
-                              image: AssetImage('assets/cards/shared/rectangle-photoframev2.png'),
-                              fit: BoxFit.fill,
-                            ),
-                          ),
-                          IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: 6,
-                            right: 6,
-                            child: Column(
-                              children: [
-                                IconButton(
-                                  tooltip: 'Preview image',
-                                  onPressed: onPreview,
-                                  style: overlayButton,
-                                  icon: const Icon(Icons.zoom_out_map_rounded, size: 16),
-                                ),
-                                const SizedBox(height: 6),
-                                IconButton(
-                                  tooltip: 'Reset image position',
-                                  onPressed: onResetImageTransform,
-                                  style: overlayButton,
-                                  icon: const Icon(Icons.center_focus_strong_rounded, size: 16),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // A hint only: drags starting on it still move the photo.
-                          const Positioned(
-                            left: 8,
-                            right: 8,
-                            bottom: 8,
-                            child: IgnorePointer(
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Drag / pinch to frame',
-                                      style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: Colors.white),
-                                    ),
-                                  ),
-                                  NeonIcon(NeonGlyph.edit, size: 16),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        const SizedBox(height: 4),
+                        const Text('Tap to capture', textAlign: TextAlign.center, style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted)),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
+      );
+    }
+
+    // Drawn like the card's photo frame: the frame art fills the tile and the
+    // photo shows through its window, so this is exactly the card's crop.
+    return InkWell(
+      onTap: onTap,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final insetX = constraints.maxWidth * photoFrameInset / photoFrameWidth;
+          final insetY = constraints.maxHeight * photoFrameInset / photoFrameHeight;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                key: const ValueKey('photo-window'),
+                left: insetX,
+                top: insetY,
+                right: insetX,
+                bottom: insetY,
+                child: ClipRRect(
+                  // The card rounds the photo 4 units of the 180-unit frame.
+                  borderRadius: BorderRadius.circular(constraints.maxWidth * 4 / photoFrameWidth),
+                  child: _AdjustableImagePreview(
+                    imagePath: current.path,
+                    scale: imageScale,
+                    offsetX: imageOffsetX,
+                    offsetY: imageOffsetY,
+                    onChanged: onImageTransformChanged,
+                    onTap: onTap,
+                  ),
+                ),
+              ),
+              const IgnorePointer(child: Image(key: ValueKey('photo-frame'), image: AssetImage(photoFrameAsset), fit: BoxFit.fill)),
+              Positioned(
+                top: insetY + 4,
+                right: insetX + 4,
+                child: Column(
+                  children: [
+                    IconButton(
+                      tooltip: 'Preview image',
+                      onPressed: onPreview,
+                      style: overlayButton,
+                      icon: const Icon(Icons.zoom_out_map_rounded, size: 16),
+                    ),
+                    const SizedBox(height: 6),
+                    IconButton(
+                      tooltip: 'Reset image position',
+                      onPressed: onResetImageTransform,
+                      style: overlayButton,
+                      icon: const Icon(Icons.center_focus_strong_rounded, size: 16),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

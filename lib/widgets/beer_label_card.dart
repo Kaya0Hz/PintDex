@@ -18,9 +18,9 @@ class _LabelLayout {
   static const banner = _CardRect(left: -8, top: 10, width: 435, height: 108);
   static const bannerAngle = -0.05;
 
-  static const photoFrame = _CardRect(left: 20, top: 124, width: 180, height: 304);
+  static const photoFrame = _CardRect(left: 20, top: 124, width: photoFrameWidth, height: photoFrameHeight);
   static const photoAngle = 0.0;
-  static const photoInset = _CardInsets(left: 20, top: 20, right: 20, bottom: 20);
+  static const photoInset = _CardInsets(left: photoFrameInset, top: photoFrameInset, right: photoFrameInset, bottom: photoFrameInset);
   static const statsColumn = _CardRect(left: 198, top: 124, width: 168, height: 304);
   static const statRowGap = 1.0;
   static const flavorRow = _CardRect(left: 34, top: 436, width: 334, height: 100);
@@ -311,7 +311,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                           child: _PhotoContent(beer: widget.beer),
                         ),
                       ),
-                      const IgnorePointer(child: _DecorativeAssetLayer('assets/cards/shared/rectangle-photoframev2.png', cacheWidth: 400)),
+                      const IgnorePointer(child: _DecorativeAssetLayer(photoFrameAsset, cacheWidth: 400)),
                     ],
                   ),
                 ),
