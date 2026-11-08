@@ -1463,7 +1463,7 @@ class _BackHistoryRow extends StatelessWidget {
             );
         return Row(
           children: [
-            Image.asset('assets/back-card/beer-mug-purple-filled.png', width: iconHeight * 0.8, height: iconHeight, fit: BoxFit.contain, filterQuality: FilterQuality.high),
+            Image.asset('assets/back-card/beer-mug-purple-filled.png', width: iconHeight * 0.8, height: iconHeight, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100),
             const SizedBox(width: 5),
             Expanded(child: Text(formatDay(context, when, padDay: true).toUpperCase(), style: dateStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
             // A drink added with only a day has no time to show.

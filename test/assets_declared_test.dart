@@ -88,4 +88,35 @@ void main() {
       expect(_isDeclared(path, declared), isTrue, reason: path);
     }
   });
+
+  // Art drawn far smaller than its file made scrolling slow and the APK huge;
+  // tool/art/shrink_assets.py sizes it. These caps stop it creeping back.
+  test('no artwork is wider than it is ever drawn', () {
+    int pngWidth(File file) {
+      final bytes = file.readAsBytesSync();
+      return (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+    }
+
+    int capFor(String path) {
+      if (path.startsWith('assets/flavor-profiles/glow/')) return 400;
+      if (path.startsWith('assets/flavor-profiles/')) return 320;
+      if (path.startsWith('assets/back-card/')) return 1110;
+      if (path.startsWith('assets/cards/')) return 1305;
+      return 1400;
+    }
+
+    final pngs = <String>{};
+    for (final path in declared) {
+      if (path.endsWith('/')) {
+        pngs.addAll(Directory(path).listSync().whereType<File>().map((file) => file.path).where((file) => file.endsWith('.png')));
+      } else if (path.endsWith('.png')) {
+        pngs.add(path);
+      }
+    }
+    expect(pngs, contains('assets/flavor-profiles/hop.png'));
+    expect(pngs, contains('assets/ui/panel-fill.png'));
+    for (final path in pngs) {
+      expect(pngWidth(File(path)), lessThanOrEqualTo(capFor(path)), reason: '$path: run tool/art/shrink_assets.py');
+    }
+  });
 }
