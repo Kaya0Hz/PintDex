@@ -26,5 +26,6 @@ The first official release. Earlier 0.1.x builds were never used outside develop
 - Grunge neon look throughout, hop badge app icon, and F-Droid fastlane metadata
 
 ### Changed
+- Smoother scrolling and a smaller download: the artwork is sized to how it is drawn (the release APK went from 123 MB to 48 MB), and shelf cards no longer build their hidden back
 - Fonts are Special Elite (typewriter) and Black Ops One (stencil), both openly licensed and credited on the licenses page
 - No account, no ads, no tracking and no internet permission: beers, photos and settings stay in the app's private storage
