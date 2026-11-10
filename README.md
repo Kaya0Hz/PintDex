@@ -35,6 +35,18 @@ PintDex has no account, no ads, no tracking and no internet permission. Your bee
 
 Download the latest APK from the [Releases](https://github.com/Kaya0Hz/PintDex/releases) page and install it on your device.
 
+### Linux (Docker)
+
+You need Docker and an X11 or XWayland display. `xhost` lets the container open a window; the last line takes that permission back.
+
+```bash
+xhost +local:
+docker run --rm --init -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v pintdex-data:/data ghcr.io/kaya0hz/pintdex:latest
+xhost -local:
+```
+
+Your beers are kept in the `pintdex-data` volume. The container draws in software, so it can feel slower than a native app.
+
 ## Build from source
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) 3.27.4 (the version CI uses). Linux also needs the desktop toolchain (`clang`, `cmake`, `ninja` and the GTK 3 development files), and Android needs the Android SDK.
