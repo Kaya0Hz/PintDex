@@ -1,60 +1,64 @@
 # PintDex
 
-Local-only beer tracking app for Linux and Android.
+A private beer journal for Android and Linux. Snap the label, score the pour, and build a shelf of every beer you have tried. No account, no ads, no tracking: your beers stay on your device.
 
-## What it does
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_shelf.jpg" width="260" alt="The shelf of beer cards">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_card_front.jpg" width="260" alt="A beer card picked up to read it">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_stats.jpg" width="260" alt="The Stats page">
+</p>
 
-- Add beers with a label photo
-- Rate them on a 10-point scale
-- Track sweetness, bitterness, body, acidity, and overall
-- Log drinks, favorites, and drink history
-- Sort, search, and filter your list
-- Use list or grid views
-- View stats and export or import backups
-- Store everything locally on your device
+## Features
 
-## How to run
+- **A shelf of beer cards**, one or two across, newest first, or sorted by rating, name or oldest.
+- **Pick up a card** to read it, flip it for the scorecard, then swipe it back onto the shelf.
+- **Log every drink** with one tap, or add past drinks on any day.
+- **Add a beer** with a label photo you frame yourself, five ratings, up to three flavors, brewery, style, ABV, IBU, notes, where and when you bought it, and what it cost.
+- **Favorites, search and type filters.**
+- **Stats:** drinks over time, spending, your taste, top flavors, types, breweries, where you buy, and your top beers.
+- **Backups you control:** export every beer with its photos to a file, import it on a new phone, and get a gentle reminder when it's time. You can also export a CSV spreadsheet.
+- **Make it yours:** date style, currency, ml or oz, haptics, reduce motion, new beer defaults, saved places and more.
 
-You can use PintDex without installing Flutter — just grab the prebuilt release.
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_card_back.jpg" width="260" alt="The back of a beer card">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_edit_beer.jpg" width="260" alt="Editing a beer">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_settings.jpg" width="260" alt="Settings">
+</p>
 
-### Docker (Linux desktop)
+## Privacy
 
-```bash
-docker pull ghcr.io/Kaya0Hz/pintdex:latest
-docker run --rm -it -v pintdex-data:/data ghcr.io/Kaya0Hz/pintdex:latest
-```
+PintDex has no account, no ads, no tracking and no internet permission. Your beers, photos and settings are stored only in the app's private storage on your device, and backups go only where you save them.
 
-### Android APK
+## Install
+
+### Android
 
 Download the latest APK from the [Releases](https://github.com/Kaya0Hz/PintDex/releases) page and install it on your device.
 
-### Local development
+## Build from source
 
-From the project folder:
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.27.4 (the version CI uses). Linux also needs the desktop toolchain (`clang`, `cmake`, `ninja` and the GTK 3 development files), and Android needs the Android SDK.
 
 ```bash
 flutter pub get
 flutter run -d linux    # Linux desktop
-flutter run -d android  # Android device/emulator
+flutter run -d android  # Android device or emulator
+flutter test
 ```
 
-The Linux app stores beer data locally in your app support directory.
+## Releasing
 
-## Notes
-
-- You need Flutter installed and on your `PATH` for local development
-- On Linux, you also need the desktop build toolchain
-- Android requires the Android SDK and a device or emulator
-
-## Release process
-
-Tag a commit and push it to trigger the CI pipelines:
+Tag a commit and push the tag to trigger CI:
 
 ```bash
 git tag -a v1.0.0 -m "v1.0.0"
 git push origin v1.0.0
 ```
 
-This will:
-1. **Docker** — Build and publish a Linux desktop image to `ghcr.io/<owner>/pintdex`
-2. **Android** — Build release APK + AAB, upload them as artifacts, and create a **GitHub Release** with the binaries attached
+This builds the release APK and AAB, attaches them to a GitHub Release, and publishes the Linux Docker image.
+
+## Changelog and license
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
+PintDex is released under the [MIT License](LICENSE). It bundles the fonts [Black Ops One](assets/fonts/Black_Ops_One/OFL.txt) (SIL Open Font License 1.1) and [Special Elite](assets/fonts/Special_Elite/LICENSE.txt) (Apache License 2.0).
