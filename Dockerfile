@@ -58,7 +58,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -r pintdex && useradd -r -g pintdex -d /data -s /sbin/nologin pintdex
+# /data must belong to the app's user before VOLUME, or it stays root's and
+# the app cannot save anything.
+RUN groupadd -r pintdex && useradd -r -g pintdex -d /data -s /sbin/nologin pintdex \
+  && mkdir -p /data && chown pintdex:pintdex /data
 
 COPY --from=build --chown=pintdex:pintdex /app/build/linux/x64/release/bundle /app
 
