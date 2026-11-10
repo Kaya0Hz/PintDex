@@ -6,6 +6,7 @@ import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:beer_tracker/widgets/lightning_rule.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:flutter/material.dart';
 
@@ -84,7 +85,8 @@ class StatsContent extends StatelessWidget {
         final gap = const SizedBox(height: 14);
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+          // The bottom inset clears the dock on wide windows (0 on phones).
+          padding: EdgeInsets.fromLTRB(12, 8, 12, 24 + MediaQuery.paddingOf(context).bottom),
           children: [
             GrungePanel(
               title: 'Cellar pulse',
@@ -336,7 +338,7 @@ class _CounterTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                SizedBox(height: 6, child: Image.asset(lineAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 300)),
+                LightningRule(lineAsset, height: 6),
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,

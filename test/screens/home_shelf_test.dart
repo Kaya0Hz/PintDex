@@ -2,6 +2,7 @@ import 'package:beer_tracker/main.dart';
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,6 +83,33 @@ void main() {
     expect(cards[1].left - cards[0].right, closeTo(18, 0.5));
   });
 
+  group('home tips', () {
+    Future<void> pumpTips(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(384, 900) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        home: BeerHomePage(repository: BeerRepository(seedEntries: [_beer(0)]), settings: AppSettings()..lastSeenAppVersion = appVersion),
+      ));
+      await tester.pump();
+    }
+
+    testWidgets('Android tips match what the app does', variant: TargetPlatformVariant.only(TargetPlatform.android), (tester) async {
+      await pumpTips(tester);
+      expect(find.text('Tap a card to pick it up'), findsOneWidget);
+      expect(find.text('Add past drinks in Edit'), findsOneWidget);
+      expect(find.text('Back up from Settings'), findsOneWidget);
+      expect(find.textContaining('zoom'), findsNothing);
+    });
+
+    testWidgets('Linux says click and flip', variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
+      await pumpTips(tester);
+      expect(find.text('Click a card to flip it'), findsOneWidget);
+      expect(find.textContaining('zoom'), findsNothing);
+    });
+  });
+
   group('wide windows', () {
     Future<void> pumpHome(WidgetTester tester, {required double width}) async {
       tester.view.physicalSize = Size(width, 1400);
@@ -142,6 +170,25 @@ void main() {
       expect(rect.width, lessThanOrEqualTo(420));
       expect(rect.height, 88);
       expect(rect.center.dx, closeTo(800, 1));
+    });
+
+    testWidgets('cards show and respond beside the dock: no invisible wall', (tester) async {
+      await pumpHome(tester, width: 1600);
+      // A card runs down behind the dock's row...
+      final bottoms = [for (final element in find.byType(BeerCard).evaluate()) tester.getBottomLeft(find.byWidget(element.widget)).dy];
+      expect(bottoms.reduce((a, b) => a > b ? a : b), greaterThan(1400 - 88));
+      // ...and a tap beside the dock lands on it.
+      await tester.tapAt(const Offset(100, 1380));
+      await tester.pumpAndSettle();
+      expect(find.byType(PickedUpCardPage), findsOneWidget);
+    });
+
+    testWidgets('the last cards can scroll clear of the dock', (tester) async {
+      await pumpHome(tester, width: 1600);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -5000));
+      await tester.pumpAndSettle();
+      final bottoms = [for (final element in find.byType(BeerCard).evaluate()) tester.getBottomLeft(find.byWidget(element.widget)).dy];
+      expect(bottoms.reduce((a, b) => a > b ? a : b), lessThanOrEqualTo(1400 - 88));
     });
 
     testWidgets('on a phone the header and bar are as before', (tester) async {

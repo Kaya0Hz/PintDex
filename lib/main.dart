@@ -9,6 +9,7 @@ import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:beer_tracker/widgets/lightning_rule.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/utils/haptics.dart';
 import 'package:beer_tracker/utils/licenses.dart';
@@ -134,7 +135,17 @@ class _BeerHomePageState extends State<BeerHomePage> {
 
         final favoriteBeers = _sortedBeers(widget.repository.entries.where((beer) => beer.favorite).toList());
 
+        // On a wide window the bottom menu is a dock floating over the cards;
+        // on a phone it is a full-width bar with the shelf above it.
+        final wide = MediaQuery.sizeOf(context).width >= wideLayoutWidth;
+        final bottomBar = _BottomBar(
+          destination: _destination,
+          onSelect: (destination) => setState(() => _destination = destination),
+          onAddBeer: _openEditor,
+        );
+
         return Scaffold(
+          extendBody: wide,
           body: Container(
             decoration: BoxDecoration(
               image: DecorationImage(
@@ -145,6 +156,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
             ),
             child: SafeArea(
               top: false,
+              bottom: !wide,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
                 child: _buildDestinationBody(
@@ -160,20 +172,18 @@ class _BeerHomePageState extends State<BeerHomePage> {
               ),
             ),
           ),
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: ResizeImage(const AssetImage('assets/cement-grey-background-v1.png'), width: 1000),
-                fit: BoxFit.cover,
-                alignment: Alignment.bottomCenter,
-              ),
-            ),
-            child: _BottomBar(
-              destination: _destination,
-              onSelect: (destination) => setState(() => _destination = destination),
-              onAddBeer: _openEditor,
-            ),
-          ),
+          bottomNavigationBar: wide
+              ? bottomBar
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    image: DecorationImage(
+                      image: ResizeImage(const AssetImage('assets/cement-grey-background-v1.png'), width: 1000),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.bottomCenter,
+                    ),
+                  ),
+                  child: bottomBar,
+                ),
         );
       },
     );
@@ -386,7 +396,8 @@ class _BeerHomePageState extends State<BeerHomePage> {
         final gap = compact ? 8.0 : 18.0;
         final pickUp = _picksUpCards;
         return SliverPadding(
-          padding: EdgeInsets.fromLTRB(side, 0, side, 28),
+          // The bottom inset clears the dock on wide windows (0 on phones).
+          padding: EdgeInsets.fromLTRB(side, 0, side, 28 + MediaQuery.paddingOf(context).bottom),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate(
               (context, index) => BeerCard(
@@ -671,8 +682,8 @@ class _TipsStrip extends StatelessWidget {
       spacing: 10,
       runSpacing: 10,
       children: [
-        _TipChip(icon: Icons.touch_app_rounded, text: _picksUpCards ? 'Tap a card to pick it up' : 'Tap a card to flip it', color: scheme.tertiary),
-        _TipChip(icon: Icons.zoom_out_map_rounded, text: 'Tap photos to zoom', color: scheme.primary),
+        _TipChip(icon: Icons.touch_app_rounded, text: _picksUpCards ? 'Tap a card to pick it up' : 'Click a card to flip it', color: scheme.tertiary),
+        _TipChip(icon: Icons.history_rounded, text: 'Add past drinks in Edit', color: scheme.primary),
         _TipChip(icon: Icons.download_rounded, text: 'Back up from Settings', color: scheme.secondary),
       ],
     );
@@ -1000,10 +1011,7 @@ class _HeaderStatFrame extends StatelessWidget {
                     alignment: Alignment.center,
                     child: FractionallySizedBox(
                       widthFactor: 0.92,
-                      child: SizedBox(
-                        height: lineHeight,
-                        child: Image.asset(lineAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 300),
-                      ),
+                      child: LightningRule(lineAsset, height: lineHeight),
                     ),
                   ),
                   const SizedBox(height: 3),

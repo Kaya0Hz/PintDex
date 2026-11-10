@@ -59,8 +59,8 @@ MAX_WIDTH: dict[str, int] = {
     'assets/count-background-1-v1.png': 400,  # counter tiles, about 110 dp
     'assets/count-background-2-v1.png': 400,
     'assets/count-background-3-v1.png': 400,
-    'assets/lightning-green.png': 420,
-    'assets/lightning-purple.png': 420,
+    # Not the lightning rules: tiny files, and drawn so thin and wide that
+    # shrinking them made the rule blurry.
     'assets/green-heart.png': 256,  # icons, up to about 40 dp
     'assets/star-purple.png': 256,
     'assets/tracked-green.png': 256,

@@ -157,7 +157,7 @@ class SettingsPage extends StatelessWidget {
                       const NeonDivider(margin: EdgeInsets.symmetric(vertical: 4)),
                       _NeonSwitchTile(
                         title: 'Show home tips',
-                        subtitle: 'Card, zoom, and backup hints on the home screen',
+                        subtitle: 'Card, drink, and backup hints on the home screen',
                         value: settings.showHomeTips,
                         onChanged: settings.setShowHomeTips,
                       ),
