@@ -50,6 +50,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libatk1.0-0 \
     libasound2t64 \
     liblzma5 \
+    libgl1 \
+    libegl1 \
+    libgles2 \
+    libglx-mesa0 \
+    libegl-mesa0 \
+    libgl1-mesa-dri \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -r pintdex && useradd -r -g pintdex -d /data -s /sbin/nologin pintdex
@@ -57,6 +63,9 @@ RUN groupadd -r pintdex && useradd -r -g pintdex -d /data -s /sbin/nologin pintd
 COPY --from=build --chown=pintdex:pintdex /app/build/linux/x64/release/bundle /app
 
 ENV HOME=/data
+# Flutter draws with OpenGL; a container has no GPU unless one is passed in,
+# so render in software.
+ENV LIBGL_ALWAYS_SOFTWARE=1
 
 VOLUME /data
 
