@@ -8,6 +8,9 @@ import 'package:path_provider/path_provider.dart';
 
 const String appVersion = '1.0.0';
 
+/// From this window width the app lays out for a desktop: a wall of cards.
+const double wideLayoutWidth = 980;
+
 /// Shelf order. [newest] (most recently added first) is the default.
 enum BeerSortMode { newest, best, title, oldest }
 

@@ -26,6 +26,7 @@ The first official release. Earlier 0.1.x builds were never used outside develop
 - Grunge neon look throughout, hop badge app icon, and F-Droid fastlane metadata
 
 ### Changed
+- Wide windows (the Linux desktop) are a full wall of cards, 3 to 5 across to suit the window, with the header and bottom menu centered at their natural shape instead of stretched. The old side panel is gone
 - Add/Edit beer draws the photo inside the card's own frame: the photo shows through the frame's window at the card's exact shape, so what you frame there is what the card shows. The "Drag / pinch to frame" hint sits under the frame instead of on the photo
 - Smoother scrolling and a smaller download: the artwork is sized to how it is drawn (the release APK went from 123 MB to 48 MB), and shelf cards no longer build their hidden back
 - Fonts are Special Elite (typewriter) and Black Ops One (stencil), both openly licensed and credited on the licenses page

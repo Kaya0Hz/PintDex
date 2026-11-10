@@ -23,8 +23,9 @@ Future<AppSettings> _pumpSettings(
   BeerRepository? repository,
   ThemePreset preset = ThemePreset.rusticPub,
   double height = 915,
+  double width = 412,
 }) async {
-  tester.view.physicalSize = Size(412, height) * 2;
+  tester.view.physicalSize = Size(width, height) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   final appSettings = settings ?? (AppSettings()..themePreset = preset);
@@ -355,6 +356,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Cards across shows on a phone, not on a wide window', (tester) async {
+    const label = 'Cards across, when the screen is wide enough';
+    await _pumpSettings(tester);
+    expect(find.text(label), findsOneWidget);
+
+    await _pumpSettings(tester, width: 1280);
+    expect(find.text(label), findsNothing);
+    expect(find.text('Newest'), findsOneWidget);
+  });
 
   testWidgets('has no theme picker', (tester) async {
     // Tall enough to build every section at once.

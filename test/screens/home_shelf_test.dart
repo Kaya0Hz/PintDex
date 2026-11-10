@@ -81,4 +81,75 @@ void main() {
     expect(cards[0].left, closeTo(25, 0.5));
     expect(cards[1].left - cards[0].right, closeTo(18, 0.5));
   });
+
+  group('wide windows', () {
+    Future<void> pumpHome(WidgetTester tester, {required double width}) async {
+      tester.view.physicalSize = Size(width, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = AppSettings()
+        ..lastSeenAppVersion = appVersion
+        ..showHomeTips = false;
+      await tester.pumpWidget(MaterialApp(
+        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        home: BeerHomePage(repository: BeerRepository(seedEntries: [for (var i = 0; i < 12; i++) _beer(i)]), settings: settings),
+      ));
+      await tester.pump();
+    }
+
+    Finder asset(String path) => find.byWidgetPredicate((widget) {
+          if (widget is! Image || widget.image is! ResizeImage) return false;
+          final provider = (widget.image as ResizeImage).imageProvider;
+          return provider is AssetImage && provider.assetName == path;
+        });
+    const header = 'assets/top-title-background-v1.png';
+    const bar = 'assets/bottom-section-background-v1.png';
+    // The header art is drawn at 1.05x inside its clip.
+    const headerZoom = 1.05;
+
+    int cardsInFirstRow(WidgetTester tester) {
+      final tops = [for (final element in find.byType(BeerCard).evaluate()) tester.getTopLeft(find.byWidget(element.widget)).dy];
+      return tops.where((top) => (top - tops.first).abs() < 1).length;
+    }
+
+    for (final (width, columns) in [(980.0, 3), (1280.0, 4), (1600.0, 5), (2400.0, 5)]) {
+      testWidgets('$columns cards across at ${width.toInt()} wide', (tester) async {
+        await pumpHome(tester, width: width);
+        expect(cardsInFirstRow(tester), columns);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the cards fill the window: no side panel', (tester) async {
+      await pumpHome(tester, width: 1600);
+      final rights = [for (final element in find.byType(BeerCard).evaluate()) tester.getTopRight(find.byWidget(element.widget)).dx];
+      expect(rights.reduce((a, b) => a > b ? a : b), greaterThan(1550));
+      expect(find.text('Most drunk'), findsNothing);
+      expect(find.textContaining('Desktop shelf mode'), findsNothing);
+    });
+
+    testWidgets('the header is a centered banner, not stretched', (tester) async {
+      await pumpHome(tester, width: 1600);
+      final rect = tester.getRect(asset(header));
+      expect(rect.width / headerZoom, closeTo(600, 1));
+      expect(rect.height / headerZoom, closeTo(200, 1));
+      expect(rect.center.dx, closeTo(800, 1));
+    });
+
+    testWidgets('the bottom bar is a centered dock, not stretched', (tester) async {
+      await pumpHome(tester, width: 1600);
+      final rect = tester.getRect(asset(bar));
+      expect(rect.width, lessThanOrEqualTo(420));
+      expect(rect.height, 88);
+      expect(rect.center.dx, closeTo(800, 1));
+    });
+
+    testWidgets('on a phone the header and bar are as before', (tester) async {
+      await pumpHome(tester, width: 384);
+      final headerRect = tester.getRect(asset(header));
+      expect(headerRect.width / headerZoom, closeTo(374, 1));
+      expect(headerRect.height / headerZoom, closeTo(125, 1));
+      expect(tester.getRect(asset(bar)).width, closeTo(382, 1));
+    });
+  });
 }

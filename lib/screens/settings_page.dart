@@ -72,13 +72,16 @@ class SettingsPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _SubLabel('Cards across, when the screen is wide enough'),
-                      _NeonSegments<int>(
-                        options: const [(1, '1 card'), (2, '2 cards')],
-                        selected: settings.homeShelfColumns,
-                        onSelected: settings.setHomeShelfColumns,
-                      ),
-                      const SizedBox(height: 16),
+                      // Wide windows fit as many cards as look good instead.
+                      if (MediaQuery.sizeOf(context).width < wideLayoutWidth) ...[
+                        const _SubLabel('Cards across, when the screen is wide enough'),
+                        _NeonSegments<int>(
+                          options: const [(1, '1 card'), (2, '2 cards')],
+                          selected: settings.homeShelfColumns,
+                          onSelected: settings.setHomeShelfColumns,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       const _SubLabel('Sort'),
                       // Two rows of two: four in one row are cut off on a 360dp phone.
                       for (final row in [
