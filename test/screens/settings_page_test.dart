@@ -357,6 +357,18 @@ void main() {
     });
   }
 
+  testWidgets('on a wide window the page is centered, not stretched', (tester) async {
+    await _pumpSettings(tester, width: 1600);
+    final panel = tester.getRect(find.byType(GrungePanel).first);
+    expect(panel.width, closeTo(640, 1));
+    expect(panel.center.dx, closeTo(800, 1));
+  });
+
+  testWidgets('on a phone the page still fills the width', (tester) async {
+    await _pumpSettings(tester);
+    expect(tester.getRect(find.byType(GrungePanel).first).width, closeTo(412 - 28, 1));
+  });
+
   testWidgets('Cards across shows on a phone, not on a wide window', (tester) async {
     const label = 'Cards across, when the screen is wide enough';
     await _pumpSettings(tester);

@@ -4,6 +4,7 @@ import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/services/shelf_stats.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
+import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/lightning_rule.dart';
@@ -86,7 +87,7 @@ class StatsContent extends StatelessWidget {
 
         return ListView(
           // The bottom inset clears the dock on wide windows (0 on phones).
-          padding: EdgeInsets.fromLTRB(12, 8, 12, 24 + MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(readingPageInset(context, 12), 8, readingPageInset(context, 12), 24 + MediaQuery.paddingOf(context).bottom),
           children: [
             GrungePanel(
               title: 'Cellar pulse',
@@ -200,45 +201,51 @@ class _AtAGlanceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _CounterTile(
-                  backgroundAsset: 'assets/count-background-1-v1.png',
-                  icon: const _AssetIcon('assets/tracked-green.png', size: 30),
-                  label: 'Beers',
-                  tone: NeonTone.purple,
-                  value: beers.length.toString(),
-                ),
+          // The tile art is tall and narrow: keep it that shape on wide windows.
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _CounterTile(
+                      backgroundAsset: 'assets/count-background-1-v1.png',
+                      icon: const _AssetIcon('assets/tracked-green.png', size: 30),
+                      label: 'Beers',
+                      tone: NeonTone.purple,
+                      value: beers.length.toString(),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CounterTile(
+                      backgroundAsset: 'assets/count-background-2-v1.png',
+                      icon: const _AssetIcon('assets/star-purple.png', size: 30),
+                      label: 'Drinks',
+                      tone: NeonTone.green,
+                      value: drinks.toString(),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CounterTile(
+                      backgroundAsset: 'assets/count-background-3-v1.png',
+                      icon: const _AssetIcon('assets/green-heart.png', size: 30),
+                      label: 'Favorites',
+                      tone: NeonTone.purple,
+                      value: favorites.toString(),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CounterTile(
+                      backgroundAsset: 'assets/count-background-2-v1.png',
+                      icon: const NeonIcon(NeonGlyph.trophy, tone: NeonTone.purple, size: 30),
+                      label: 'Avg /10',
+                      tone: NeonTone.green,
+                      value: beers.isEmpty ? '0.0' : avgRating.toStringAsFixed(1),
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: _CounterTile(
-                  backgroundAsset: 'assets/count-background-2-v1.png',
-                  icon: const _AssetIcon('assets/star-purple.png', size: 30),
-                  label: 'Drinks',
-                  tone: NeonTone.green,
-                  value: drinks.toString(),
-                ),
-              ),
-              Expanded(
-                child: _CounterTile(
-                  backgroundAsset: 'assets/count-background-3-v1.png',
-                  icon: const _AssetIcon('assets/green-heart.png', size: 30),
-                  label: 'Favorites',
-                  tone: NeonTone.purple,
-                  value: favorites.toString(),
-                ),
-              ),
-              Expanded(
-                child: _CounterTile(
-                  backgroundAsset: 'assets/count-background-2-v1.png',
-                  icon: const NeonIcon(NeonGlyph.trophy, tone: NeonTone.purple, size: 30),
-                  label: 'Avg /10',
-                  tone: NeonTone.green,
-                  value: beers.isEmpty ? '0.0' : avgRating.toStringAsFixed(1),
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 16),
           Container(

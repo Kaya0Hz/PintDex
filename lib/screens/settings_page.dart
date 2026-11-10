@@ -1,6 +1,7 @@
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/backup_export.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
+import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
@@ -50,7 +51,7 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             body: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
+              padding: EdgeInsets.fromLTRB(readingPageInset(context, 14), 4, readingPageInset(context, 14), 28),
               children: [
                 _Section(
                   title: 'Taproom controls',

@@ -59,8 +59,8 @@ final List<BeerEntry> _seed = [
   _beer('c', 'Forest Sour', overall: 6, drinks: 2, favorite: true, brewery: 'Wild Yard'),
 ];
 
-Future<AppSettings> _pumpStats(WidgetTester tester, List<BeerEntry> beers, {AppSettings? settings, DateTime? now, double height = 915}) async {
-  tester.view.physicalSize = Size(412, height) * 2;
+Future<AppSettings> _pumpStats(WidgetTester tester, List<BeerEntry> beers, {AppSettings? settings, DateTime? now, double height = 915, double width = 412}) async {
+  tester.view.physicalSize = Size(width, height) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   final appSettings = settings ?? AppSettings();
@@ -293,6 +293,21 @@ void main() {
     expect(find.text('This month 0 · Last month 0'), findsOneWidget);
     expect(find.text('Add a few beers to see rankings.'), findsOneWidget);
     expect(find.text('Rate a few beers to see your taste.'), findsOneWidget);
+  });
+
+  testWidgets('on a wide window the page is centered and the tiles keep their shape', (tester) async {
+    await _pumpStats(tester, _seed, width: 1600);
+    final panel = tester.getRect(find.byType(GrungePanel).first);
+    expect(panel.width, closeTo(640, 1));
+    expect(panel.center.dx, closeTo(800, 1));
+    final tile = tester.getSize(find.ancestor(of: find.text('Beers'), matching: find.byType(Stack)).first);
+    expect(tile.width, lessThanOrEqualTo(105));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a phone the page still fills the width', (tester) async {
+    await _pumpStats(tester, _seed);
+    expect(tester.getRect(find.byType(GrungePanel).first).width, closeTo(412 - 24, 1));
   });
 
   testWidgets('long beer titles do not overflow', (tester) async {
