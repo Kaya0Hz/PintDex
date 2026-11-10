@@ -10,7 +10,6 @@ import 'dart:ui' as ui;
 
 import 'package:beer_tracker/main.dart';
 import 'package:beer_tracker/models/beer_entry.dart';
-import 'package:beer_tracker/screens/beer_detail_page.dart';
 import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/screens/stats_page.dart';
 import 'package:beer_tracker/services/app_settings.dart';
@@ -169,15 +168,6 @@ void main() {
       'editor-existing',
       (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
     );
-  });
-
-  testWidgets('detail', skip: skip != null, (tester) async {
-    await run(tester, 'detail', (r, s) => BeerDetailPage(repository: r, settings: s, beerId: _seed[0].id));
-  });
-
-  testWidgets('detail-full', skip: skip != null, (tester) async {
-    // Tall viewport so every section below the card is visible.
-    await run(tester, 'detail-full', (r, s) => BeerDetailPage(repository: r, settings: s, beerId: _seed[0].id), size: const Size(412, 3000));
   });
 
   testWidgets('kit', skip: skip != null, (tester) async {

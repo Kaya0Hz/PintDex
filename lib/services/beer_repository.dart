@@ -169,22 +169,6 @@ class BeerRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> removeDrink(String id, DateTime when) async {
-    final index = _entries.indexWhere((item) => item.id == id);
-    if (index == -1) {
-      return;
-    }
-    // Only one: drinks added with just a day share midnight on that day.
-    final history = [..._entries[index].drinkHistory];
-    if (!history.remove(when)) {
-      return;
-    }
-    final updated = _entries[index].copyWith(drinkHistory: history);
-    _entries[index] = updated;
-    await _persist();
-    notifyListeners();
-  }
-
   /// Writes a backup: every beer plus its photo, so a reinstall loses nothing.
   ///
   /// Format 2 adds `photos`: beer id -> {extension, data (base64)}. Format 1

@@ -26,7 +26,7 @@ Single package (not a monorepo). No state management library — uses `ChangeNot
 | `lib/services/beer_repository.dart` | CRUD, JSON persistence in app support dir, backup import/export |
 | `lib/services/app_settings.dart` | Settings JSON persistence + theme presets |
 | `lib/models/beer_entry.dart` | Data model with `toJson`/`fromJson`, legacy field migration |
-| `lib/screens/` | Home, detail, settings, stats pages |
+| `lib/screens/` | Settings and stats pages (home is in `lib/main.dart`) |
 | `lib/widgets/` | Editor sheet, bottle rating, image preview, feature log dialog |
 | `test/widget_test.dart` | Single smoke test |
 

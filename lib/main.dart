@@ -1,5 +1,4 @@
 import 'package:beer_tracker/models/beer_entry.dart';
-import 'package:beer_tracker/screens/beer_detail_page.dart';
 import 'package:beer_tracker/screens/settings_page.dart';
 import 'package:beer_tracker/screens/stats_page.dart';
 import 'package:beer_tracker/services/backup_export.dart';
@@ -404,7 +403,6 @@ class _BeerHomePageState extends State<BeerHomePage> {
                 key: ValueKey(beers[index].id),
                 beer: beers[index],
                 dense: dense || crossAxisCount == 1,
-                onTap: () => _openDetails(beers[index]),
                 onDrink: () => _drinkBeer(beers[index]),
                 onEdit: () => _openEditor(existing: beers[index]),
                 onToggleFavorite: () => widget.repository.toggleFavorite(beers[index].id),
@@ -564,12 +562,6 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
   }
 
-  Future<void> _openDetails(BeerEntry beer) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => BeerDetailPage(repository: widget.repository, settings: widget.settings, beerId: beer.id)),
-    );
-  }
-
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => SettingsPage(repository: widget.repository, settings: widget.settings)),
@@ -633,7 +625,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 }
 
 class BeerCard extends StatefulWidget {
-  const BeerCard({super.key, required this.beer, required this.dense, required this.onTap, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
+  const BeerCard({super.key, required this.beer, required this.dense, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
 
   /// Only one shelf (home, favorites or search) is built at a time, so the
   /// beer id alone keeps the tag unique.
@@ -641,7 +633,6 @@ class BeerCard extends StatefulWidget {
 
   final BeerEntry beer;
   final bool dense;
-  final VoidCallback onTap;
   final Future<void> Function() onDrink;
   final VoidCallback onEdit;
   final VoidCallback? onToggleFavorite;
@@ -659,7 +650,6 @@ class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin
       beer: widget.beer,
       frontOnly: false,
       compact: widget.dense,
-      onTap: widget.onTap,
       onPickUp: widget.onPickUp,
       onEdit: widget.onEdit,
       onDrink: widget.onDrink,

@@ -93,14 +93,4 @@ void main() {
     await repository.renamePurchaseLocation('Nowhere', 'Somewhere');
     expect(notified, 1);
   });
-
-  test('deleting one of two same-day drinks keeps the other', () async {
-    final day = DateTime(2025, 6, 1);
-    final repository = BeerRepository();
-    await repository.upsertBeer(draft: _draft(drinkHistory: [day, day]));
-
-    await repository.removeDrink(repository.entries.single.id, day);
-
-    expect(repository.entries.single.drinkHistory, [day]);
-  });
 }
