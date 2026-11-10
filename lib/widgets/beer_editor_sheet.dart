@@ -5,6 +5,7 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/formatting.dart';
+import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
@@ -451,12 +452,12 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                               // Under the frame, not on the photo: the frame's
                               // window is too narrow for it.
                               if (image != null)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 6),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
                                   child: Text(
-                                    'Drag / pinch to frame',
+                                    defaultTargetPlatform == TargetPlatform.android ? 'Drag / pinch to frame' : 'Drag / scroll to frame',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
+                                    style: const TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
                                   ),
                                 ),
                             ],
@@ -1310,7 +1311,7 @@ class _GuideTile extends StatelessWidget {
             semanticsLabel: title,
             style: const TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: _paper),
           ),
-          subtitle: const Text('Tap for quick meanings', style: TextStyle(fontFamily: _typewriter, fontSize: 12, color: _muted)),
+          subtitle: Text('$tapWordCapitalized for quick meanings', style: const TextStyle(fontFamily: _typewriter, fontSize: 12, color: _muted)),
           children: [
             ...items.map(
               (item) => Padding(
@@ -1402,7 +1403,11 @@ class _ImagePickerTile extends StatelessWidget {
                           style: TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: green),
                         ),
                         const SizedBox(height: 4),
-                        const Text('Tap to capture', textAlign: TextAlign.center, style: TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted)),
+                        Text(
+                          defaultTargetPlatform == TargetPlatform.android ? 'Tap to capture' : 'Click to choose',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
+                        ),
                       ],
                     ),
                   ),
@@ -1607,6 +1612,19 @@ class _AdjustableImagePreviewState extends State<_AdjustableImagePreview> {
     widget.onChanged(_scale, _alignment.dx, _alignment.dy);
   }
 
+  // A mouse has no pinch, so its wheel zooms. Registering claims the event,
+  // so the editor sheet doesn't scroll as well.
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+      final scroll = resolved as PointerScrollEvent;
+      final nextScale = clampFramedPhotoScale(_scale * math.exp(-scroll.scrollDelta.dy / 400));
+      if (nextScale == _scale) return;
+      setState(() => _scale = nextScale);
+      widget.onChanged(_scale, _alignment.dx, _alignment.dy);
+    });
+  }
+
   void _onScaleEnd(ScaleEndDetails details) {
     if (details.pointerCount > 0) return; // Fingers still down.
     _gestureActive = false;
@@ -1617,18 +1635,21 @@ class _AdjustableImagePreviewState extends State<_AdjustableImagePreview> {
 
   @override
   Widget build(BuildContext context) {
-    return RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      gestures: {
-        _EagerScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
-          _EagerScaleGestureRecognizer.new,
-          (recognizer) => recognizer
-            ..onStart = _onScaleStart
-            ..onUpdate = _onScaleUpdate
-            ..onEnd = _onScaleEnd,
-        ),
-      },
-      child: FramedPhoto(image: _provider, scale: _scale, alignX: _alignment.dx, alignY: _alignment.dy),
+    return Listener(
+      onPointerSignal: _onPointerSignal,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _EagerScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
+            _EagerScaleGestureRecognizer.new,
+            (recognizer) => recognizer
+              ..onStart = _onScaleStart
+              ..onUpdate = _onScaleUpdate
+              ..onEnd = _onScaleEnd,
+          ),
+        },
+        child: FramedPhoto(image: _provider, scale: _scale, alignX: _alignment.dx, alignY: _alignment.dy),
+      ),
     );
   }
 }

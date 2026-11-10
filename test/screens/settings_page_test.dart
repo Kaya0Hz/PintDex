@@ -346,7 +346,7 @@ void main() {
 
   for (final (platform, line) in [
     (TargetPlatform.android, 'Tap a card to pick it up and read it; tap it again to flip it.'),
-    (TargetPlatform.linux, 'Tap a card to flip it.'),
+    (TargetPlatform.linux, 'Click a card to flip it.'),
   ]) {
     testWidgets('release notes describe the card tap on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
       await _pumpSettings(tester);

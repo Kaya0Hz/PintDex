@@ -1,3 +1,4 @@
+import 'package:beer_tracker/utils/layout.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -11,7 +12,7 @@ Future<void> showFeatureLogDialog(BuildContext context, {required String version
       // Phones pick a card up; the desktop flips it in place (as on the shelf).
       final cardTap = defaultTargetPlatform == TargetPlatform.android
           ? 'Tap a card to pick it up and read it; tap it again to flip it.'
-          : 'Tap a card to flip it.';
+          : 'Click a card to flip it.';
       return AlertDialog(
         title: Text('Welcome to PintDex $version'),
         content: SingleChildScrollView(
@@ -26,7 +27,7 @@ Future<void> showFeatureLogDialog(BuildContext context, {required String version
               const SizedBox(height: 14),
               _LogLine(color: scheme.tertiary, text: 'Build a shelf of beer cards: photo, ratings and flavors on the front; scores, purchase info and drink history on the back.'),
               _LogLine(color: scheme.tertiary, text: cardTap),
-              _LogLine(color: scheme.tertiary, text: 'Tap DRINK to log a drink. In Edit beer, add past drinks, set the purchase date and time, or delete a beer.'),
+              _LogLine(color: scheme.tertiary, text: '$tapWordCapitalized DRINK to log a drink. In Edit beer, add past drinks, set the purchase date and time, or delete a beer.'),
               _LogLine(color: scheme.tertiary, text: 'Favorites, search, type filters and stats.'),
               _LogLine(color: scheme.tertiary, text: 'Back up and restore with photos, or export a spreadsheet (CSV).'),
               _LogLine(color: scheme.tertiary, text: 'Settings: sort, date style, currency, ml or oz, haptics, reduce motion, new beer defaults and saved places.'),

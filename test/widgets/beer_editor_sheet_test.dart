@@ -9,6 +9,7 @@ import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -487,6 +488,13 @@ void main() {
     });
   });
 
+  for (final (platform, hint) in [(TargetPlatform.android, 'Tap to capture'), (TargetPlatform.linux, 'Click to choose')]) {
+    testWidgets('the empty photo tile suits ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
+      await _openSheet(tester);
+      expect(find.text(hint), findsOneWidget);
+    });
+  }
+
   testWidgets('a new beer has no delete button', (tester) async {
     await _openSheet(tester);
 
@@ -630,6 +638,50 @@ void main() {
       final card = tester.getRect(find.byType(FramedPhoto));
       expect(card.width / card.height, closeTo(editorShape, 0.01));
     });
+
+    testWidgets('the mouse wheel zooms the photo and does not scroll the sheet', (tester) async {
+      final path = await writePhoto(tester, const Size(300, 300));
+      await cachePhoto(tester, path);
+      final repository = await _openSheet(tester, initial: _existing.copyWith(imagePath: path));
+      await settleImage(tester);
+      final photo = find.byType(FramedPhoto);
+      final scroll = tester.state<ScrollableState>(find.ancestor(of: photo, matching: find.byType(Scrollable)).first).position;
+      final scrolledBefore = scroll.pixels;
+
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      mouse.hover(tester.getCenter(photo));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -200)));
+      await tester.pumpAndSettle();
+      expect(scroll.pixels, scrolledBefore, reason: 'the wheel scrolled the sheet instead of zooming');
+
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      expect(repository.saves.single.draft.imageScale, greaterThan(1));
+    });
+
+    testWidgets('the mouse wheel cannot zoom past the limits', (tester) async {
+      final path = await writePhoto(tester, const Size(300, 300));
+      await cachePhoto(tester, path);
+      final repository = await _openSheet(tester, initial: _existing.copyWith(imagePath: path));
+      await settleImage(tester);
+
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      mouse.hover(tester.getCenter(find.byType(FramedPhoto)));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -5000)));
+      await tester.pumpAndSettle();
+
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      expect(repository.saves.single.draft.imageScale, framedPhotoMaxScale);
+    });
+
+    for (final (platform, hint) in [(TargetPlatform.android, 'Drag / pinch to frame'), (TargetPlatform.linux, 'Drag / scroll to frame')]) {
+      testWidgets('the framing hint suits ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
+        final path = await writePhoto(tester, const Size(300, 300));
+        await cachePhoto(tester, path);
+        await _openSheet(tester, initial: _existing.copyWith(imagePath: path));
+        await settleImage(tester);
+        expect(find.text(hint), findsOneWidget);
+      });
+    }
 
     testWidgets('a tap on the photo still offers to pick another one', (tester) async {
       final path = await writePhoto(tester, const Size(60, 400));

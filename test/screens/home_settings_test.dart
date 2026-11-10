@@ -196,6 +196,32 @@ void main() {
     });
   });
 
+  Finder bottomIcon(String path) => find.byWidgetPredicate((widget) {
+        if (widget is! Image || widget.image is! ResizeImage) return false;
+        final provider = (widget.image as ResizeImage).imageProvider;
+        return provider is AssetImage && provider.assetName == path;
+      });
+
+  testWidgets('on a wide window the search box is centered, not stretched', (tester) async {
+    await pumpHome(tester, AppSettings());
+    tester.view.physicalSize = const Size(1600, 1800);
+    tester.view.devicePixelRatio = 1;
+    await tester.pump();
+    await tester.tap(bottomIcon('assets/search-beer-icon-v2.png'));
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(TextField));
+    expect(box.width, closeTo(600, 1));
+    expect(box.center.dx, closeTo(800, 1));
+  });
+
+  testWidgets('Favorites describes its sort correctly', (tester) async {
+    await pumpHome(tester, AppSettings());
+    await tester.tap(bottomIcon('assets/purple-heart-icon-v1.png'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sorted the same way as your shelf.'), findsOneWidget);
+    expect(find.textContaining('shelf rating'), findsNothing);
+  });
+
   testWidgets('a sort picked in Filters is remembered', (tester) async {
     final settings = await pumpHome(tester, AppSettings());
 

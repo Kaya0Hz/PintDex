@@ -11,6 +11,7 @@ import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/lightning_rule.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/utils/haptics.dart';
+import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/utils/licenses.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/foundation.dart';
@@ -212,11 +213,11 @@ class _BeerHomePageState extends State<BeerHomePage> {
         return _buildCollectionPage(
           context,
           title: 'Favorites',
-          subtitle: favoriteBeers.isEmpty ? 'Mark beers with the favorite heart to keep them here.' : 'Sorted by your current shelf rating.',
+          subtitle: favoriteBeers.isEmpty ? 'Mark beers with the favorite heart to keep them here.' : 'Sorted the same way as your shelf.',
           beers: favoriteBeers,
-          emptyState: const _SimpleEmptyState(
+          emptyState: _SimpleEmptyState(
             title: 'No favorites yet',
-            subtitle: 'Tap the favorite heart on a label to pin it here.',
+            subtitle: '$tapWordCapitalized the favorite heart on a label to pin it here.',
           ),
         );
       case _HomeDestination.search:
@@ -315,50 +316,56 @@ class _BeerHomePageState extends State<BeerHomePage> {
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Search', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  decoration: const InputDecoration(
-                    hintText: 'Name, brewery, notes, location',
-                    prefixIcon: Icon(Icons.search_rounded),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
+          // Centered: a window-wide search box looks stretched.
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: readingPageMaxWidth),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _openControlsSheet,
-                        icon: const Icon(Icons.tune_rounded),
-                        label: const Text('Filters'),
+                    Text('Search', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _searchQuery = value),
+                      decoration: const InputDecoration(
+                        hintText: 'Name, brewery, notes, location',
+                        prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _searchQuery.isEmpty && _selectedTypes.isEmpty ? null : _clearFilters,
-                        icon: const Icon(Icons.clear_rounded),
-                        label: const Text('Clear'),
-                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openControlsSheet,
+                            icon: const Icon(Icons.tune_rounded),
+                            label: const Text('Filters'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _searchQuery.isEmpty && _selectedTypes.isEmpty ? null : _clearFilters,
+                            icon: const Icon(Icons.clear_rounded),
+                            label: const Text('Clear'),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (_selectedTypes.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [for (final type in _selectedTypes) Chip(label: Text(type.label))],
+                      ),
+                    ],
                   ],
                 ),
-                if (_selectedTypes.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [for (final type in _selectedTypes) Chip(label: Text(type.label))],
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),

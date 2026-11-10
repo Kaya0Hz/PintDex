@@ -144,7 +144,7 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       _NeonSwitchTile(
                         title: 'Haptic buzz',
-                        subtitle: 'A light buzz when you tap DRINK or pick up a card',
+                        subtitle: 'A light buzz when you $tapWord DRINK or pick up a card',
                         value: settings.haptics,
                         onChanged: settings.setHaptics,
                       ),
@@ -493,7 +493,7 @@ class _SavedPlaces extends StatelessWidget {
   Widget build(BuildContext context) {
     final places = settings.customPurchaseLocations;
     if (places.isEmpty) {
-      return Text('None yet. In Add beer, pick Bought at: Custom, type the place and tap Save.', style: _bodyStyle(color: _ink));
+      return Text('None yet. In Add beer, pick Bought at: Custom, type the place and $tapWord Save.', style: _bodyStyle(color: _ink));
     }
     return Column(
       children: [
@@ -651,7 +651,7 @@ class _SloganPickerRow extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         title: Text('"${heroSlogans[index]}"', style: _bodyStyle(color: _ink, size: 15)),
-        subtitle: Text('Tap to choose another', style: _bodyStyle(size: 13)),
+        subtitle: Text('$tapWordCapitalized to choose another', style: _bodyStyle(size: 13)),
         trailing: Icon(Icons.chevron_right_rounded, color: NeonTone.green.color),
         onTap: () async {
           final picked = await showDialog<int>(
