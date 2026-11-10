@@ -56,6 +56,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libglx-mesa0 \
     libegl-mesa0 \
     libgl1-mesa-dri \
+    libglib2.0-bin \
+    gsettings-desktop-schemas \
+    adwaita-icon-theme \
     && rm -rf /var/lib/apt/lists/*
 
 # /data must belong to the app's user before VOLUME, or it stays root's and
