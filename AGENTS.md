@@ -47,7 +47,7 @@ Update `CHANGELOG.md` when making user-facing changes (fixes, features, deprecat
 - NDK pinned to `28.2.13676358` in `android/app/build.gradle.kts` for plugin compat
 - `path` dependency must be `^1.9.0` — flutter_test pins path to exact 1.9.0
 - `flutter_lints` must be `^5.0.0` for Dart 3.6 compatibility
-- Release build uses **debug signing key** (`signingConfigs.debug`) — needs a real keystore before Play Store distribution
+- Release builds sign with the permanent key from `android/key.properties` (never committed), or the debug key if that file is absent. CI writes it from secrets via `tool/ci/write_signing_config.sh`, and tag builds fail without them
 - No network calls, no backend, no auth — everything stored as JSON + images in `getApplicationSupportDirectory()`
 - App uses `dart:io` — web target won't compile
 
