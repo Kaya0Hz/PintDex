@@ -4,6 +4,7 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -201,6 +202,24 @@ void main() {
       final note = List.filled(beerNotesMaxLength, 'a').join();
       await pumpBack(tester, note);
       expect(find.text(note), findsOneWidget);
+    });
+
+    testWidgets('short notes keep the full size', (tester) async {
+      await pumpBack(tester, 'Crisp.');
+      final text = tester.widget<Text>(find.text('Crisp.'));
+      expect(text.style!.fontSize, 16);
+      expect(text.maxLines, 4);
+    });
+
+    testWidgets('long notes shrink and stop on the last printed line', (tester) async {
+      // One long word per line at full size, whichever font the test has.
+      const note = 'Chocolate blueberry raspberry pineapple tangerine grapefruit espresso';
+      await pumpBack(tester, note);
+      final finder = find.text(note);
+      expect(tester.widget<Text>(finder).style!.fontSize, lessThan(16));
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      final lines = paragraph.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: note.length)).map((box) => box.top).toSet();
+      expect(lines.length, lessThanOrEqualTo(4));
     });
 
     testWidgets('shortens longer notes from old backups with an ellipsis', (tester) async {

@@ -862,21 +862,30 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
               // Write on the paper's rules. The image (stretched to fill) has
               // them 129.6px apart in its 1024px height; the first one below
               // the NOTES banner is at 349.5px.
-              const fontSize = 16.0;
+              const leftInset = 27.0;
+              const rightInset = 12.0;
               final ruleGap = constraints.maxHeight * (129.6 / 1024);
               final firstRule = constraints.maxHeight * (349.5 / 1024);
               // Special Elite's baseline sits 70% down its line box; lift the
               // letters 1.5px so they rest on the rule rather than through it.
               final notesPaddingTop = firstRule - ruleGap * 0.703 - 1.5;
+              final notes = _displayBackNotes(widget.beer.notes);
+              TextStyle? notesStyle(double size) => textTheme.bodyMedium?.copyWith(fontFamily: 'Special Elite', color: const Color(0xFF1E120A), fontSize: size, height: ruleGap / size);
+              StrutStyle notesStrut(double size) => StrutStyle(fontFamily: 'Special Elite', fontSize: size, height: ruleGap / size, forceStrutHeight: true);
+              final fontSize = _fitNotesFontSize(notes, constraints.maxWidth - leftInset - rightInset, notesStyle, notesStrut);
               return _BackPaperPanel(
                 backgroundAsset: 'assets/back-card/paper-background-lined1.png',
                 // Just right of the paper's red margin line, and wrapping
                 // before the paper's torn right edge.
-                padding: EdgeInsets.fromLTRB(27, notesPaddingTop, 12, 0),
+                padding: EdgeInsets.fromLTRB(leftInset, notesPaddingTop, rightInset, 0),
                 child: Text(
-                  _displayBackNotes(widget.beer.notes),
-                  strutStyle: StrutStyle(fontFamily: 'Special Elite', fontSize: fontSize, height: ruleGap / fontSize, forceStrutHeight: true),
-                  style: textTheme.bodyMedium?.copyWith(fontFamily: 'Special Elite', color: const Color(0xFF1E120A), fontSize: fontSize, height: ruleGap / fontSize),
+                  notes,
+                  maxLines: _notesMaxLines,
+                  overflow: TextOverflow.ellipsis,
+                  // The lines must match the paper's rules at any phone text size.
+                  textScaler: TextScaler.noScaling,
+                  strutStyle: notesStrut(fontSize),
+                  style: notesStyle(fontSize),
                 ),
               );
             },
@@ -1583,6 +1592,29 @@ String _displayDrinkTotal(BuildContext context, BeerEntry beer) {
     return formatMoney(context, beer.totalCost);
   }
   return formatMoney(context, single * beer.timesDrunk);
+}
+
+/// The notes paper has four printed lines to write on.
+const _notesMaxLines = 4;
+
+/// The largest size that fits [notes] on the paper's lines, so long notes
+/// shrink a little instead of running past the last line.
+double _fitNotesFontSize(String notes, double maxWidth, TextStyle? Function(double) style, StrutStyle Function(double) strut) {
+  const sizes = [16.0, 15.0, 14.0, 13.0];
+  for (final size in sizes) {
+    final painter = TextPainter(
+      text: TextSpan(text: notes, style: style(size)),
+      strutStyle: strut(size),
+      textDirection: TextDirection.ltr,
+      textScaler: TextScaler.noScaling,
+    )..layout(maxWidth: maxWidth);
+    final lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    if (lines <= _notesMaxLines) {
+      return size;
+    }
+  }
+  return sizes.last;
 }
 
 String _displayBackNotes(String notes) {
