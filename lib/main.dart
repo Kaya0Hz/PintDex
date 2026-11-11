@@ -309,10 +309,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
       if (!matchesType) return false;
       final query = _searchQuery.trim().toLowerCase();
       if (query.isEmpty) return true;
-      final haystack = [beer.title, beer.type.label, beer.brewery, beer.style, beer.notes, beer.purchaseLocation, beer.abv?.toStringAsFixed(1) ?? '', beer.pricePerUnit?.toStringAsFixed(2) ?? '', beer.totalCost?.toStringAsFixed(2) ?? '']
-          .join(' ')
-          .toLowerCase();
-      return haystack.contains(query);
+      return _searchText(beer).contains(query);
     }).toList());
 
     return CustomScrollView(
@@ -547,20 +544,23 @@ class _BeerHomePageState extends State<BeerHomePage> {
       return true;
     }
 
-    final haystack = [
-      beer.title,
-      beer.type.label,
-      beer.brewery,
-      beer.style,
-      beer.notes,
-      beer.purchaseLocation,
-      beer.abv?.toStringAsFixed(1) ?? '',
-      beer.pricePerUnit?.toStringAsFixed(2) ?? '',
-      beer.totalCost?.toStringAsFixed(2) ?? '',
-    ].join(' ').toLowerCase();
-
-    return haystack.contains(query);
+    return _searchText(beer).contains(query);
   }
+
+  /// Everything a search looks through, in lower case: the place's name, or
+  /// its kind (Pub, Brewery...) when no name was typed.
+  static String _searchText(BeerEntry beer) => [
+        beer.title,
+        beer.type.label,
+        beer.brewery,
+        beer.style,
+        beer.notes,
+        beer.purchaseLocation,
+        if (beer.purchaseLocationType != PurchaseLocationType.other) beer.purchaseLocationType.label,
+        beer.abv?.toStringAsFixed(1) ?? '',
+        beer.pricePerUnit?.toStringAsFixed(2) ?? '',
+        beer.totalCost?.toStringAsFixed(2) ?? '',
+      ].join(' ').toLowerCase();
 
   void _clearFilters() {
     setState(() {

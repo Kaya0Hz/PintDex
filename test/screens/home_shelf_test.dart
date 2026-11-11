@@ -175,6 +175,26 @@ void main() {
       expect(tag, findsNothing);
     });
 
+    testWidgets('search finds a beer by the kind of place it was bought at', (tester) async {
+      // Names that don't contain the words searched for.
+      final atPub = _beer(0).copyWith(title: 'Alpha', purchaseLocationType: PurchaseLocationType.pub);
+      final named = _beer(1).copyWith(title: 'Bravo', purchaseLocationType: PurchaseLocationType.other, purchaseLocation: 'Corner Store');
+      final unnamed = _beer(2).copyWith(title: 'Charlie', purchaseLocationType: PurchaseLocationType.other);
+      await pumpHome(tester, BeerRepository(seedEntries: [atPub, named, unnamed]), settings());
+      await tester.tap(find.byTooltip('Search'));
+      await settle(tester);
+
+      Future<List<String>> results(String query) async {
+        await tester.enterText(find.byType(TextField), query);
+        await settle(tester);
+        return [for (final card in tester.widgetList<BeerCard>(find.byType(BeerCard))) card.beer.title];
+      }
+
+      expect(await results('pub'), ['Alpha']);
+      expect(await results('corner'), ['Bravo']);
+      expect(await results('custom'), isEmpty, reason: 'the menu label for no place is not searchable');
+    });
+
     testWidgets('Clear filters also turns off Favorites only when it empties the shelf', (tester) async {
       final appSettings = settings()..showFavoritesOnlyOnHome = true;
       await pumpHome(tester, BeerRepository(seedEntries: [_beer(0)]), appSettings);

@@ -42,7 +42,12 @@ String beersToCsv(List<BeerEntry> beers) {
   return '﻿${rows.map((row) => row.map(_cell).join(',')).join('\r\n')}\r\n';
 }
 
-String _cell(String value) {
+/// Spreadsheets read a cell starting with one of these as a formula, so a
+/// note like "- crisp" would show as an error.
+const _formulaStarts = {'=', '+', '-', '@', '\t', '\r'};
+
+String _cell(String raw) {
+  final value = raw.isNotEmpty && _formulaStarts.contains(raw[0]) ? "'$raw" : raw;
   if (value.contains(RegExp(r'[",\r\n]'))) {
     return '"${value.replaceAll('"', '""')}"';
   }

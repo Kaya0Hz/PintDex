@@ -118,6 +118,17 @@ void main() {
       expect(lines(csv)[2].split(',')[13], '');
     });
 
+    test('text a spreadsheet would read as a formula gets a leading apostrophe', () {
+      final csv = beersToCsv([_beer('a', title: '=Hop, Skip', notes: '- crisp, dry')]);
+      final row = lines(csv)[1];
+      expect(row, startsWith('"\'=Hop, Skip",'));
+      expect(row, contains(',"\'- crisp, dry",'));
+      for (final start in ['+', '@']) {
+        expect(lines(beersToCsv([_beer('a', notes: '${start}1')]))[1], contains(",'${start}1,"));
+      }
+      expect(lines(beersToCsv([_beer('a', notes: 'fine - really')]))[1], contains(',fine - really,'));
+    });
+
     test('no beers is just the header', () {
       expect(lines(beersToCsv(const [])), hasLength(2));
     });
