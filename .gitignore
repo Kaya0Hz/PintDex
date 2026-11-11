@@ -18,8 +18,8 @@
 __pycache__/
 
 # Personal and scratch files: never commit these.
-# Screenshots and screen recordings (app screenshots for docs go through
-# test/visual/screen_capture_test.dart into a folder outside the repo).
+# Screenshots and screen recordings (the README's come from demo data, via
+# test/visual/store_screenshots_test.dart, into fastlane/metadata).
 screenshots/
 screenshot*.png
 Screenshot*.png
