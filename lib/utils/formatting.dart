@@ -56,6 +56,19 @@ String formatDateTime(BuildContext context, DateTime? value) {
 bool hasTimeOfDay(DateTime value) =>
     value.hour != 0 || value.minute != 0 || value.second != 0 || value.millisecond != 0 || value.microsecond != 0;
 
+final _plainNumber = RegExp(r'^(\d+([.,]\d*)?|[.,]\d+)$');
+
+/// A number typed into a field, with "." or "," as the decimal mark. Null
+/// when it is empty or not a plain, finite, non-negative number.
+double? parseNumberInput(String text) {
+  final trimmed = text.trim();
+  if (!_plainNumber.hasMatch(trimmed)) {
+    return null;
+  }
+  final value = double.tryParse(trimmed.replaceFirst(',', '.'));
+  return value != null && value.isFinite ? value : null;
+}
+
 String formatMoney(BuildContext context, double? value) {
   if (value == null) {
     return 'Not set';

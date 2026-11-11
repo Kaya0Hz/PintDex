@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/services/safe_file_writer.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -79,16 +80,28 @@ class AppSettings extends ChangeNotifier {
   List<String> customPurchaseLocations = [];
 
   Directory? _baseDirectory;
+  final SafeFileWriter _writer = SafeFileWriter();
 
+  /// Loads the saved settings. A damaged file just leaves the defaults: the
+  /// app must still open.
   Future<void> load() async {
+    try {
+      await _loadFromFile();
+    } on FormatException {
+      return;
+    } on TypeError {
+      return;
+    }
+  }
+
+  Future<void> _loadFromFile() async {
     _baseDirectory ??= await _resolveBaseDirectory();
     final file = File(p.join(_baseDirectory!.path, _fileName));
     if (!await file.exists()) {
       return;
     }
 
-    final raw = await file.readAsString();
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    final decoded = jsonDecode(utf8.decode(await file.readAsBytes())) as Map<String, dynamic>;
     showFavoritesOnlyOnHome = decoded['showFavoritesOnlyOnHome'] as bool? ?? false;
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
     homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
@@ -370,12 +383,15 @@ class AppSettings extends ChangeNotifier {
       };
 
   Future<void> _persist() async {
-    _baseDirectory ??= await _resolveBaseDirectory();
-    final file = File(p.join(_baseDirectory!.path, _fileName));
-    if (!await _baseDirectory!.exists()) {
-      await _baseDirectory!.create(recursive: true);
-    }
-    await file.writeAsString(jsonEncode(toJson()));
+    // Encoded now, in call order, so a slower earlier save can't win.
+    final contents = jsonEncode(toJson());
+    await _writer.enqueue(() async {
+      _baseDirectory ??= await _resolveBaseDirectory();
+      if (!await _baseDirectory!.exists()) {
+        await _baseDirectory!.create(recursive: true);
+      }
+      await SafeFileWriter.replace(File(p.join(_baseDirectory!.path, _fileName)), contents);
+    });
   }
 
   Future<Directory> _resolveBaseDirectory() async {

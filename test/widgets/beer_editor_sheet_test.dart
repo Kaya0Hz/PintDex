@@ -21,9 +21,11 @@ class _RecordingRepository extends BeerRepository {
 
   final List<({BeerEntry? existing, BeerDraft draft})> saves = [];
   final List<String> deletes = [];
+  Object? failSaveWith;
 
   @override
   Future<void> upsertBeer({BeerEntry? existing, required BeerDraft draft}) async {
+    if (failSaveWith != null) throw failSaveWith!;
     saves.add((existing: existing, draft: draft));
   }
 
@@ -159,6 +161,60 @@ void main() {
     final notes = tester.widget<TextField>(find.widgetWithText(TextField, 'Notes'));
     expect(notes.maxLength, beerNotesMaxLength);
     expect(beerNotesMaxLength, 70);
+  });
+
+  group('number fields', () {
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    final save = find.widgetWithText(NeonButton, 'SAVE BEER');
+
+    testWidgets('a comma works as the decimal mark', (tester) async {
+      final repository = await _openSheet(tester);
+      await tester.enterText(field('ABV'), '6,5');
+      await tester.enterText(field('Price per unit'), '2,50');
+      await tester.enterText(field('Total cost'), '12.99');
+      await _tapVisible(tester, save);
+      final draft = repository.saves.single.draft;
+      expect(draft.abv, 6.5);
+      expect(draft.pricePerUnit, 2.5);
+      expect(draft.totalCost, 12.99);
+    });
+
+    testWidgets('empty number fields save as blank', (tester) async {
+      final repository = await _openSheet(tester);
+      await _tapVisible(tester, save);
+      expect(repository.saves.single.draft.abv, isNull);
+      expect(find.text('Check these numbers'), findsNothing);
+    });
+
+    for (final bad in ['1e999', '-5', 'abc']) {
+      testWidgets('"$bad" is refused and names the field, and the form stays open', (tester) async {
+        final repository = await _openSheet(tester);
+        await tester.enterText(field('IBU'), bad);
+        await _tapVisible(tester, save);
+        expect(repository.saves, isEmpty);
+        expect(find.text('Check these numbers'), findsOneWidget);
+        expect(find.textContaining('IBU:'), findsOneWidget);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BeerEditorSheet), findsOneWidget);
+        expect(find.text('Saving...'.toUpperCase()), findsNothing);
+      });
+    }
+
+    testWidgets('a failed save says so and lets you try again', (tester) async {
+      final repository = await _openSheet(tester);
+      repository.failSaveWith = Exception('disk full');
+      await _tapVisible(tester, save);
+      expect(find.text('Could not save this beer'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BeerEditorSheet), findsOneWidget);
+
+      repository.failSaveWith = null;
+      await _tapVisible(tester, save);
+      expect(repository.saves, hasLength(1));
+      expect(find.byType(BeerEditorSheet), findsNothing);
+    });
   });
 
   testWidgets('the beer title stops at the limit the card can show', (tester) async {

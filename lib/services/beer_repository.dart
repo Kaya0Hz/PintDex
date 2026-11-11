@@ -5,11 +5,24 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/services/safe_file_writer.dart';
 import 'package:path_provider/path_provider.dart';
+
+/// The chosen file is not a usable PintDex backup; nothing was changed.
+class BackupFormatException implements Exception {
+  const BackupFormatException();
+
+  String get message => 'That file has no PintDex beers in it, so nothing was changed.';
+
+  @override
+  String toString() => message;
+}
 
 class BeerRepository extends ChangeNotifier {
   final List<BeerEntry> _entries = [];
+  final SafeFileWriter _writer = SafeFileWriter();
   Directory? _baseDirectory;
+  bool _damagedFileNoticePending = false;
 
   BeerRepository({Iterable<BeerEntry>? seedEntries}) {
     if (seedEntries != null) {
@@ -28,16 +41,38 @@ class BeerRepository extends ChangeNotifier {
       return;
     }
 
-    final raw = await file.readAsString();
-    final decoded = jsonDecode(raw) as List<dynamic>;
+    final List<BeerEntry> loaded;
+    try {
+      final decoded = jsonDecode(utf8.decode(await file.readAsBytes())) as List<dynamic>;
+      loaded = [for (final item in decoded) BeerEntry.fromJson(item as Map<String, dynamic>)];
+    } on FormatException {
+      await _setAsideDamagedFile(file);
+      return;
+    } on TypeError {
+      await _setAsideDamagedFile(file);
+      return;
+    }
     _entries
       ..clear()
-      ..addAll(
-        decoded.map(
-          (item) => BeerEntry.fromJson(item as Map<String, dynamic>),
-        ),
-      );
+      ..addAll(loaded);
     notifyListeners();
+  }
+
+  /// Keeps an unreadable beers file under another name, so the app can still
+  /// open and later saves never overwrite it.
+  Future<void> _setAsideDamagedFile(File file) async {
+    await file.rename(p.join(file.parent.path, 'beers.damaged-${_createId()}.json'));
+    _entries.clear();
+    _damagedFileNoticePending = true;
+    notifyListeners();
+  }
+
+  /// True once after [load] found the beers file damaged, so the home screen
+  /// can say why the shelf is empty.
+  bool takeDamagedFileNotice() {
+    final pending = _damagedFileNoticePending;
+    _damagedFileNoticePending = false;
+    return pending;
   }
 
   Future<void> upsertBeer({BeerEntry? existing, required BeerDraft draft}) async {
@@ -76,14 +111,28 @@ class BeerRepository extends ChangeNotifier {
       createdAt: existing?.createdAt ?? DateTime.now(),
     );
 
+    final previous = [..._entries];
     if (existing != null) {
       _entries.removeWhere((item) => item.id == existing.id);
     }
 
     _entries.add(entry);
     _entries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await _persist();
+    try {
+      await _persist();
+    } catch (_) {
+      _entries
+        ..clear()
+        ..addAll(previous);
+      if (draft.image != null) {
+        await _deleteOwnedPhoto(entry.imagePath);
+      }
+      rethrow;
+    }
     notifyListeners();
+    if (existing != null && existing.imagePath != entry.imagePath) {
+      await _deleteOwnedPhoto(existing.imagePath);
+    }
   }
 
   /// Removes a beer and its drinks. Its photo goes too when the app owns the
@@ -152,8 +201,9 @@ class BeerRepository extends ChangeNotifier {
     }
     final updated = _entries[index].copyWith(favorite: !_entries[index].favorite);
     _entries[index] = updated;
-    await _persist();
+    // Show it right away: a tap shouldn't wait for the disk.
     notifyListeners();
+    await _persist();
   }
 
   Future<void> recordDrink(String id, {DateTime? when}) async {
@@ -165,8 +215,9 @@ class BeerRepository extends ChangeNotifier {
       drinkHistory: [..._entries[index].drinkHistory, when ?? DateTime.now()]..sort(),
     );
     _entries[index] = updated;
-    await _persist();
+    // Show it right away: a tap shouldn't wait for the disk.
     notifyListeners();
+    await _persist();
   }
 
   /// Writes a backup: every beer plus its photo, so a reinstall loses nothing.
@@ -194,35 +245,64 @@ class BeerRepository extends ChangeNotifier {
   }
 
   Future<int> importBackup(String path) async {
-    final raw = await File(path).readAsString();
-    final decoded = jsonDecode(raw);
-
-    final List<dynamic> beersJson = decoded is Map<String, dynamic>
-        ? (decoded['beers'] as List<dynamic>? ?? const [])
-        : decoded is List<dynamic>
-            ? decoded
-            : const [];
-    final photos = decoded is Map<String, dynamic> && decoded['photos'] is Map<String, dynamic>
-        ? decoded['photos'] as Map<String, dynamic>
-        : const <String, dynamic>{};
-
+    final backup = _parseBackup(await File(path).readAsBytes());
+    final previous = [..._entries];
+    final restoredPaths = <String>[];
     final imported = <BeerEntry>[];
-    for (final item in beersJson) {
-      var beer = BeerEntry.fromJson(item as Map<String, dynamic>);
-      final restored = await _restorePhoto(photos[beer.id]);
-      if (restored != null) {
-        beer = beer.copyWith(imagePath: restored);
+    try {
+      for (var beer in backup.beers) {
+        final restored = await _restorePhoto(backup.photos[beer.id]);
+        if (restored != null) {
+          restoredPaths.add(restored);
+          beer = beer.copyWith(imagePath: restored);
+        }
+        imported.add(beer);
       }
-      imported.add(beer);
-    }
-    imported.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      imported.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    _entries
-      ..clear()
-      ..addAll(imported);
-    await _persist();
+      _entries
+        ..clear()
+        ..addAll(imported);
+      await _persist();
+    } catch (_) {
+      _entries
+        ..clear()
+        ..addAll(previous);
+      for (final restored in restoredPaths) {
+        await _deleteOwnedPhoto(restored);
+      }
+      rethrow;
+    }
     notifyListeners();
+    for (final beer in previous) {
+      await _deleteOwnedPhoto(beer.imagePath);
+    }
     return imported.length;
+  }
+
+  /// Reads a backup without touching the shelf. Throws
+  /// [BackupFormatException] for anything that holds no valid beers.
+  static ({List<BeerEntry> beers, Map<String, dynamic> photos}) _parseBackup(List<int> bytes) {
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes));
+      final list = decoded is Map<String, dynamic> ? decoded['beers'] : decoded;
+      if (list is! List<dynamic> || list.isEmpty) {
+        throw const BackupFormatException();
+      }
+      final beers = [for (final item in list) BeerEntry.fromJson(item as Map<String, dynamic>)];
+      // A value JSON cannot hold (a hand-edited 1e999) would break every save.
+      jsonEncode(beers.map((beer) => beer.toJson()).toList());
+      final photos = decoded is Map<String, dynamic> && decoded['photos'] is Map<String, dynamic>
+          ? decoded['photos'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      return (beers: beers, photos: photos);
+    } on FormatException {
+      throw const BackupFormatException();
+    } on TypeError {
+      throw const BackupFormatException();
+    } on JsonUnsupportedObjectError {
+      throw const BackupFormatException();
+    }
   }
 
   Future<String?> _importImage(XFile file) async {
@@ -272,12 +352,15 @@ class BeerRepository extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    final base = _baseDirectory ??= await _resolveBaseDirectory();
-    final file = File(p.join(base.path, 'beers.json'));
-    if (!await base.exists()) {
-      await base.create(recursive: true);
-    }
-    await file.writeAsString(jsonEncode(_entries.map((item) => item.toJson()).toList()));
+    // Encoded now, in call order, so a slower earlier save can't win.
+    final contents = jsonEncode(_entries.map((item) => item.toJson()).toList());
+    await _writer.enqueue(() async {
+      final base = _baseDirectory ??= await _resolveBaseDirectory();
+      if (!await base.exists()) {
+        await base.create(recursive: true);
+      }
+      await SafeFileWriter.replace(File(p.join(base.path, 'beers.json')), contents);
+    });
   }
 
   Future<Directory> _resolveBaseDirectory() async {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:beer_tracker/main.dart';
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
@@ -5,6 +7,7 @@ import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BeerEntry _beer(int i) {
@@ -95,6 +98,35 @@ void main() {
       expect(node.hasFlag(SemanticsFlag.isSelected), label == 'Shelf', reason: label);
     }
     semantics.dispose();
+  });
+
+  testWidgets('a damaged save file explains the empty shelf, once', (tester) async {
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final dir = (await tester.runAsync(() => Directory.systemTemp.createTemp('pintdex_home')))!;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => dir.path);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      dir.deleteSync(recursive: true);
+    });
+    final repository = BeerRepository();
+    await tester.runAsync(() async {
+      await File('${dir.path}/beers.json').writeAsString('[{"id":"a","ti');
+      await repository.load();
+    });
+    final settings = AppSettings()
+      ..lastSeenAppVersion = appVersion
+      ..showHomeTips = false;
+    await tester.pumpWidget(MaterialApp(theme: buildPintDexTheme(), home: BeerHomePage(repository: repository, settings: settings)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Saved beers could not be read'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Saved beers could not be read'), findsNothing);
+    expect(repository.takeDamagedFileNotice(), isFalse);
   });
 
   group('home tips', () {

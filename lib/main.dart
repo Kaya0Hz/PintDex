@@ -101,7 +101,10 @@ class _BeerHomePageState extends State<BeerHomePage> {
     _searchController = TextEditingController();
     _selectedTypes = <BeerType>{};
     _searchQuery = '';
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showFeatureLogIfNeeded());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _showDamagedFileNoticeIfNeeded();
+      await _showFeatureLogIfNeeded();
+    });
   }
 
   @override
@@ -571,6 +574,21 @@ class _BeerHomePageState extends State<BeerHomePage> {
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => SettingsPage(repository: widget.repository, settings: widget.settings)),
+    );
+  }
+
+  /// Says why the shelf is empty if the saved beers could not be read.
+  Future<void> _showDamagedFileNoticeIfNeeded() async {
+    if (!mounted || !widget.repository.takeDamagedFileNotice()) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Saved beers could not be read'),
+        content: const Text('The file holding your beers was damaged, so the shelf is empty. The damaged file was kept. If you have a backup, restore it in Settings > Backup.'),
+        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+      ),
     );
   }
 

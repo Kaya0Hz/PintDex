@@ -85,4 +85,12 @@ void main() {
     expect(hasTimeOfDay(DateTime(2026, 10, 1, 0, 0, 0, 0, 7)), isTrue);
     expect(hasTimeOfDay(DateTime(2026, 10, 1, 13)), isTrue);
   });
+
+  test('number fields take a point or a comma, and nothing unusable', () {
+    const valid = {'2.50': 2.5, '2,50': 2.5, ' 7 ': 7.0, '0': 0.0, '.5': 0.5, ',5': 0.5, '6.': 6.0};
+    valid.forEach((text, value) => expect(parseNumberInput(text), value, reason: text));
+    for (final text in ['', ' ', 'abc', '-5', '1e999', '1e3', 'NaN', 'Infinity', '1.2.3', '1,234.50', '\$5', '.', List.filled(400, '9').join()]) {
+      expect(parseNumberInput(text), isNull, reason: text);
+    }
+  });
 }

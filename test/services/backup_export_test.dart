@@ -77,6 +77,9 @@ void main() {
     expect(lastBackupText(DateTime(2026, 10, 25, 0, 5), now), 'Last backup: today');
     expect(lastBackupText(DateTime(2026, 10, 24, 23, 50), now), 'Last backup: yesterday');
     expect(lastBackupText(DateTime(2026, 10, 13), now), 'Last backup: 12 days ago');
+    // Across a spring clock change, where one local day is 23 hours long.
+    expect(lastBackupText(DateTime(2026, 3, 8, 1), DateTime(2026, 3, 9, 12)), 'Last backup: yesterday');
+    expect(lastBackupText(DateTime(2026, 3, 1), DateTime(2026, 3, 11)), 'Last backup: 10 days ago');
   });
 
   test('file names are dated', () {

@@ -194,38 +194,72 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     _imageOffsetY = 0.0;
   }
 
+  /// A plain message over the sheet (a snack bar would sit behind it).
+  Future<void> _showProblem(String title, String message) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+        ),
+      );
+
+  /// The number fields holding something that is not a plain number.
+  List<String> get _invalidNumberFields => [
+        for (final (label, controller) in [
+          ('ABV', _abvController),
+          ('IBU', _ibuController),
+          ('Price per unit', _pricePerUnitController),
+          ('Total cost', _totalCostController),
+        ])
+          if (controller.text.trim().isNotEmpty && parseNumberInput(controller.text) == null) label,
+      ];
+
   Future<void> _save() async {
+    if (_saving) return;
+    final invalid = _invalidNumberFields;
+    if (invalid.isNotEmpty) {
+      await _showProblem('Check these numbers', '${invalid.join(', ')}: use a plain number like 6.5, or leave it empty.');
+      return;
+    }
     setState(() => _saving = true);
     final purchaseLocation = _usesCustomPurchaseLocation ? _purchaseLocationController.text : '';
-    await widget.repository.upsertBeer(
-      existing: widget.initial,
-      draft: BeerDraft(
-        title: _titleController.text,
-        type: _type,
-        sweetnessRating: _sweetnessRating,
-        bitternessRating: _bitternessRating,
-        bodyRating: _bodyRating,
-        acidityRating: _acidityRating,
-        overallRating: _overallRating,
-        imageScale: _imageScale,
-        imageOffsetX: _imageOffsetX,
-        imageOffsetY: _imageOffsetY,
-        brewery: _breweryController.text,
-        style: _styleController.text,
-        abv: _parseDouble(_abvController.text),
-        ibu: _parseDouble(_ibuController.text),
-        notes: _notesController.text,
-        flavorProfiles: _selectedFlavorProfiles,
-        purchaseLocationType: _purchaseLocationType,
-        purchaseLocation: purchaseLocation,
-        purchaseDate: _purchaseDate,
-        productFormat: _productFormat,
-        pricePerUnit: _parseDouble(_pricePerUnitController.text),
-        totalCost: _parseDouble(_totalCostController.text),
-        image: _image,
-        drinkHistory: _drinks ?? [_purchaseDate ?? DateTime.now()],
-      ),
-    );
+    try {
+      await widget.repository.upsertBeer(
+        existing: widget.initial,
+        draft: BeerDraft(
+          title: _titleController.text,
+          type: _type,
+          sweetnessRating: _sweetnessRating,
+          bitternessRating: _bitternessRating,
+          bodyRating: _bodyRating,
+          acidityRating: _acidityRating,
+          overallRating: _overallRating,
+          imageScale: _imageScale,
+          imageOffsetX: _imageOffsetX,
+          imageOffsetY: _imageOffsetY,
+          brewery: _breweryController.text,
+          style: _styleController.text,
+          abv: parseNumberInput(_abvController.text),
+          ibu: parseNumberInput(_ibuController.text),
+          notes: _notesController.text,
+          flavorProfiles: _selectedFlavorProfiles,
+          purchaseLocationType: _purchaseLocationType,
+          purchaseLocation: purchaseLocation,
+          purchaseDate: _purchaseDate,
+          productFormat: _productFormat,
+          pricePerUnit: parseNumberInput(_pricePerUnitController.text),
+          totalCost: parseNumberInput(_totalCostController.text),
+          image: _image,
+          drinkHistory: _drinks ?? [_purchaseDate ?? DateTime.now()],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      await _showProblem('Could not save this beer', 'Nothing was changed. $error');
+      return;
+    }
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -249,7 +283,14 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       return;
     }
     setState(() => _saving = true);
-    await widget.repository.deleteBeer(beer.id);
+    try {
+      await widget.repository.deleteBeer(beer.id);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      await _showProblem('Could not delete this beer', '$error');
+      return;
+    }
     if (mounted) {
       Navigator.of(context).pop(true);
     }
@@ -718,14 +759,6 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
           ..addAll(result.take(3));
       });
     }
-  }
-
-  double? _parseDouble(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return null;
-    }
-    return double.tryParse(trimmed);
   }
 
   // Like the back of the card: the newest five until "Show all".

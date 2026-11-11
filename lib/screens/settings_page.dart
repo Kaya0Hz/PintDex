@@ -412,6 +412,8 @@ class SettingsPage extends StatelessWidget {
     try {
       final count = await repository.importBackup(file.path);
       messenger.showSnackBar(SnackBar(content: Text('Imported $count beers')));
+    } on BackupFormatException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text('Could not import that file: $error')));
     }

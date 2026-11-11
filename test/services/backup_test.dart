@@ -151,4 +151,52 @@ void main() {
       expect(File(beer.imagePath).readAsBytesSync(), [['a', 'b', 'c', 'd'].indexOf(beer.id)]);
     }
   });
+
+  group('a file that is not a backup changes nothing', () {
+    final notBackups = <String, String>{
+      'an empty object': '{}',
+      'a settings file': '{"showHomeTips":true,"currencySymbol":"\$"}',
+      'an empty list': '[]',
+      'a string': '"hello"',
+      'a number': '42',
+      'text that is not JSON': 'not json',
+      'a backup with no beers': '{"version":2,"beers":[]}',
+      'a list of the wrong things': '[1,2]',
+      'a beer missing its fields': '{"beers":[{"id":"x"}]}',
+      'a value JSON cannot save': jsonEncode({'beers': [_beer('x', '').toJson()]}).replaceFirst('"abv":4.0', '"abv":1e999'),
+    };
+    notBackups.forEach((name, content) {
+      test(name, () async {
+        expect(content, isNot(contains('"abv":4.0')));
+        final repository = BeerRepository(seedEntries: [_beer('keep', '')]);
+        await repository.recordDrink('keep');
+        final saved = File(p.join(appData.path, 'beers.json')).readAsStringSync();
+        final file = File(p.join(sandbox.path, 'wrong.json'))..writeAsStringSync(content);
+
+        await expectLater(repository.importBackup(file.path), throwsA(isA<BackupFormatException>()));
+
+        expect(repository.entries.single.id, 'keep');
+        expect(File(p.join(appData.path, 'beers.json')).readAsStringSync(), saved);
+      });
+    });
+  });
+
+  test('importing again replaces the app photo copies instead of piling up', () async {
+    final original = File(p.join(sandbox.path, 'gallery', 'photo.png'))
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([9, 9, 9]);
+    final repository = BeerRepository(seedEntries: [_beer('jam', original.path)]);
+    final backup = p.join(sandbox.path, 'backup.json');
+    await repository.exportBackup(backup);
+
+    for (var i = 0; i < 3; i++) {
+      await repository.importBackup(backup);
+    }
+
+    final images = Directory(p.join(appData.path, 'images')).listSync();
+    expect(images, hasLength(1));
+    expect(repository.entries.single.imagePath, images.single.path);
+    expect(File(repository.entries.single.imagePath).readAsBytesSync(), [9, 9, 9]);
+    expect(original.existsSync(), isTrue, reason: 'a photo outside the app is never deleted');
+  });
 }

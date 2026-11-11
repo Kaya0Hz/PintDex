@@ -133,4 +133,23 @@ void main() {
     final settings = await loadFrom({'shelfSortMode': 'shuffle'});
     expect(settings.shelfSortMode, BeerSortMode.newest);
   });
+
+  for (final damaged in ['{"showHomeTi', '', '[1]', '{"showHomeTips":"yes"}']) {
+    test('a damaged settings file ($damaged) leaves the defaults and still opens', () async {
+      File('${appData.path}/app_settings.json').writeAsStringSync(damaged);
+      final settings = AppSettings();
+      await settings.load();
+      expect(settings.showHomeTips, isTrue);
+    });
+  }
+
+  test('quick changes save in order, leaving the last one on disk', () async {
+    final settings = AppSettings();
+    await Future.wait([for (var i = 0; i < 21; i++) settings.setShowHomeTips(i.isOdd)]);
+    expect(settings.showHomeTips, isFalse);
+    final reloaded = AppSettings();
+    await reloaded.load();
+    expect(reloaded.showHomeTips, isFalse);
+    expect(File('${appData.path}/app_settings.json.tmp').existsSync(), isFalse);
+  });
 }

@@ -120,7 +120,8 @@ String lastBackupText(DateTime? last, DateTime now) {
   if (last == null) {
     return 'Last backup: never';
   }
-  final days = DateTime(now.year, now.month, now.day).difference(DateTime(last.year, last.month, last.day)).inDays;
+  // In UTC: a local day can be 23 hours long when the clocks change.
+  final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(last.year, last.month, last.day)).inDays;
   return switch (days) {
     <= 0 => 'Last backup: today',
     1 => 'Last backup: yesterday',
