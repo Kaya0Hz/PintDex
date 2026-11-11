@@ -112,6 +112,21 @@ void main() {
     expect(reloaded.entries, isEmpty);
   });
 
+  test('erase all also removes damaged beer files kept aside, and nothing else', () async {
+    File(p.join(appData.path, 'beers.json')).writeAsStringSync('[{"id":"damaged');
+    final repository = BeerRepository();
+    await repository.load();
+    final settings = File(p.join(appData.path, 'app_settings.json'))..writeAsStringSync('{}');
+    final older = File(p.join(appData.path, 'beers.damaged-1.json'))..writeAsStringSync('[]');
+
+    await repository.eraseAll();
+
+    final left = appData.listSync().map((item) => p.basename(item.path)).toSet();
+    expect(left.where((name) => name.startsWith('beers.damaged-')), isEmpty);
+    expect(older.existsSync(), isFalse);
+    expect(settings.existsSync(), isTrue);
+  });
+
   test('a missing photo file or unknown id does not throw', () async {
     final repository = BeerRepository(seedEntries: [_beer('a', p.join(appData.path, 'images', 'gone.jpg'))]);
 

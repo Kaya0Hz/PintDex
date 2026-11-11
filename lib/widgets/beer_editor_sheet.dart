@@ -16,6 +16,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+/// The editor's clock. Tests set a fixed time.
+@visibleForTesting
+DateTime Function() editorClock = DateTime.now;
+
 class BeerEditorSheet extends StatefulWidget {
   const BeerEditorSheet({super.key, required this.repository, required this.settings, this.initial});
 
@@ -251,7 +255,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
           pricePerUnit: parseNumberInput(_pricePerUnitController.text),
           totalCost: parseNumberInput(_totalCostController.text),
           image: _image,
-          drinkHistory: _drinks ?? [_purchaseDate ?? DateTime.now()],
+          drinkHistory: _drinks ?? [_purchaseDate ?? editorClock()],
         ),
       );
     } catch (error) {
@@ -766,7 +770,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   Widget _buildDrinksPanel(BuildContext context) {
     final following = _drinks == null;
-    final drinks = (_drinks ?? [_purchaseDate ?? DateTime.now()]).reversed.toList();
+    final drinks = (_drinks ?? [_purchaseDate ?? editorClock()]).reversed.toList();
     final shown = _showAllDrinks ? drinks : drinks.take(_drinksShownFolded).toList();
     final count = drinks.length;
     return GrungePanel(
@@ -827,7 +831,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   /// The drinks to edit; on a new beer this fixes its first drink to the date
   /// it currently shows.
-  List<DateTime> _editableDrinks() => _drinks ??= [_purchaseDate ?? DateTime.now()];
+  List<DateTime> _editableDrinks() => _drinks ??= [_purchaseDate ?? editorClock()];
 
   // By position: drinks added with just a day can share a time.
   void _removeDrink({required int newestFirstIndex}) {
@@ -837,9 +841,10 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     });
   }
 
-  /// Picks the day, then the time (Skip keeps just the day).
+  /// Picks the day, then the time (Skip keeps just the day). A time still to
+  /// come today is refused.
   Future<void> _addPastDrink() async {
-    final now = DateTime.now();
+    final now = editorClock();
     final day = await showDatePicker(
       context: context,
       initialDate: now,
@@ -860,27 +865,37 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       return;
     }
     final when = time == null ? day : DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    if (when.isAfter(now)) {
+      await _showProblem('That time is still to come', 'Pick a time that has passed, or Skip to log just the day.');
+      return;
+    }
     setState(() => _editableDrinks()
       ..add(when)
       ..sort());
   }
 
-  /// Picks the day, then the time. Skipping the time keeps the day (and any
-  /// time it already had).
+  /// Picks the day (today at the latest), then the time. Skipping the time
+  /// keeps the day (and any time it already had, unless that is still to come).
   Future<void> _pickPurchaseDate() async {
+    final now = editorClock();
+    final firstDate = DateTime(2000);
+    final current = _purchaseDate;
     final day = await showDatePicker(
       context: context,
-      initialDate: _purchaseDate ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+      // An older beer may hold a date outside the range; start inside it.
+      initialDate: current == null || current.isAfter(now)
+          ? now
+          : current.isBefore(firstDate)
+              ? firstDate
+              : current,
+      firstDate: firstDate,
+      lastDate: now,
     );
     if (day == null || !mounted) {
       return;
     }
-    final previous = _purchaseDate;
-    setState(() => _purchaseDate = previous != null && hasTimeOfDay(previous)
-        ? DateTime(day.year, day.month, day.day, previous.hour, previous.minute)
-        : day);
+    final withOldTime = current != null && hasTimeOfDay(current) ? DateTime(day.year, day.month, day.day, current.hour, current.minute) : day;
+    setState(() => _purchaseDate = withOldTime.isAfter(now) ? day : withOldTime);
     await _pickPurchaseTime();
   }
 
@@ -889,16 +904,22 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     if (current == null) {
       return;
     }
+    final now = editorClock();
     final time = await showTimePicker(
       context: context,
-      initialTime: hasTimeOfDay(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.now(),
+      initialTime: hasTimeOfDay(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.fromDateTime(now),
       helpText: 'Purchase time (optional)',
       cancelText: 'Skip',
     );
     if (time == null || !mounted) {
       return;
     }
-    setState(() => _purchaseDate = DateTime(current.year, current.month, current.day, time.hour, time.minute));
+    final picked = DateTime(current.year, current.month, current.day, time.hour, time.minute);
+    if (picked.isAfter(now)) {
+      await _showProblem('That time is still to come', 'Pick a time that has passed, or Skip to keep just the day.');
+      return;
+    }
+    setState(() => _purchaseDate = picked);
   }
 }
 

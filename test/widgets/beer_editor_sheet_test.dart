@@ -384,6 +384,80 @@ void main() {
     });
   });
 
+  group('nothing in the future', () {
+    // Half past midnight, so "PM" is always still to come today.
+    final now = DateTime(2026, 11, 10, 0, 30);
+    setUp(() => editorClock = () => now);
+    tearDown(() => editorClock = DateTime.now);
+
+    final purchaseButton = find.byWidgetPredicate((widget) => widget is NeonButton && widget.glyph == NeonGlyph.calendar);
+
+    Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      return repository.saves.single.draft;
+    }
+
+    /// In the open time picker, switches to PM (later today) and accepts.
+    Future<void> pickLaterToday(WidgetTester tester) async {
+      await tester.tap(find.text('PM'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the purchase date picker stops at today', (tester) async {
+      await _openSheet(tester);
+      await _tapVisible(tester, purchaseButton);
+      expect(tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).lastDate, DateTime(2026, 11, 10));
+    });
+
+    testWidgets('a beer that already has a future date still opens the picker, on today', (tester) async {
+      await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2028, 1, 1)));
+      await _tapVisible(tester, purchaseButton);
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).initialDate, DateTime(2026, 11, 10));
+    });
+
+    testWidgets('a purchase time later today is refused and the day stays', (tester) async {
+      final repository = await _openSheet(tester);
+      await _tapVisible(tester, purchaseButton);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await pickLaterToday(tester);
+
+      expect(find.text('That time is still to come'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect((await save(tester, repository)).purchaseDate, DateTime(2026, 11, 10));
+    });
+
+    testWidgets('a past drink later today is refused', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+      final before = _existing.drinkHistory;
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'ADD A PAST DRINK'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await pickLaterToday(tester);
+
+      expect(find.text('That time is still to come'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect((await save(tester, repository)).drinkHistory, before);
+    });
+
+    testWidgets('a past drink earlier today is fine', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+      await _tapVisible(tester, find.widgetWithText(NeonButton, 'ADD A PAST DRINK'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('That time is still to come'), findsNothing);
+      expect((await save(tester, repository)).drinkHistory, [..._existing.drinkHistory, now]);
+    });
+  });
+
   group('drinks', () {
     Finder inDatePicker(String text) => find.descendant(of: find.byType(DatePickerDialog), matching: find.text(text));
     final removeButtons = find.byTooltip('Remove drink');
@@ -426,7 +500,8 @@ void main() {
       final repository = await _openSheet(tester);
 
       await _tapVisible(tester, find.widgetWithText(NeonButton, 'SET PURCHASE DATE'));
-      await tester.tap(inDatePicker('15'));
+      // The 1st: the picker stops at today, so a later day may be greyed out.
+      await tester.tap(inDatePicker('1'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
@@ -434,7 +509,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final now = DateTime.now();
-      final purchase = DateTime(now.year, now.month, 15);
+      final purchase = DateTime(now.year, now.month, 1);
       expect(find.textContaining('(purchase date)'), findsOneWidget);
       expect((await save(tester, repository)).drinkHistory, [purchase]);
     });

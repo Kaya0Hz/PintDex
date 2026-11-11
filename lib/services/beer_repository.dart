@@ -174,6 +174,13 @@ class BeerRepository extends ChangeNotifier {
     if (await images.exists()) {
       await images.delete(recursive: true);
     }
+    // Damaged beer files kept aside by [load] hold beers too.
+    await for (final item in base.list()) {
+      final name = p.basename(item.path);
+      if (item is File && name.startsWith('beers.damaged-') && name.endsWith('.json')) {
+        await item.delete();
+      }
+    }
   }
 
   /// Gives every beer bought at [from] (any letter case, as Add beer matches

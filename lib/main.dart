@@ -261,7 +261,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
             child: Padding(
               padding: const EdgeInsets.all(20),
                 child: _FilteredEmptyState(
-                  onClear: _clearFilters,
+                  onClear: _clearShelfFilters,
                   query: _searchQuery,
                   selectedTypes: _selectedTypes,
                 ),
@@ -470,6 +470,14 @@ class _BeerHomePageState extends State<BeerHomePage> {
                   },
                 ),
               ],
+              // Type filters are set on the Search page but apply here too.
+              if (_selectedTypes.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _FilterTag(
+                  label: '${_selectedTypes.length == 1 ? 'Type' : 'Types'}: ${[for (final type in BeerType.values) if (_selectedTypes.contains(type)) type.label].join(', ')}',
+                  onDeleted: () => setState(() => _selectedTypes = <BeerType>{}),
+                ),
+              ],
               if (_favoritesOnly) ...[
                 const SizedBox(height: 10),
                 _FilterTag(
@@ -560,6 +568,15 @@ class _BeerHomePageState extends State<BeerHomePage> {
       _searchQuery = '';
       _selectedTypes = <BeerType>{};
     });
+  }
+
+  /// The shelf's "Clear filters" also turns off Favorites only, which can
+  /// leave the shelf empty on its own.
+  void _clearShelfFilters() {
+    _clearFilters();
+    if (_favoritesOnly) {
+      widget.settings.setShowFavoritesOnlyOnHome(false);
+    }
   }
 
   Future<void> _openEditor({BeerEntry? existing}) async {

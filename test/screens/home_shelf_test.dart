@@ -129,6 +129,65 @@ void main() {
     expect(repository.takeDamagedFileNotice(), isFalse);
   });
 
+  group('shelf filters', () {
+    BeerEntry typed(int i, BeerType type) => _beer(i).copyWith(type: type);
+    final tag = find.byWidgetPredicate((widget) => widget.runtimeType.toString() == '_FilterTag');
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    Future<void> pumpHome(WidgetTester tester, BeerRepository repository, AppSettings settings) async {
+      tester.view.physicalSize = const Size(412, 1400) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(theme: buildPintDexTheme(), home: BeerHomePage(repository: repository, settings: settings)));
+      await settle(tester);
+    }
+
+    AppSettings settings() => AppSettings()
+      ..lastSeenAppVersion = appVersion
+      ..showHomeTips = false;
+
+    testWidgets('a type filter set on Search shows on the shelf and can be removed there', (tester) async {
+      await pumpHome(tester, BeerRepository(seedEntries: [typed(0, BeerType.sour), typed(1, BeerType.ale), typed(2, BeerType.ale)]), settings());
+      expect(find.byType(BeerCard), findsNWidgets(3));
+      expect(tag, findsNothing);
+
+      await tester.tap(find.byTooltip('Search'));
+      await settle(tester);
+      await tester.tap(find.text('Filters'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilterChip, 'Sour'));
+      await settle(tester);
+      await tester.tap(find.text('Apply'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Shelf'));
+      await settle(tester);
+
+      expect(find.byType(BeerCard), findsOneWidget);
+      expect(find.text('Type: Sour'), findsOneWidget);
+      await tester.tap(find.descendant(of: tag, matching: find.byIcon(Icons.close_rounded)));
+      await settle(tester);
+      expect(find.byType(BeerCard), findsNWidgets(3));
+      expect(tag, findsNothing);
+    });
+
+    testWidgets('Clear filters also turns off Favorites only when it empties the shelf', (tester) async {
+      final appSettings = settings()..showFavoritesOnlyOnHome = true;
+      await pumpHome(tester, BeerRepository(seedEntries: [_beer(0)]), appSettings);
+      expect(find.byType(BeerCard), findsNothing);
+
+      await tester.tap(find.text('Clear filters'));
+      await settle(tester);
+
+      expect(appSettings.showFavoritesOnlyOnHome, isFalse);
+      expect(find.byType(BeerCard), findsOneWidget);
+    });
+  });
+
   group('home tips', () {
     Future<void> pumpTips(WidgetTester tester) async {
       tester.view.physicalSize = const Size(384, 900) * 2;
