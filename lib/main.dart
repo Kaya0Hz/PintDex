@@ -1115,13 +1115,22 @@ class _BottomBar extends StatelessWidget {
                     right: 0,
                     top: -2,
                     child: Center(
-                      child: InkWell(
-                        onTap: onAddBeer,
-                        borderRadius: BorderRadius.circular(999),
-                        child: SizedBox(
-                          width: 92,
-                          height: 92,
-                          child: Image.asset('assets/add-beer-button-v2.png', fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 300),
+                      child: Semantics(
+                        button: true,
+                        label: 'Add beer',
+                        child: Tooltip(
+                          message: 'Add beer',
+                          excludeFromSemantics: true,
+                          enableFeedback: false,
+                          child: InkWell(
+                            onTap: onAddBeer,
+                            borderRadius: BorderRadius.circular(999),
+                            child: SizedBox(
+                              width: 92,
+                              height: 92,
+                              child: Image.asset('assets/add-beer-button-v2.png', fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 300),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1146,18 +1155,28 @@ class _BottomBarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        child: Center(
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Opacity(
-              opacity: selected ? 1 : 0.76,
-              child: Image.asset(assetIcon, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 120),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        enableFeedback: false,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: Center(
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: Opacity(
+                  opacity: selected ? 1 : 0.76,
+                  child: Image.asset(assetIcon, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 120),
+                ),
+              ),
             ),
           ),
         ),

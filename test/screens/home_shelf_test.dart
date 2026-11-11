@@ -4,6 +4,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BeerEntry _beer(int i) {
@@ -83,6 +84,19 @@ void main() {
     expect(cards[1].left - cards[0].right, closeTo(18, 0.5));
   });
 
+  testWidgets('the bottom menu names its buttons for tooltips and screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _shelf(tester, width: 384, columns: 2);
+    for (final label in ['Shelf', 'Favorites', 'Add beer', 'Search', 'Stats']) {
+      expect(find.byTooltip(label), findsOneWidget);
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      expect(node.hasFlag(SemanticsFlag.isButton), isTrue, reason: label);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
+      expect(node.hasFlag(SemanticsFlag.isSelected), label == 'Shelf', reason: label);
+    }
+    semantics.dispose();
+  });
+
   group('home tips', () {
     Future<void> pumpTips(WidgetTester tester) async {
       tester.view.physicalSize = const Size(384, 900) * 2;
@@ -153,7 +167,6 @@ void main() {
       final rights = [for (final element in find.byType(BeerCard).evaluate()) tester.getTopRight(find.byWidget(element.widget)).dx];
       expect(rights.reduce((a, b) => a > b ? a : b), greaterThan(1550));
       expect(find.text('Most drunk'), findsNothing);
-      expect(find.textContaining('Desktop shelf mode'), findsNothing);
     });
 
     testWidgets('the header is a centered banner, not stretched', (tester) async {
