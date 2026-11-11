@@ -25,8 +25,9 @@ void main() {
   test('short description fits F-Droid limit', () {
     final summary = _readText('short_description.txt');
     expect(summary, isNotEmpty);
-    expect(summary.length, lessThanOrEqualTo(80));
-    expect(summary.endsWith('.'), isTrue);
+    expect(summary.length, lessThan(80));
+    // F-Droid: "under 80 characters, no trailing dot".
+    expect(summary.endsWith('.'), isFalse);
   });
 
   test('full description fits F-Droid limit', () {

@@ -37,6 +37,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Check code
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
       - name: Set up release signing
         if: github.event_name != 'pull_request'
         env:
@@ -75,11 +81,19 @@ jobs:
           name: pintdex-release-aab
           path: build/app/outputs/bundle/release/*.aab
 
+      # e.g. PintDex-1.0.0.apk for the tag v1.0.0, instead of app-release.apk.
+      - name: Name release files
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/PintDex-${GITHUB_REF_NAME#v}.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/PintDex-${GITHUB_REF_NAME#v}.aab"
+
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@9ed3cf9a6863b31f005d951c8d19de20628cf4eb
         with:
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+            dist/*.apk
+            dist/*.aab
           generate_release_notes: true

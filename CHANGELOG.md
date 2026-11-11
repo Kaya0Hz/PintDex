@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0] — 2026-10-25
+## [1.0.0] — 2026-11-11
 
 The first official release. Earlier 0.1.x builds were never used outside development; their history is in git.
 
