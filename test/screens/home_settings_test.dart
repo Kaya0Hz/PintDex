@@ -72,7 +72,7 @@ void main() {
       ..lastSeenAppVersion = appVersion
       ..showHomeTips = false;
     await tester.pumpWidget(MaterialApp(
-      theme: buildPintDexTheme(ThemePreset.rusticPub),
+      theme: buildPintDexTheme(),
       home: BeerHomePage(repository: BeerRepository(seedEntries: beers ?? _beers), settings: settings),
     ));
     await tester.pump();

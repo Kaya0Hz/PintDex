@@ -69,7 +69,7 @@ Future<AppSettings> _pumpStats(WidgetTester tester, List<BeerEntry> beers, {AppS
     AppSettingsScope(
       settings: appSettings,
       child: MaterialApp(
-        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        theme: buildPintDexTheme(),
         home: StatsPage(repository: BeerRepository(seedEntries: beers), settings: appSettings, now: now ?? DateTime(2026, 10, 25)),
       ),
     ),

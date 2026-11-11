@@ -50,7 +50,7 @@ Future<List<Rect>> _shelf(WidgetTester tester, {required double width, required 
     ..homeShelfColumns = columns
     ..showHomeTips = false;
   await tester.pumpWidget(MaterialApp(
-    theme: buildPintDexTheme(ThemePreset.rusticPub),
+    theme: buildPintDexTheme(),
     home: BeerHomePage(repository: BeerRepository(seedEntries: [for (var i = 0; i < 4; i++) _beer(i)]), settings: settings),
   ));
   await tester.pump();
@@ -89,7 +89,7 @@ void main() {
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
-        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        theme: buildPintDexTheme(),
         home: BeerHomePage(repository: BeerRepository(seedEntries: [_beer(0)]), settings: AppSettings()..lastSeenAppVersion = appVersion),
       ));
       await tester.pump();
@@ -119,7 +119,7 @@ void main() {
         ..lastSeenAppVersion = appVersion
         ..showHomeTips = false;
       await tester.pumpWidget(MaterialApp(
-        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        theme: buildPintDexTheme(),
         home: BeerHomePage(repository: BeerRepository(seedEntries: [for (var i = 0; i < 12; i++) _beer(i)]), settings: settings),
       ));
       await tester.pump();

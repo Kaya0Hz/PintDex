@@ -46,50 +46,9 @@ extension BeerSortModeLabel on BeerSortMode {
       };
 }
 
-enum ThemePreset {
-  rusticPub,
-  neonGraffiti,
-}
-
-extension ThemePresetLabel on ThemePreset {
-  String get label => switch (this) {
-        ThemePreset.rusticPub => 'Rustic Pub',
-        ThemePreset.neonGraffiti => 'Neon Graffiti',
-      };
-
-  Color get accent => switch (this) {
-        ThemePreset.rusticPub => const Color(0xFFD39A43),
-        ThemePreset.neonGraffiti => const Color(0xFF53FFD8),
-      };
-
-  String get storageKey => name;
-}
-
-ThemePreset themePresetFromStorage(Object? value) {
-  if (value is String) {
-    for (final preset in ThemePreset.values) {
-      if (preset.name == value) {
-        return preset;
-      }
-    }
-    switch (value) {
-      case 'neon':
-        return ThemePreset.neonGraffiti;
-      case 'defaultTheme':
-      case 'pink':
-      case 'rainbow':
-      case 'gothic':
-      case 'darkMode':
-        return ThemePreset.rusticPub;
-    }
-  }
-  return ThemePreset.rusticPub;
-}
-
 class AppSettings extends ChangeNotifier {
   static const _fileName = 'app_settings.json';
 
-  ThemePreset themePreset = ThemePreset.rusticPub;
   bool showFavoritesOnlyOnHome = false;
   bool showHomeTips = true;
   int homeShelfColumns = 2;
@@ -130,7 +89,6 @@ class AppSettings extends ChangeNotifier {
 
     final raw = await file.readAsString();
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
-    themePreset = themePresetFromStorage(decoded['themePreset']);
     showFavoritesOnlyOnHome = decoded['showFavoritesOnlyOnHome'] as bool? ?? false;
     showHomeTips = decoded['showHomeTips'] as bool? ?? true;
     homeShelfColumns = (decoded['homeShelfColumns'] as int? ?? 2).clamp(1, 2);
@@ -162,13 +120,6 @@ class AppSettings extends ChangeNotifier {
         .where((item) => item.isNotEmpty)
         .toList();
     notifyListeners();
-  }
-
-  Future<void> setThemePreset(ThemePreset value) async {
-    if (themePreset == value) return;
-    themePreset = value;
-    notifyListeners();
-    await _persist();
   }
 
   Future<void> setShowFavoritesOnlyOnHome(bool value) async {
@@ -392,7 +343,6 @@ class AppSettings extends ChangeNotifier {
   }
 
   Map<String, Object?> toJson() => {
-        'themePreset': themePreset.storageKey,
         'showFavoritesOnlyOnHome': showFavoritesOnlyOnHome,
         'showHomeTips': showHomeTips,
         'homeShelfColumns': homeShelfColumns,
@@ -461,18 +411,19 @@ T _enumFromStorage<T extends Enum>(List<T> values, Object? stored, T fallback) {
   return fallback;
 }
 
-ThemeData buildPintDexTheme(ThemePreset preset) {
-  final palette = _paletteFor(preset);
+const Color _accent = Color(0xFFD39A43);
+
+ThemeData buildPintDexTheme() {
   final scheme = ColorScheme.fromSeed(
-    seedColor: palette.seed,
+    seedColor: _accent,
     brightness: Brightness.dark,
   ).copyWith(
-    surface: palette.surface,
-    primaryContainer: palette.primaryContainer,
-    secondaryContainer: palette.secondaryContainer,
-    tertiary: palette.tertiary,
-    outline: palette.tertiary.withValues(alpha: 0.35),
-    outlineVariant: palette.tertiary.withValues(alpha: 0.18),
+    surface: const Color(0xFF15100C),
+    primaryContainer: const Color(0xFF2B1C14),
+    secondaryContainer: const Color(0xFF1D241D),
+    tertiary: _accent,
+    outline: _accent.withValues(alpha: 0.35),
+    outlineVariant: _accent.withValues(alpha: 0.18),
   );
 
   final baseTextTheme = ThemeData.dark().textTheme.apply(
@@ -485,7 +436,7 @@ ThemeData buildPintDexTheme(ThemePreset preset) {
     useMaterial3: true,
     fontFamily: 'Special Elite',
     colorScheme: scheme,
-    scaffoldBackgroundColor: palette.background,
+    scaffoldBackgroundColor: const Color(0xFF0B0705),
     textTheme: baseTextTheme.copyWith(
       headlineLarge: baseTextTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1.1),
       headlineMedium: baseTextTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.9),
@@ -541,41 +492,4 @@ ThemeData buildPintDexTheme(ThemePreset preset) {
       showCheckmark: false,
     ),
   );
-}
-
-_ThemePalette _paletteFor(ThemePreset preset) => switch (preset) {
-      ThemePreset.rusticPub => _ThemePalette(
-          seed: const Color(0xFFD39A43),
-          background: const Color(0xFF0B0705),
-          surface: const Color(0xFF15100C),
-          primaryContainer: const Color(0xFF2B1C14),
-          secondaryContainer: const Color(0xFF1D241D),
-          tertiary: const Color(0xFFD39A43),
-        ),
-      ThemePreset.neonGraffiti => _ThemePalette(
-          seed: const Color(0xFF53FFD8),
-          background: const Color(0xFF06070B),
-          surface: const Color(0xFF10141B),
-          primaryContainer: const Color(0xFF151D2C),
-          secondaryContainer: const Color(0xFF12262E),
-          tertiary: const Color(0xFF53FFD8),
-        ),
-    };
-
-class _ThemePalette {
-  const _ThemePalette({
-    required this.seed,
-    required this.background,
-    required this.surface,
-    required this.primaryContainer,
-    required this.secondaryContainer,
-    required this.tertiary,
-  });
-
-  final Color seed;
-  final Color background;
-  final Color surface;
-  final Color primaryContainer;
-  final Color secondaryContainer;
-  final Color tertiary;
 }

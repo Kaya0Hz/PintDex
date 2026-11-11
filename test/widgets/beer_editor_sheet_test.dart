@@ -73,7 +73,7 @@ Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial
   final appSettings = settings ?? AppSettings();
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildPintDexTheme(appSettings.themePreset),
+      theme: buildPintDexTheme(),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(

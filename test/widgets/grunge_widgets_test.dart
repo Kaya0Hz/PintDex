@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 Widget _host(Widget child) {
   return MaterialApp(
-    theme: buildPintDexTheme(ThemePreset.rusticPub),
+    theme: buildPintDexTheme(),
     home: Scaffold(body: Center(child: SizedBox(width: 360, child: child))),
   );
 }
@@ -172,7 +172,7 @@ void main() {
       final natural = tester.getSize(find.byType(SprayHeader)).width;
 
       Widget panelAt(double width) => MaterialApp(
-            theme: buildPintDexTheme(ThemePreset.rusticPub),
+            theme: buildPintDexTheme(),
             home: Scaffold(
               body: Center(
                 child: SizedBox(
@@ -277,7 +277,7 @@ void main() {
     testWidgets('shrinks a title that only just overflows so it shows in full', (tester) async {
       const label = 'SUNSET HAZY IPA';
       Widget header({double? width}) => MaterialApp(
-            theme: buildPintDexTheme(ThemePreset.rusticPub),
+            theme: buildPintDexTheme(),
             home: Scaffold(
               body: Align(
                 alignment: Alignment.topLeft,

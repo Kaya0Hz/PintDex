@@ -54,8 +54,7 @@ class BeerTrackerApp extends StatelessWidget {
             title: 'PintDex',
             debugShowCheckedModeBanner: false,
             themeMode: ThemeMode.dark,
-            // PintDex has one design; older saved presets no longer change it.
-            theme: buildPintDexTheme(ThemePreset.rusticPub),
+            theme: buildPintDexTheme(),
             // Reduce motion: the flip and pick-up already skip their
             // animations when the phone asks for that; Settings can too.
             builder: (context, child) {

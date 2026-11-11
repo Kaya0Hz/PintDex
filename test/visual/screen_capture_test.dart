@@ -86,13 +86,12 @@ Future<void> _loadFonts() async {
 
 Future<void> _capture(WidgetTester tester, Widget screen, String name) async {
   final boundaryKey = GlobalKey();
-  final settings = AppSettings();
   await tester.pumpWidget(
     RepaintBoundary(
       key: boundaryKey,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: buildPintDexTheme(settings.themePreset),
+        theme: buildPintDexTheme(),
         home: screen,
       ),
     ),

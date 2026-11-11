@@ -87,7 +87,7 @@ void main() {
   for (final tone in NeonTone.values) {
     testWidgets('SprayHeader (${tone.name}) falls back to Special Elite', (tester) async {
       await tester.pumpWidget(MaterialApp(
-        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        theme: buildPintDexTheme(),
         home: Scaffold(body: Center(child: SprayHeader("Founder's Hop-Head", tone: tone))),
       ));
       final style = _styleOf(tester, "FOUNDER'S HOP-HEAD");
@@ -107,7 +107,7 @@ void main() {
 
   testWidgets('NeonButton falls back to Special Elite', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      theme: buildPintDexTheme(ThemePreset.rusticPub),
+      theme: buildPintDexTheme(),
       home: Scaffold(body: Center(child: NeonButton(label: 'Done (1/3)', onPressed: () {}))),
     ));
     final style = _styleOf(tester, 'DONE (1/3)');

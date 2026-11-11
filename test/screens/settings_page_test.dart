@@ -21,17 +21,16 @@ Future<AppSettings> _pumpSettings(
   WidgetTester tester, {
   AppSettings? settings,
   BeerRepository? repository,
-  ThemePreset preset = ThemePreset.rusticPub,
   double height = 915,
   double width = 412,
 }) async {
   tester.view.physicalSize = Size(width, height) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
-  final appSettings = settings ?? (AppSettings()..themePreset = preset);
+  final appSettings = settings ?? AppSettings();
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildPintDexTheme(appSettings.themePreset),
+      theme: buildPintDexTheme(),
       home: SettingsPage(repository: repository ?? BeerRepository(), settings: appSettings),
     ),
   );
@@ -62,29 +61,27 @@ void main() {
     _supportDir.deleteSync(recursive: true);
   });
 
-  for (final preset in ThemePreset.values) {
-    testWidgets('renders every section on a phone with the ${preset.name} theme', (tester) async {
-      await _pumpSettings(tester, preset: preset);
-      const titles = [
-        'Taproom controls',
-        'Shelf',
-        'Cards & dates',
-        'Feel',
-        'Stats',
-        'New beer defaults',
-        'Saved places',
-        'Backup',
-        'About',
-        'Danger zone',
-      ];
-      for (final title in titles) {
-        // Spray headers draw their title in capitals.
-        await tester.scrollUntilVisible(find.text(title.toUpperCase()), 200, scrollable: find.byType(Scrollable).first);
-        expect(find.widgetWithText(SprayHeader, title.toUpperCase()), findsOneWidget);
-        expect(tester.takeException(), isNull, reason: 'while showing $title');
-      }
-    });
-  }
+  testWidgets('renders every section on a phone', (tester) async {
+    await _pumpSettings(tester);
+    const titles = [
+      'Taproom controls',
+      'Shelf',
+      'Cards & dates',
+      'Feel',
+      'Stats',
+      'New beer defaults',
+      'Saved places',
+      'Backup',
+      'About',
+      'Danger zone',
+    ];
+    for (final title in titles) {
+      // Spray headers draw their title in capitals.
+      await tester.scrollUntilVisible(find.text(title.toUpperCase()), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.widgetWithText(SprayHeader, title.toUpperCase()), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'while showing $title');
+    }
+  });
 
   testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
     // Tall enough that the list builds every section.
@@ -377,15 +374,6 @@ void main() {
     await _pumpSettings(tester, width: 1280);
     expect(find.text(label), findsNothing);
     expect(find.text('Newest'), findsOneWidget);
-  });
-
-  testWidgets('has no theme picker', (tester) async {
-    // Tall enough to build every section at once.
-    await _pumpSettings(tester, height: 3000);
-    expect(find.text('THEMES'), findsNothing);
-    for (final preset in ThemePreset.values) {
-      expect(find.text(preset.label), findsNothing, reason: preset.label);
-    }
   });
 
   testWidgets('release notes open the feature log and mark it seen', (tester) async {

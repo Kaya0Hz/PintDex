@@ -148,7 +148,7 @@ Future<void> _shoot(
     settings: settings,
     child: RepaintBoundary(
       key: key,
-      child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildPintDexTheme(settings.themePreset), home: screen),
+      child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildPintDexTheme(), home: screen),
     ),
   ));
   await tester.pump(const Duration(milliseconds: 400));

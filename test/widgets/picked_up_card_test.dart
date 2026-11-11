@@ -80,7 +80,7 @@ void main() {
     await tester.pumpWidget(AppSettingsScope(
       settings: shelfSettings,
       child: MaterialApp(
-        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        theme: buildPintDexTheme(),
         home: BeerHomePage(repository: repository, settings: shelfSettings),
       ),
     ));

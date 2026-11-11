@@ -81,7 +81,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          theme: buildPintDexTheme(),
           home: Scaffold(
             body: Center(
               child: SizedBox(width: width, child: BeerLabelCard(beer: _beer(), frontOnly: false)),
@@ -115,7 +115,7 @@ void main() {
       FlutterError.onError = errors.add;
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          theme: buildPintDexTheme(),
           home: Scaffold(
             body: Center(child: SizedBox(width: width, child: BeerLabelCard(beer: beer, frontOnly: !withBack))),
           ),
@@ -189,7 +189,7 @@ void main() {
       final beer = BeerEntry.fromJson({...base.toJson(), 'notes': notes});
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          theme: buildPintDexTheme(),
           home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: beer, frontOnly: false)))),
         ),
       );
@@ -216,7 +216,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
-      theme: buildPintDexTheme(ThemePreset.rusticPub),
+      theme: buildPintDexTheme(),
       home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: true), frontOnly: false)))),
     ));
     await tester.pump();
@@ -238,7 +238,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       Widget app = MaterialApp(
-        theme: buildPintDexTheme(ThemePreset.rusticPub),
+        theme: buildPintDexTheme(),
         home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: full).copyWith(drinkHistory: drinks), frontOnly: false)))),
       );
       if (settings != null) {
@@ -315,7 +315,7 @@ void main() {
     testWidgets('the card draws no live blur behind flavor icons', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildPintDexTheme(ThemePreset.rusticPub),
+          theme: buildPintDexTheme(),
           home: Scaffold(body: Center(child: SizedBox(width: 300, child: BeerLabelCard(beer: _beer())))),
         ),
       );
