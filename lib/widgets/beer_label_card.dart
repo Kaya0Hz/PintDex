@@ -100,25 +100,19 @@ class BeerLabelCard extends StatefulWidget {
   const BeerLabelCard({
     super.key,
     required this.beer,
-    this.frontOnly = true,
-    this.onTap,
     this.onPickUp,
     this.onToggleFavorite,
     this.onEdit,
     this.onDrink,
-    this.selected = false,
     this.compact = false,
   });
 
   final BeerEntry beer;
-  final bool frontOnly;
-  final VoidCallback? onTap;
   /// Replaces the flip on tap (the shelf picks the card up instead).
   final VoidCallback? onPickUp;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onEdit;
   final Future<void> Function()? onDrink;
-  final bool selected;
   final bool compact;
 
   @override
@@ -185,77 +179,72 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
           child: SizedBox(
             width: _designWidth,
             height: _designHeight,
-            child: AnimatedScale(
-              scale: widget.selected ? 1.01 : 1,
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-              child: Material(
-                color: Colors.transparent,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final x = _scaleX(constraints.maxWidth);
-                    final y = _scaleY(constraints.maxHeight);
-                    return AnimatedBuilder(
-                      animation: _flipController,
-                      builder: (context, _) {
-                        final angle = _flipController.value * math.pi;
-                        return Stack(
-                          fit: StackFit.expand,
-                          clipBehavior: Clip.none,
-                          children: [
+            child: Material(
+              color: Colors.transparent,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final x = _scaleX(constraints.maxWidth);
+                  final y = _scaleY(constraints.maxHeight);
+                  return AnimatedBuilder(
+                    animation: _flipController,
+                    builder: (context, _) {
+                      final angle = _flipController.value * math.pi;
+                      return Stack(
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.none,
+                        children: [
+                          IgnorePointer(
+                            ignoring: _showBack,
+                            child: Opacity(
+                              opacity: angle > math.pi / 2 ? 0 : 1,
+                              child: Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.identity()
+                                  ..setEntry(3, 2, angle > 0 ? 0.0012 : 0)
+                                  ..rotateY(angle),
+                                child: _buildFaceShell(
+                                  context,
+                                  x,
+                                  y,
+                                  frontFace: true,
+                                  child: _buildFrontFace(context, x, y),
+                                  overlay: _buildFrontButtons(x, y),
+                                ),
+                              ),
+                            ),
+                          ),
+                          // The back is only built once the card turns: a shelf
+                          // full of hidden backs (50 score mugs each) made
+                          // scrolling slow.
+                          if (_flipController.value > 0 || _flipController.isAnimating)
                             IgnorePointer(
-                              ignoring: _showBack,
+                              ignoring: !_showBack,
                               child: Opacity(
-                                opacity: angle > math.pi / 2 ? 0 : 1,
+                                opacity: angle <= math.pi / 2 ? 0 : 1,
                                 child: Transform(
                                   alignment: Alignment.center,
                                   transform: Matrix4.identity()
-                                    ..setEntry(3, 2, angle > 0 ? 0.0012 : 0)
-                                    ..rotateY(angle),
+                                    ..setEntry(3, 2, 0.0012)
+                                    ..rotateY(angle + math.pi),
                                   child: _buildFaceShell(
                                     context,
                                     x,
                                     y,
-                                    frontFace: true,
-                                    child: _buildFrontFace(context, x, y),
-                                    overlay: _buildFrontButtons(x, y),
+                                    frontFace: false,
+                                    child: _buildBackFace(context, x, y),
+                                    overlay: _buildBackButtons(x, y),
                                   ),
                                 ),
                               ),
                             ),
-                            // The back is only built once the card turns: a shelf
-                            // full of hidden backs (50 score mugs each) made
-                            // scrolling slow.
-                            if (!widget.frontOnly && (_flipController.value > 0 || _flipController.isAnimating))
-                              IgnorePointer(
-                                ignoring: !_showBack,
-                                child: Opacity(
-                                  opacity: angle <= math.pi / 2 ? 0 : 1,
-                                  child: Transform(
-                                    alignment: Alignment.center,
-                                    transform: Matrix4.identity()
-                                      ..setEntry(3, 2, 0.0012)
-                                      ..rotateY(angle + math.pi),
-                                    child: _buildFaceShell(
-                                      context,
-                                      x,
-                                      y,
-                                      frontFace: false,
-                                      child: _buildBackFace(context, x, y),
-                                      overlay: _buildBackButtons(x, y),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
+                        ],
+                      );
+                    },
+                  );
+                },
               ),
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -263,7 +252,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
 
   Widget _buildFaceShell(BuildContext context, _ScaleXFn x, _ScaleYFn y, {required bool frontFace, required Widget child, List<Widget>? overlay}) {
     final body = Semantics(
-      button: !widget.frontOnly,
+      button: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
         hoverColor: Colors.transparent,
@@ -271,7 +260,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
         splashColor: Colors.transparent,
         focusColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        onTap: widget.frontOnly ? widget.onTap : (widget.onPickUp ?? _toggleFlip),
+        onTap: widget.onPickUp ?? _toggleFlip,
         child: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,

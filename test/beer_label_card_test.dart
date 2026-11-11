@@ -84,7 +84,7 @@ void main() {
           theme: buildPintDexTheme(),
           home: Scaffold(
             body: Center(
-              child: SizedBox(width: width, child: BeerLabelCard(beer: _beer(), frontOnly: false)),
+              child: SizedBox(width: width, child: BeerLabelCard(beer: _beer())),
             ),
           ),
         ),
@@ -117,7 +117,7 @@ void main() {
         MaterialApp(
           theme: buildPintDexTheme(),
           home: Scaffold(
-            body: Center(child: SizedBox(width: width, child: BeerLabelCard(beer: beer, frontOnly: !withBack))),
+            body: Center(child: SizedBox(width: width, child: BeerLabelCard(beer: beer))),
           ),
         ),
       );
@@ -190,7 +190,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildPintDexTheme(),
-          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: beer, frontOnly: false)))),
+          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: beer)))),
         ),
       );
       await tester.tap(find.byType(BeerLabelCard));
@@ -217,7 +217,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       theme: buildPintDexTheme(),
-      home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: true), frontOnly: false)))),
+      home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: true))))),
     ));
     await tester.pump();
     final back = find.text('DRINK HISTORY (LAST 5)', skipOffstage: false);
@@ -239,7 +239,7 @@ void main() {
       addTearDown(tester.view.reset);
       Widget app = MaterialApp(
         theme: buildPintDexTheme(),
-        home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: full).copyWith(drinkHistory: drinks), frontOnly: false)))),
+        home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: full).copyWith(drinkHistory: drinks))))),
       );
       if (settings != null) {
         app = AppSettingsScope(settings: settings, child: app);

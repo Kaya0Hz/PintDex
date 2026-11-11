@@ -654,7 +654,6 @@ class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final card = BeerLabelCard(
       beer: widget.beer,
-      frontOnly: false,
       compact: widget.dense,
       onPickUp: widget.onPickUp,
       onEdit: widget.onEdit,

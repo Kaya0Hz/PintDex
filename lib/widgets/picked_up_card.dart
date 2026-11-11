@@ -186,7 +186,6 @@ class _PickedUpCardPageState extends State<PickedUpCardPage> with SingleTickerPr
                             }
                             return BeerLabelCard(
                               beer: shown,
-                              frontOnly: false,
                               onDrink: widget.onDrink,
                               onEdit: _edit,
                               onToggleFavorite: widget.onToggleFavorite,
