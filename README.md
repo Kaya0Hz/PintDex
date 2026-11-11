@@ -10,8 +10,8 @@ A private beer journal for Android and Linux. Snap the label, score the pour, an
 
 ## Features
 
-- **A shelf of beer cards**, one or two across, newest first, or sorted by rating, name or oldest.
-- **Pick up a card** to read it, flip it for the scorecard, then swipe it back onto the shelf.
+- **A shelf of beer cards**, one or two across on a phone and up to five on a desktop, newest first, or sorted by rating, name or oldest.
+- **Pick up a card** to read it, flip it for the scorecard, then swipe it back onto the shelf. On Linux, click a card to flip it.
 - **Log every drink** with one tap, or add past drinks on any day.
 - **Add a beer** with a label photo you frame yourself, five ratings, up to three flavors, brewery, style, ABV, IBU, notes, where and when you bought it, and what it cost.
 - **Favorites, search and type filters.**
@@ -27,13 +27,13 @@ A private beer journal for Android and Linux. Snap the label, score the pour, an
 
 ## Privacy
 
-PintDex has no account, no ads, no tracking and no internet permission. Your beers, photos and settings are stored only in the app's private storage on your device, and backups go only where you save them.
+No account, no ads, no tracking. PintDex never goes online, and on Android it doesn't even have internet permission. Your beers, photos and settings stay on your device, and backups go only where you save them.
 
 ## Install
 
 ### Android
 
-Download the latest APK from the [Releases](https://github.com/Kaya0Hz/PintDex/releases) page and install it on your device.
+Download the latest APK from the [Releases](https://github.com/Kaya0Hz/PintDex/releases) page and open it on your phone. PintDex isn't from the Play Store, so Android will ask you to allow installs from your browser or file app.
 
 ### Linux (Docker)
 
@@ -58,25 +58,7 @@ flutter run -d android  # Android device or emulator
 flutter test
 ```
 
-## Releasing
-
-Android only installs an update signed with the same key as the installed app, so releases need one permanent signing key. Tag builds fail without it. One-time setup, outside this repo:
-
-```bash
-keytool -genkeypair -v -keystore pintdex-release.jks -alias pintdex -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PintDex"
-base64 -w0 pintdex-release.jks
-```
-
-Use a password of letters and numbers. Add two repository secrets: `RELEASE_KEYSTORE_BASE64` (the output of the second command) and `RELEASE_KEYSTORE_PASSWORD`. Never commit the key, and keep a safe backup of it and its password: if it is lost, existing installs can never be updated.
-
-Then tag a commit and push the tag to trigger CI:
-
-```bash
-git tag -a v1.0.0 -m "v1.0.0"
-git push origin v1.0.0
-```
-
-This builds the release APK and AAB, attaches them to a GitHub Release, and publishes the Linux Docker image.
+To publish a release, see [RELEASING.md](RELEASING.md).
 
 ## Changelog and license
 
