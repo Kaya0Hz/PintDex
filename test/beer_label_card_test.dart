@@ -312,6 +312,28 @@ void main() {
       }
     });
 
+    testWidgets('notes stay between the red margin line and the edge of the paper', (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const notes = 'Juicy, soft, dangerously easy to drink.';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPintDexTheme(),
+          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer().copyWith(notes: notes))))),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(BeerLabelCard));
+      await tester.pumpAndSettle();
+      final card = tester.getRect(find.byType(BeerLabelCard));
+      final text = tester.getRect(find.text(notes));
+      // The notes panel spans 200 to 395 of the card's 420 units. The red line
+      // is 27 units into it, and the paper ends about 5 units before its edge.
+      expect(text.left - card.left, closeTo(200 + 27, 0.5));
+      expect(text.right - card.left, closeTo(395 - 12, 0.5));
+    });
+
     testWidgets('the card draws no live blur behind flavor icons', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

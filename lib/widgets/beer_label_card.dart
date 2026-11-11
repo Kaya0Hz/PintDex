@@ -870,7 +870,9 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
               final notesPaddingTop = firstRule - ruleGap * 0.703 - 1.5;
               return _BackPaperPanel(
                 backgroundAsset: 'assets/back-card/paper-background-lined1.png',
-                padding: EdgeInsets.fromLTRB(25, notesPaddingTop, 0, 0),
+                // Just right of the paper's red margin line, and wrapping
+                // before the paper's torn right edge.
+                padding: EdgeInsets.fromLTRB(27, notesPaddingTop, 12, 0),
                 child: Text(
                   _displayBackNotes(widget.beer.notes),
                   strutStyle: StrutStyle(fontFamily: 'Special Elite', fontSize: fontSize, height: ruleGap / fontSize, forceStrutHeight: true),
