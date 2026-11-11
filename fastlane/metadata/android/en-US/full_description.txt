@@ -2,14 +2,15 @@
 
 <p><b>Features</b></p>
 <ul>
-<li>Add beers with a label photo</li>
-<li>Rate sweetness, bitterness, body, acidity, and overall score</li>
-<li>Record brewery, style, ABV, notes, and where and when you bought it</li>
-<li>Log every drink and look back at your drink history</li>
-<li>Mark favorites, then search, sort, and filter your shelf</li>
-<li>See stats about your collection at a glance</li>
-<li>Export and import backups as files you control</li>
+<li>A shelf of beer cards: tap one to pick it up, flip it for the scorecard, swipe it back down</li>
+<li>Label photos you frame yourself, five ratings, up to three flavors, brewery, style, ABV, IBU and notes</li>
+<li>Where and when you bought it, serving size and price</li>
+<li>Log a drink with one tap, or add past drinks on earlier days</li>
+<li>Favorites, search, type filters and sorting</li>
+<li>Stats: drinks over time, spending, your taste, top flavors, types, breweries, where you buy and your top beers</li>
+<li>Backups with every photo, saved wherever you choose, plus a CSV export for spreadsheets</li>
+<li>Settings for date style, currency, ml or oz, haptics, reduce motion, new beer defaults and saved places</li>
 </ul>
 
 <p><b>Privacy</b></p>
-<p>No account, no ads, no tracking, and no internet permission. Your beers, photos, and settings are stored only in the app's private storage on your device.</p>
+<p>No account, no ads, no tracking, and no internet permission. Your beers, photos and settings stay on your device, and backups go only where you save them.</p>
