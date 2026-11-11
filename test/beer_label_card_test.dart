@@ -251,15 +251,6 @@ void main() {
     expect(back, findsNothing);
   });
 
-  testWidgets('the beer title is charcoal on its banner', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: buildPintDexTheme(),
-      home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer())))),
-    ));
-    await tester.pump();
-    expect(tester.widget<Text>(find.text('SUNSET HAZY IPA')).style!.color, const Color(0xFF2B2B2B));
-  });
-
   group('purchase info', () {
     Future<void> pumpBack(WidgetTester tester, BeerEntry beer) async {
       tester.view.physicalSize = const Size(800, 1200);

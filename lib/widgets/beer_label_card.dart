@@ -381,7 +381,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 textAlign: TextAlign.center,
                 style: theme.titleMedium?.copyWith(
                   fontFamily: 'Special Elite',
-                  color: const Color(0xFF2B2B2B),
+                  color: const Color(0xFF1F1410),
                   fontWeight: FontWeight.w900,
                   fontSize: 70,
                   letterSpacing: 0.6,
