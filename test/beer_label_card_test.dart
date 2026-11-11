@@ -251,6 +251,60 @@ void main() {
     expect(back, findsNothing);
   });
 
+  testWidgets('the beer title is light grey on its banner', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildPintDexTheme(),
+      home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer())))),
+    ));
+    await tester.pump();
+    expect(tester.widget<Text>(find.text('SUNSET HAZY IPA')).style!.color, const Color(0xFFBDBDBD));
+  });
+
+  group('purchase info', () {
+    Future<void> pumpBack(WidgetTester tester, BeerEntry beer) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildPintDexTheme(),
+        home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: beer)))),
+      ));
+      await tester.tap(find.byType(BeerLabelCard));
+      await tester.pumpAndSettle();
+    }
+
+    final twoDrinks = [DateTime(2026, 10, 1), DateTime(2026, 10, 2)];
+
+    testWidgets('no place entered shows Not set, never the menu label', (tester) async {
+      await pumpBack(tester, _beer().copyWith(purchaseLocationType: PurchaseLocationType.other, pricePerUnit: 5));
+      expect(find.text('CUSTOM'), findsNothing);
+      expect(find.text('Not set'), findsOneWidget);
+    });
+
+    testWidgets('a picked place type still shows its name', (tester) async {
+      await pumpBack(tester, _beer().copyWith(purchaseLocationType: PurchaseLocationType.pub));
+      expect(find.text('PUB'), findsOneWidget);
+    });
+
+    testWidgets('a long place ends with an ellipsis instead of vanishing', (tester) async {
+      const place = 'The Very Long Named Neighbourhood Bottle Shop and Taproom on Main Street';
+      await pumpBack(tester, _beer().copyWith(purchaseLocation: place));
+      expect(tester.widget<Text>(find.text(place.toUpperCase())).overflow, TextOverflow.ellipsis);
+    });
+
+    testWidgets('a typed total cost is what the card shows', (tester) async {
+      await pumpBack(tester, _beer().copyWith(pricePerUnit: 2.5, totalCost: 12.99, drinkHistory: twoDrinks));
+      expect(find.text('\$2.50'), findsOneWidget);
+      expect(find.text('\$12.99'), findsOneWidget);
+      expect(find.text('\$5.00'), findsNothing);
+    });
+
+    testWidgets('with no total, the card works it out from the price', (tester) async {
+      await pumpBack(tester, _beer().copyWith(pricePerUnit: 2.5, drinkHistory: twoDrinks));
+      expect(find.text('\$5.00'), findsOneWidget);
+    });
+  });
+
   group('drink dates', () {
     Future<void> pumpCard(WidgetTester tester, List<DateTime> drinks, {bool back = false, AppSettings? settings, bool full = false}) async {
       tester.view.physicalSize = const Size(800, 1200);
@@ -301,10 +355,10 @@ void main() {
       final settings = AppSettings()
         ..currencySymbol = '€'
         ..volumeUnit = VolumeUnit.usFlOz;
-      // Two drinks, so the total (€9.00) differs from the single price.
+      // The fixture has a typed total, which differs from the single price.
       await pumpCard(tester, [DateTime(2024, 3, 9), DateTime(2024, 3, 10)], settings: settings, back: true, full: true);
       expect(find.text('€4.50'), findsOneWidget);
-      expect(find.text('€9.00'), findsOneWidget);
+      expect(find.text('€1075.50'), findsOneWidget);
       expect(find.text('CAN 12 OZ'), findsOneWidget);
       expect(find.textContaining('\$'), findsNothing);
     });

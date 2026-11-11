@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/services/shelf_stats.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
@@ -380,7 +381,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 textAlign: TextAlign.center,
                 style: theme.titleMedium?.copyWith(
                   fontFamily: 'Special Elite',
-                  color: const Color(0xFF1F1410),
+                  color: const Color(0xFFBDBDBD),
                   fontWeight: FontWeight.w900,
                   fontSize: 70,
                   letterSpacing: 0.6,
@@ -1345,7 +1346,7 @@ class _BackPurchaseLineRow extends StatelessWidget {
             Text(
               value,
               maxLines: valueMaxLines,
-              overflow: valueMaxLines == 1 ? TextOverflow.ellipsis : TextOverflow.clip,
+              overflow: TextOverflow.ellipsis,
               style: fitFontSize == null ? valueStyle : valueStyle?.copyWith(fontSize: fitFontSize, height: compact ? 1.12 : 1.18),
             ),
           ],
@@ -1583,16 +1584,13 @@ String _displayPurchaseSource(BeerEntry beer) {
   if (location.isNotEmpty) {
     return location.toUpperCase();
   }
+  if (beer.purchaseLocationType == PurchaseLocationType.other) {
+    return 'Not set';
+  }
   return beer.purchaseLocationType.label.toUpperCase();
 }
 
-String _displayDrinkTotal(BuildContext context, BeerEntry beer) {
-  final single = beer.pricePerUnit;
-  if (single == null) {
-    return formatMoney(context, beer.totalCost);
-  }
-  return formatMoney(context, single * beer.timesDrunk);
-}
+String _displayDrinkTotal(BuildContext context, BeerEntry beer) => formatMoney(context, ShelfStats.spentOn(beer));
 
 /// The notes paper has four printed lines to write on.
 const _notesMaxLines = 4;

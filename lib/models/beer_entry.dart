@@ -46,6 +46,10 @@ const int beerRatingMax = 10;
 /// Longest tasting note the editor accepts and the card back shows in full.
 const int beerNotesMaxLength = 70;
 
+/// Longest beer name the editor accepts: the card shrinks a name to fit its
+/// banner on one line, and longer ones get too small to read on the shelf.
+const int beerTitleMaxLength = 40;
+
 const String _legacyFlavorKey = 'flavorRating';
 const String _legacySournessKey = 'sournessRating';
 const String _legacyMaltinessKey = 'maltinessRating';

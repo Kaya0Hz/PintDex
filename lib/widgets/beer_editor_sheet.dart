@@ -393,6 +393,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                       children: [
                         TextField(
                           controller: _titleController,
+                          maxLength: beerTitleMaxLength,
                           textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             labelText: 'Beer title',

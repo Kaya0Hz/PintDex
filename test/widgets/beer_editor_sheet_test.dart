@@ -161,6 +161,16 @@ void main() {
     expect(beerNotesMaxLength, 70);
   });
 
+  testWidgets('the beer title stops at the limit the card can show', (tester) async {
+    await _openSheet(tester);
+    final title = find.widgetWithText(TextField, 'Beer title');
+    expect(beerTitleMaxLength, 40);
+    expect(tester.widget<TextField>(title).maxLength, beerTitleMaxLength);
+    await tester.enterText(title, List.filled(50, 'a').join());
+    await tester.pump();
+    expect(tester.widget<TextField>(title).controller!.text.length, beerTitleMaxLength);
+  });
+
   testWidgets('existing beer renders its values without errors', (tester) async {
     await _openSheet(tester, initial: _existing);
 

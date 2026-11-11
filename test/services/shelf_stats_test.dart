@@ -79,6 +79,14 @@ void main() {
     expect(ShelfStats([_beer('x')], now: DateTime(2026)).averagePerDrink, isNull);
   });
 
+  test('a typed total cost wins over price per unit times drinks', () {
+    final beer = _beer('a', price: 2.5, total: 12.99, drinks: [DateTime(2026, 1, 1), DateTime(2026, 1, 2)]);
+    expect(ShelfStats.spentOn(beer), 12.99);
+    final stats = ShelfStats([beer], now: DateTime(2026, 2, 1));
+    expect(stats.totalSpent, 12.99);
+    expect(stats.averagePerDrink, closeTo(6.495, 0.001));
+  });
+
   test('breweries and places match any letter case and keep the first spelling', () {
     final stats = ShelfStats([
       _beer('a', overall: 8, brewery: 'Hopline', place: 'Corner Store'),

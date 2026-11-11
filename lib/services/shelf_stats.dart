@@ -86,12 +86,13 @@ class ShelfStats {
     return [for (var i = 0; i < 12; i++) (month: months[i], drinks: counts[i])];
   }
 
-  /// What a beer cost in all: the price per unit for each drink, or the
-  /// total cost when only that was entered (as the card back shows it).
+  /// What a beer cost in all: the total cost when one was entered, otherwise
+  /// the price per unit for each drink (as the card back shows it).
   static double? spentOn(BeerEntry beer) {
+    final total = beer.totalCost;
+    if (total != null) return total;
     final single = beer.pricePerUnit;
-    if (single != null) return single * beer.timesDrunk;
-    return beer.totalCost;
+    return single == null ? null : single * beer.timesDrunk;
   }
 
   double get totalSpent => beers.fold(0.0, (sum, beer) => sum + (spentOn(beer) ?? 0));
