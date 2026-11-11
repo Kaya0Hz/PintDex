@@ -11,8 +11,8 @@ Widths come from where the image is drawn:
   decodes it at, so nothing on screen loses detail;
 - other UI art: about 3.5 px per dp of its largest on-screen size.
 
-The full-size originals live outside the repo (the PintDex Vault); this
-script only changes the copies in assets/. Re-run it after adding new art:
+The full-size originals live outside the repo; this script only changes
+the copies in assets/. Re-run it after adding new art:
     python3 tool/art/shrink_assets.py
 
 Output is deterministic for a given Pillow version.

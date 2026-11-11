@@ -24,11 +24,12 @@ Single package (not a monorepo). No state management library — uses `ChangeNot
 |-----------|---------|
 | `lib/main.dart` | Entrypoint: inits `BeerRepository` + `AppSettings`, pumps `BeerTrackerApp` |
 | `lib/services/beer_repository.dart` | CRUD, JSON persistence in app support dir, backup import/export |
-| `lib/services/app_settings.dart` | Settings JSON persistence + theme presets |
+| `lib/services/app_settings.dart` | Settings JSON persistence + the app theme |
 | `lib/models/beer_entry.dart` | Data model with `toJson`/`fromJson`, legacy field migration |
 | `lib/screens/` | Settings and stats pages (home is in `lib/main.dart`) |
-| `lib/widgets/` | Editor sheet, bottle rating, image preview, feature log dialog |
-| `test/widget_test.dart` | Single smoke test |
+| `lib/widgets/` | Beer card, picked-up card, editor sheet, framed photo, ratings, image preview, release notes dialog, grunge UI kit |
+| `lib/utils/` | Formatting, layout, haptics, slogans, licenses |
+| `test/` | Unit and widget tests; `test/visual/` holds opt-in screenshot captures, skipped by default |
 
 ## CI
 
@@ -50,7 +51,3 @@ Update `CHANGELOG.md` when making user-facing changes (fixes, features, deprecat
 - Release builds sign with the permanent key from `android/key.properties` (never committed), or the debug key if that file is absent. CI writes it from secrets via `tool/ci/write_signing_config.sh`, and tag builds fail without them
 - No network calls, no backend, no auth — everything stored as JSON + images in `getApplicationSupportDirectory()`
 - App uses `dart:io` — web target won't compile
-
-## Last session (Jun 16)
-
-Added Docker + Android CI (`v0.1.0`), then fixed SDK/lib constraints and two source-level Flutter 3.27 regressions (`v0.1.1`). Created `AGENTS.md` and `CHANGELOG.md`.
