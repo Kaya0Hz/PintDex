@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 enum BeerType {
   all,
   sour,
@@ -376,9 +374,6 @@ class BeerEntry {
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
-
-  factory BeerEntry.fromJsonString(String source) =>
-      BeerEntry.fromJson(jsonDecode(source) as Map<String, dynamic>);
 
   static int _toRating(Object? value) {
     final raw = value is num ? value.toInt() : 0;
