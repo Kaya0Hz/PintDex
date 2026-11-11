@@ -345,8 +345,6 @@ class BeerEntry {
         'createdAt': createdAt.toIso8601String(),
       };
 
-  String toJsonString() => jsonEncode(toJson());
-
   factory BeerEntry.fromJson(Map<String, dynamic> json) {
     return BeerEntry(
       id: json['id'] as String,

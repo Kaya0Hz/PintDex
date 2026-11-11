@@ -28,7 +28,6 @@ void main() {
     expect(formatDateTime(context, DateTime(2026, 10, 1, 18, 30)), '1 Oct 2026, 6:30 PM');
     expect(formatDateTime(context, DateTime(2026, 10, 1, 0, 5)), '1 Oct 2026, 12:05 AM');
     expect(formatDateTime(context, null), 'Not set');
-    expect(formatDate(context, DateTime(2026, 10, 1, 18, 30)), '1 Oct 2026');
   });
 
   testWidgets('month first', (tester) async {

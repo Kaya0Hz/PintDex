@@ -50,13 +50,6 @@ String formatDateTime(BuildContext context, DateTime? value) {
   };
 }
 
-String formatDate(BuildContext context, DateTime? value) {
-  if (value == null) {
-    return 'Not set';
-  }
-  return formatDay(context, value);
-}
-
 /// Dates picked without a time (purchase dates, past drinks) are stored at
 /// exactly midnight, so exact midnight means "no time": it shows as the day.
 /// A drink logged with DRINK carries seconds, so it never lands here.
@@ -98,8 +91,4 @@ String formatServingSize(BuildContext context, ProductFormat format) {
   final ounces = (ml / _millilitresPerUsFlOz * 10).round() / 10;
   final text = ounces == ounces.roundToDouble() ? ounces.toStringAsFixed(0) : ounces.toStringAsFixed(1);
   return '$name $text OZ';
-}
-
-String fallbackText(String value) {
-  return value.trim().isEmpty ? 'Not set' : value.trim();
 }
