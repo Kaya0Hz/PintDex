@@ -65,6 +65,8 @@ class StatsContent extends StatelessWidget {
         showModalBottomSheet<bool>(
           context: context,
           isScrollControlled: true,
+          // A swipe down must not throw away a half-filled card.
+          enableDrag: false,
           backgroundColor: Colors.transparent,
           builder: (context) => BeerEditorSheet(repository: repository, settings: settings, initial: latest),
         );

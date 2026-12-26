@@ -583,6 +583,8 @@ class _BeerHomePageState extends State<BeerHomePage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // A swipe down must not throw away a half-filled card.
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (context) => BeerEditorSheet(repository: widget.repository, settings: widget.settings, initial: existing),
     );

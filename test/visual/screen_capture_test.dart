@@ -207,6 +207,28 @@ void main() {
     );
   });
 
+  for (final (name, taps) in [
+    ('editor-back', ['flip']),
+    ('editor-brewery', ['edit-brewery']),
+    ('editor-purchase', ['flip', 'edit-purchase']),
+    ('editor-drinks', ['flip', 'edit-drinks']),
+  ]) {
+    testWidgets(name, skip: skip != null, (tester) async {
+      await run(
+        tester,
+        name,
+        (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
+        prepare: (tester) async {
+          for (final tap in taps) {
+            await tester.tap(tap == 'flip' ? find.text('FLIP').hitTestable() : find.byKey(ValueKey(tap)));
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+        },
+      );
+    });
+  }
+
   testWidgets('kit', skip: skip != null, (tester) async {
     await run(tester, 'kit', (r, s) => const _KitGallery());
   });
