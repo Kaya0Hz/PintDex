@@ -262,7 +262,7 @@ void main() {
   testWidgets('settings', skip: skip != null, (tester) async {
     await run(tester, 'settings', (r, s) => SettingsPage(repository: r, settings: s));
     // The whole page, longer than any phone.
-    await run(tester, 'settings-all', (r, s) => SettingsPage(repository: r, settings: s), size: const Size(412, 3300));
+    await run(tester, 'settings-all', (r, s) => SettingsPage(repository: r, settings: s), size: const Size(412, 3500));
   });
 
   testWidgets('editor-new', skip: skip != null, (tester) async {

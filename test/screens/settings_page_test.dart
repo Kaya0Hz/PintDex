@@ -356,7 +356,7 @@ void main() {
     await _pumpSettings(tester, height: 8000);
     expect(find.textContaining('PintDex v$appVersion.'), findsOneWidget);
 
-    await _tapVisible(tester, find.text('Licenses'));
+    await _tapVisible(tester, find.text('Open source licenses'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });

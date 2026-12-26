@@ -271,19 +271,6 @@ class SettingsPage extends StatelessWidget {
                           }
                         },
                       ),
-                      const SizedBox(height: 12),
-                      _PaintButton(
-                        label: 'Licenses',
-                        onPressed: () => showLicensePage(
-                          context: context,
-                          applicationName: 'PintDex',
-                          applicationVersion: appVersion,
-                          applicationIcon: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Image.asset('assets/beer-icon.png', width: 64, height: 64, cacheWidth: 200),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -310,6 +297,29 @@ class SettingsPage extends StatelessWidget {
                     child: Text(
                       'v$appVersion',
                       style: boardText(size: 12),
+                    ),
+                  ),
+                ),
+                // Must stay findable: the licenses of the code PintDex is built
+                // on ask to come along with the app.
+                Center(
+                  child: TextButton(
+                    onPressed: () => showLicensePage(
+                      context: context,
+                      applicationName: 'PintDex',
+                      applicationVersion: appVersion,
+                      applicationIcon: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Image.asset('assets/beer-icon.png', width: 64, height: 64, cacheWidth: 200),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xB3000000),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text('Open source licenses', style: boardText(size: 12)),
                     ),
                   ),
                 ),

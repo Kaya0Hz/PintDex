@@ -10,6 +10,7 @@
 - Add/Edit beer is now the card itself: pick the type on the painted strips and the card takes its colors, tap a spot to write on a slip of paper (Next goes on to the following one, and breweries you have used are suggested), and flip it to score with the mugs and fill in purchase info, notes and drinks. The style has its own spot while editing. A swipe down no longer closes a half-filled beer
 - The flavor picker is a pantry: flavors stand on shelves in groups with tags to jump between them, and your picks sit in a tasting paddle that stays in view
 - Settings has its own look: dark boards with stencilled titles, painted sliders and paint strips to choose from
+- The licenses list opens from a small line at the bottom of Settings
 - Stats opens with a pub chalkboard that counts drinks, beers and favorites in tally marks. Your top flavors show their icons, and beer types their card colors
 - Favorites is a trophy wall: your best rated favorite hangs on chains under a crown, the rest on string below it, ranked. It no longer follows the shelf's sort
 - Add/Edit beer lies on a dark workbench with hops sprayed on the wood
