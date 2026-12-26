@@ -161,6 +161,7 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
                       flavors: group.flavors.sublist(start, math.min(start + perShelf, group.flavors.length)),
                       places: perShelf,
                       picks: _picks,
+                      shifted: (start ~/ perShelf).isOdd,
                       onTap: _toggle,
                     ),
                 ],
@@ -244,24 +245,33 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 32,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          Transform.flip(flipX: true, child: _end),
-          Container(
-            alignment: Alignment.center,
-            padding: const EdgeInsets.only(top: 3),
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/flavor-picker/tab-middle.png'),
-                scale: 3,
-                alignment: Alignment.centerLeft,
-                repeat: ImageRepeat.repeatX,
+          // Reaches a little under both ends, so no gap shows at the joins.
+          const Positioned.fill(
+            left: _endWidth - 3,
+            right: _endWidth - 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/flavor-picker/tab-middle.png'),
+                  fit: BoxFit.none,
+                  scale: 3,
+                  alignment: Alignment.centerLeft,
+                  repeat: ImageRepeat.repeatX,
+                ),
               ),
             ),
-            child: Text(label, maxLines: 1, style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _ink)),
           ),
-          _end,
+          Positioned(left: 0, child: Transform.flip(flipX: true, child: _end)),
+          const Positioned(right: 0, child: _end),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_endWidth, 3, _endWidth, 0),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label, maxLines: 1, style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _ink)),
+            ),
+          ),
         ],
       ),
     );
@@ -306,27 +316,53 @@ class _GroupTag extends StatelessWidget {
 }
 
 class _Shelf extends StatelessWidget {
-  const _Shelf({required this.flavors, required this.places, required this.picks, required this.onTap});
+  const _Shelf({required this.flavors, required this.places, required this.picks, required this.shifted, required this.onTap});
 
   final List<String> flavors;
   final int places;
+  final bool shifted;
   final List<String> picks;
   final ValueChanged<String> onTap;
 
   static const _iconHeight = 74.0;
+  static const _boardHeight = 34.0;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 112,
+      height: 117,
       child: Stack(
+        clipBehavior: Clip.none, // a lid is a little taller than its shelf
         children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _iconHeight - 5,
+            height: _boardHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                // Two boards end to end; every other shelf starts at another spot.
+                image: DecorationImage(
+                  image: const AssetImage('assets/flavor-picker/shelf.png'),
+                  fit: BoxFit.none, // the default would shrink it to the shelf's width
+                  scale: 2,
+                  alignment: shifted ? Alignment.centerRight : Alignment.centerLeft,
+                  repeat: ImageRepeat.repeatX,
+                ),
+              ),
+            ),
+          ),
+          // The shade the board throws on the wall.
           const Positioned(
-            left: 6,
-            right: 6,
-            top: _iconHeight - 1,
+            left: 0,
+            right: 0,
+            top: _iconHeight - 5 + _boardHeight,
             height: 14,
-            child: Image(image: AssetImage('assets/flavor-picker/shelf.png'), fit: BoxFit.fill),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xD9000000), Color(0x00000000)]),
+              ),
+            ),
           ),
           Positioned.fill(
             left: 10,
@@ -380,7 +416,7 @@ class _Shelf extends StatelessWidget {
                       child: _FlavorIcon(flavor, alignment: Alignment.bottomCenter),
                     ),
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 5),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: FittedBox(
