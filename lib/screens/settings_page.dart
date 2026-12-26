@@ -108,10 +108,17 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   title: 'Cards & dates',
-                  subtitle: "How dates, prices and serving sizes read. Times follow your phone's 24-hour setting.",
+                  subtitle: "Card colors, and how dates, prices and serving sizes read. Times follow your phone's 24-hour setting.",
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _NeonSwitchTile(
+                        title: 'Card colors by type',
+                        subtitle: 'Green for IPA, blue for lager and so on. Off makes every card purple and green',
+                        value: settings.cardColorsByType,
+                        onChanged: settings.setCardColorsByType,
+                      ),
+                      const SizedBox(height: 12),
                       const _SubLabel('Date style'),
                       _NeonSegments<DateStyle>(
                         options: const [(DateStyle.dayFirst, '1 Oct 2026'), (DateStyle.monthFirst, 'Oct 1, 2026')],

@@ -15,6 +15,7 @@ import 'package:beer_tracker/screens/stats_page.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -84,7 +85,7 @@ Future<void> _loadFonts() async {
   await load('MaterialIcons', ['$materialFonts/MaterialIcons-Regular.otf']);
 }
 
-Future<void> _capture(WidgetTester tester, Widget screen, String name) async {
+Future<void> _capture(WidgetTester tester, Widget screen, String name, {Future<void> Function(WidgetTester)? prepare}) async {
   final boundaryKey = GlobalKey();
   await tester.pumpWidget(
     RepaintBoundary(
@@ -97,6 +98,7 @@ Future<void> _capture(WidgetTester tester, Widget screen, String name) async {
     ),
   );
   await tester.pump(const Duration(milliseconds: 400));
+  await prepare?.call(tester);
 
   // Decode every asset image on screen before capturing.
   await tester.runAsync(() async {
@@ -132,18 +134,54 @@ void main() {
     }
   });
 
-  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build, {Size size = _phoneSize}) async {
+  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build, {Size size = _phoneSize, Future<void> Function(WidgetTester)? prepare}) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final repository = BeerRepository(seedEntries: _seed);
     final settings = AppSettings();
-    await _capture(tester, build(repository, settings), name);
+    await _capture(tester, build(repository, settings), name, prepare: prepare);
   }
 
   testWidgets('home', skip: skip != null, (tester) async {
     await run(tester, 'home', (r, s) => BeerHomePage(repository: r, settings: s..lastSeenAppVersion = appVersion));
   });
+
+  for (final back in [false, true]) {
+    testWidgets('card colors by type, ${back ? 'back' : 'front'}', skip: skip != null, (tester) async {
+      final types = BeerType.values.where((type) => type != BeerType.all).toList();
+      await run(
+        tester,
+        'card-colors-${back ? 'back' : 'front'}',
+        size: const Size(1500, 1010),
+        (r, s) => Scaffold(
+          body: GrungeBackground(
+            child: Wrap(
+              children: [
+                for (final (i, type) in types.indexed)
+                  SizedBox(
+                    width: 300,
+                    height: 500,
+                    child: BeerLabelCard(
+                      key: ValueKey(type),
+                      beer: _beer(i, '${type.label} beer', type, 8, ['citrus', 'tropical', 'hop'], favorite: i.isEven),
+                      onDrink: () async {},
+                      onEdit: () {},
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        prepare: back ? (tester) async {
+          for (final type in types) {
+            await tester.tap(find.byKey(ValueKey(type)));
+          }
+          await tester.pumpAndSettle();
+        } : null,
+      );
+    });
+  }
 
   testWidgets('stats', skip: skip != null, (tester) async {
     await run(tester, 'stats', (r, s) => StatsPage(repository: r, settings: s));

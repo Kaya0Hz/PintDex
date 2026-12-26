@@ -119,6 +119,7 @@ void main() {
   testWidgets('switches flip their settings and persist them', (tester) async {
     final settings = await _pumpSettings(tester);
     final toggles = <String, bool Function()>{
+      'Card colors by type': () => settings.cardColorsByType,
       'Show home tips': () => settings.showHomeTips,
       'Haptic buzz': () => settings.haptics,
       'Reduce motion': () => settings.reduceMotion,
@@ -148,7 +149,7 @@ void main() {
         final raw = file.readAsStringSync();
         if (raw.isNotEmpty) {
           final json = jsonDecode(raw) as Map<String, dynamic>;
-          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder && json['statsPlaces'] == settings.statsPlaces) {
+          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['cardColorsByType'] == settings.cardColorsByType && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder && json['statsPlaces'] == settings.statsPlaces) {
             saved = json;
           }
         }
