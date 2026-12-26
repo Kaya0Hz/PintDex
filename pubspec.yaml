@@ -96,6 +96,7 @@ flutter:
     - assets/flavor-profiles/vanilla.png
     - assets/flavor-profiles/wheat.png
     - assets/flavor-profiles/glow/
+    - assets/editor/slip-paper.png
     - assets/ui/banner-green.png
     - assets/ui/banner-purple.png
     - assets/ui/divider.png

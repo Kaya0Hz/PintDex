@@ -1095,6 +1095,9 @@ class _TypeStripState extends State<_TypeStrip> {
 
 /// A slip of paper that slides up over the card to write on.
 class _PaperSlip extends StatelessWidget {
+  /// Width over height of slip-paper.png.
+  static const _paperShape = 800 / 1211;
+
   const _PaperSlip({required this.title, required this.child, this.actions});
 
   final String title;
@@ -1105,32 +1108,45 @@ class _PaperSlip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(8, 24, 8, MediaQuery.of(context).viewInsets.bottom),
-        child: Theme(
-          data: _slipTheme(Theme.of(context)),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              image: DecorationImage(image: AssetImage('assets/back-card/paper-background1.png'), fit: BoxFit.fill),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(30, 24, 30, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(title.toUpperCase(), semanticsLabel: title, style: const TextStyle(fontFamily: _typewriter, fontSize: 16, letterSpacing: 1, color: _slipPurple)),
-                    const SizedBox(height: 8),
-                    child,
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: actions ?? [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
-                    ),
-                  ],
+    final media = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(6, media.viewPadding.top + 24, 6, media.viewInsets.bottom),
+      child: LayoutBuilder(
+        // The sheet of paper slides up from the bottom edge (or the keyboard) at
+        // its own proportions: a short slip shows less of it, and one that
+        // needs more room than the paper has scrolls. Stretching it to fit
+        // squashed the stains.
+        builder: (context, constraints) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxWidth / _paperShape),
+          child: Theme(
+            data: _slipTheme(Theme.of(context)),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/editor/slip-paper.png'),
+                  fit: BoxFit.fitWidth,
+                  alignment: Alignment.topCenter,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(34, 30, 34, 14 + (media.viewInsets.bottom > 0 ? 0 : media.viewPadding.bottom)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(title.toUpperCase(), semanticsLabel: title, style: const TextStyle(fontFamily: _typewriter, fontSize: 16, letterSpacing: 1, color: _slipInk)),
+                      const SizedBox(height: 8),
+                      child,
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: actions ?? [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
