@@ -19,6 +19,7 @@ import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -174,6 +175,32 @@ void main() {
     await shoot('favorites-empty', const [], _phoneSize);
     await shoot('favorites-one-column', wall, const Size(412, 1560), columns: 1);
     await shoot('favorites-wide', wall, const Size(1400, 1300));
+  });
+
+  // Frozen halfway through a flip: the wall must show beside the card.
+  testWidgets('favorites-flip', skip: skip != null, variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
+    await run(
+      tester,
+      'favorites-flip',
+      (_, s) => BeerHomePage(
+        repository: BeerRepository(seedEntries: [
+          _beer(0, 'Midnight Stout', BeerType.stout, 9, ['coffee', 'chocolate'], favorite: true),
+          _beer(1, 'Forest Sour', BeerType.sour, 8, ['cherry', 'tart'], favorite: true),
+          _beer(2, 'Harbor Lager', BeerType.lager, 7, ['honey'], favorite: true),
+        ]),
+        settings: s..lastSeenAppVersion = appVersion,
+      ),
+      prepare: (tester) async {
+        await tester.tap(find.byTooltip('Favorites'));
+        await tester.pumpAndSettle();
+        // Slow enough that the capture's own waits stop about a third in.
+        timeDilation = 3.64;
+        await tester.tapAt(tester.getCenter(find.text('MIDNIGHT STOUT')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+      },
+    );
+    timeDilation = 1;
   });
 
   testWidgets('home', skip: skip != null, (tester) async {

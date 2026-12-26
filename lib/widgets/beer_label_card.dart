@@ -147,6 +147,7 @@ class BeerLabelCard extends StatefulWidget {
     this.onEdit,
     this.onDrink,
     this.compact = false,
+    this.hung = false,
     this.edits,
   });
 
@@ -161,6 +162,9 @@ class BeerLabelCard extends StatefulWidget {
   final VoidCallback? onEdit;
   final Future<void> Function()? onDrink;
   final bool compact;
+
+  /// Hangs off the wall: drops a shadow, which turns with the card.
+  final bool hung;
 
   @override
   State<BeerLabelCard> createState() => _BeerLabelCardState();
@@ -304,6 +308,20 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
   }
 
   Widget _buildFaceShell(BuildContext context, _ScaleXFn x, _ScaleYFn y, {required bool frontFace, required Widget child, List<Widget>? overlay}) {
+    final face = _buildFace(context, x, y, frontFace: frontFace, overlay: overlay, child: child);
+    if (!widget.hung) {
+      return face;
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 22, offset: Offset(0, 11))],
+      ),
+      child: face,
+    );
+  }
+
+  Widget _buildFace(BuildContext context, _ScaleXFn x, _ScaleYFn y, {required bool frontFace, required Widget child, List<Widget>? overlay}) {
     final body = Semantics(
       button: widget.edits == null,
       child: InkWell(

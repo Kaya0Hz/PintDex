@@ -217,7 +217,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
         return TrophyWall(
           beers: favoriteBeers,
           columns: widget.settings.homeShelfColumns,
-          cardBuilder: (beer) => _buildCard(beer, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth),
+          cardBuilder: (beer) => _buildCard(beer, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth, hung: true),
         );
       case _HomeDestination.search:
         return _buildSearchPage(context);
@@ -349,11 +349,12 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
   }
 
-  Widget _buildCard(BeerEntry beer, {required bool dense}) {
+  Widget _buildCard(BeerEntry beer, {required bool dense, bool hung = false}) {
     return BeerCard(
       key: ValueKey(beer.id),
       beer: beer,
       dense: dense,
+      hung: hung,
       onDrink: () => _drinkBeer(beer),
       onEdit: () => _openEditor(existing: beer),
       onToggleFavorite: () => widget.repository.toggleFavorite(beer.id),
@@ -638,7 +639,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
 }
 
 class BeerCard extends StatefulWidget {
-  const BeerCard({super.key, required this.beer, required this.dense, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
+  const BeerCard({super.key, required this.beer, required this.dense, this.hung = false, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
 
   /// Only one shelf (home, favorites or search) is built at a time, so the
   /// beer id alone keeps the tag unique.
@@ -646,6 +647,9 @@ class BeerCard extends StatefulWidget {
 
   final BeerEntry beer;
   final bool dense;
+
+  /// Drops a shadow on the wall behind it (Favorites).
+  final bool hung;
   final Future<void> Function() onDrink;
   final VoidCallback onEdit;
   final VoidCallback? onToggleFavorite;
@@ -662,6 +666,7 @@ class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin
     final card = BeerLabelCard(
       beer: widget.beer,
       compact: widget.dense,
+      hung: widget.hung,
       onPickUp: widget.onPickUp,
       onEdit: widget.onEdit,
       onDrink: widget.onDrink,

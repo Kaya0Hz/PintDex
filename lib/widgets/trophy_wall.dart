@@ -17,6 +17,8 @@ class TrophyWall extends StatelessWidget {
   /// Cards side by side on a phone, 1 or 2, from Settings.
   final int columns;
 
+  /// Builds a card that brings its own shadow, so the shadow flips and lifts
+  /// with it.
   final Widget Function(BeerEntry beer) cardBuilder;
 
   /// A card's width for a height of 1.
@@ -142,7 +144,7 @@ class _TopSpot extends StatelessWidget {
             child: _Art('crown', label: empty ? null : 'Top favorite'),
           ),
           if (card != null) ...[
-            Positioned(left: left, top: cardTop, width: width, height: width / cardAspect, child: _Shadowed(child: card!)),
+            Positioned(left: left, top: cardTop, width: width, height: width / cardAspect, child: card!),
             // Only art: taps go to the card under it.
             Positioned.fill(child: IgnorePointer(child: Stack(children: [chain(left + 15 * k), chain(left + width - 15 * k)]))),
           ] else
@@ -219,7 +221,7 @@ class _HungCard extends StatelessWidget {
             ],
           ),
         ),
-        Expanded(child: Transform.rotate(angle: _tilts[rank % _tilts.length] * math.pi / 180, child: _Shadowed(child: child))),
+        Expanded(child: Transform.rotate(angle: _tilts[rank % _tilts.length] * math.pi / 180, child: child)),
       ],
     );
   }
@@ -251,21 +253,6 @@ class _StringPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StringPainter oldDelegate) => false;
-}
-
-class _Shadowed extends StatelessWidget {
-  const _Shadowed({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(4),
-          boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 12, offset: Offset(0, 6))],
-        ),
-        child: child,
-      );
 }
 
 class _Pin extends StatelessWidget {
