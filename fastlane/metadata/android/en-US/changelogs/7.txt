@@ -1,0 +1,9 @@
+PintDex 1.1.1:
+- The flavors page now matches the rest of the app, and your picks glow green
+
+New in 1.1:
+- Card colors by beer type (can be turned off)
+- 33 new flavors
+- Add and edit beers right on the card
+- Favorites is a trophy wall, Stats opens with a pub chalkboard
+- Fixes for large text and small phones

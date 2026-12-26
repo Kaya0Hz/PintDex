@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.1] — 2026-12-26
 
 ### Changed
 - The flavor picker matches the other pages: dark planks with sprayed hops, stencilled names, painted strips and dark shelves. A picked flavor glows green

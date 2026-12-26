@@ -44,19 +44,21 @@ Future<void> showFeatureLogDialog(BuildContext context, {required String version
     heading: StencilTitle('New in $version', color: NeonTone.green.color),
     board: BoardArt.boards[4],
     lines: [
-      _LogLine(GrungeAssets.icon(NeonGlyph.gallery, NeonTone.green), 'Card colors', 'Green for IPA, blue for lager and so on. You can turn it off in Settings.'),
-      _LogLine(GrungeAssets.icon(NeonGlyph.add, NeonTone.purple), '33 new flavors', 'Pick them from the shelves of the new pantry.'),
-      _LogLine(GrungeAssets.icon(NeonGlyph.edit, NeonTone.green), 'Edit on the card', '$tapWordCapitalized a spot to fill it in, then flip it to score.'),
-      _LogLine(GrungeAssets.icon(NeonGlyph.trophy, NeonTone.purple), 'Trophy wall', 'Your favorites, with the best rated on top.'),
-      _LogLine(GrungeAssets.icon(NeonGlyph.drink, NeonTone.green), 'Pub chalkboard', 'Stats keeps the tally in chalk.'),
-      _LogLine(GrungeAssets.icon(NeonGlyph.tune, NeonTone.purple), 'New look and fixes', 'New Settings boards, cards that flip like wood, and better large text.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.add, NeonTone.green), 'New flavors page', 'Dark planks and paint like the other pages, and your picks glow green.'),
+      const _LogDivider('Also new since 1.0'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.gallery, NeonTone.purple), 'Card colors', 'Green for IPA, blue for lager and so on. You can turn it off in Settings.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.add, NeonTone.green), '33 new flavors', 'From apple to watermelon, 57 in all.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.edit, NeonTone.purple), 'Edit on the card', '$tapWordCapitalized a spot to fill it in, then flip it to score.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.trophy, NeonTone.green), 'Trophy wall', 'Your favorites, with the best rated on top.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.drink, NeonTone.purple), 'Pub chalkboard', 'Stats keeps the tally in chalk.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.tune, NeonTone.green), 'New look and fixes', 'New Settings boards, cards that flip like wood, and better large text.'),
     ],
   );
 }
 
 /// A dark board, like the ones in Settings. When the screen is too small
 /// it scrolls, and the button stays in view.
-Future<void> _showLog(BuildContext context, {required Widget heading, required BoardArt board, required List<_LogLine> lines}) {
+Future<void> _showLog(BuildContext context, {required Widget heading, required BoardArt board, required List<Widget> lines}) {
   return showDialog<void>(
     context: context,
     barrierColor: const Color(0xB3000000),
@@ -92,6 +94,26 @@ Future<void> _showLog(BuildContext context, {required Widget heading, required B
       ),
     ),
   );
+}
+
+/// Parts the news of this version from older news below it.
+class _LogDivider extends StatelessWidget {
+  const _LogDivider(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const BoardLine(),
+            const SizedBox(height: 8),
+            Text(label, style: boardText(color: boardPurple)),
+          ],
+        ),
+      );
 }
 
 class _LogLine extends StatelessWidget {

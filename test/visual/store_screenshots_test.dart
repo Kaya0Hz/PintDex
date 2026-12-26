@@ -264,9 +264,12 @@ void main() {
 
   testWidgets('8 flavors', skip: skip != null, variant: android, (tester) async {
     final s = settings();
+    // Tests draw soft shadows as hard shapes; the picks need their real glow.
+    debugDisableShadows = false;
     await _shoot(tester, '8_flavors', s, const Scaffold(
       backgroundColor: Color(0xFF111111),
       body: FlavorPickerSheet(initial: ['citrus', 'tropical', 'hop']),
     ));
+    debugDisableShadows = true;
   });
 }
