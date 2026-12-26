@@ -121,11 +121,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Saved beers could not be read'), findsOneWidget);
+    expect(find.text('SAVED BEERS COULD NOT BE READ'), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Saved beers could not be read'), findsNothing);
+    expect(find.text('SAVED BEERS COULD NOT BE READ'), findsNothing);
     expect(repository.takeDamagedFileNotice(), isFalse);
   });
 

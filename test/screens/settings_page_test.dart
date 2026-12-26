@@ -9,6 +9,7 @@ import 'package:beer_tracker/services/backup_export.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:beer_tracker/widgets/grunge/board_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,14 +296,14 @@ void main() {
       await _pumpSettings(tester, settings: settings, repository: repository, height: 3400);
 
       await _tapVisible(tester, find.byTooltip('Rename Corner Store'));
-      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Hop Shop');
+      await tester.enterText(find.descendant(of: find.byType(BoardDialog), matching: find.byType(TextField)), 'Hop Shop');
       await tester.pump();
       expect(find.text('Already saved'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNull);
+      expect(tester.widget<PaintStrip>(find.widgetWithText(PaintStrip, 'Save')).onTap, isNull);
 
-      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '  Corner Market ');
+      await tester.enterText(find.descendant(of: find.byType(BoardDialog), matching: find.byType(TextField)), '  Corner Market ');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.widgetWithText(PaintStrip, 'Save'));
       await tester.pumpAndSettle();
 
       expect(settings.customPurchaseLocations, ['Corner Market', 'Hop Shop']);
@@ -317,12 +318,12 @@ void main() {
       await _pumpSettings(tester, settings: settings, repository: repository, height: 3400);
 
       await _tapVisible(tester, find.byTooltip('Delete Corner Store'));
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(find.widgetWithText(PaintStrip, 'Cancel'));
       await tester.pumpAndSettle();
       expect(settings.customPurchaseLocations, ['Corner Store']);
 
       await _tapVisible(tester, find.byTooltip('Delete Corner Store'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(PaintStrip, 'Delete'));
       await tester.pumpAndSettle();
 
       expect(settings.customPurchaseLocations, isEmpty);
@@ -542,22 +543,22 @@ void main() {
       Future<void> startErase(WidgetTester tester) async {
         await _tapVisible(tester, find.text('Erase all data'));
         await tester.pumpAndSettle();
-        expect(find.text('Export a backup first?'), findsOneWidget);
+        expect(find.text('EXPORT A BACKUP FIRST?'), findsOneWidget);
       }
 
       testWidgets('cancel at the first or second step erases nothing', variant: android, (tester) async {
         final (repository, settings) = await pumpWithBeers(tester);
 
         await startErase(tester);
-        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.tap(find.widgetWithText(PaintStrip, 'Cancel'));
         await tester.pumpAndSettle();
         expect(repository.entries, hasLength(2));
 
         await startErase(tester);
-        await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+        await tester.tap(find.widgetWithText(PaintStrip, 'Skip'));
         await tester.pumpAndSettle();
-        expect(find.text('Erase all data?'), findsOneWidget);
-        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        expect(find.text('ERASE ALL DATA?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(PaintStrip, 'Cancel'));
         await tester.pumpAndSettle();
         expect(repository.entries, hasLength(2));
         expect(settings.customPurchaseLocations, ['Corner Store']);
@@ -566,19 +567,19 @@ void main() {
       testWidgets('Erase stays off until ERASE is typed, then erases beers, photos and places only', variant: android, (tester) async {
         final (repository, settings) = await pumpWithBeers(tester);
         await startErase(tester);
-        await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+        await tester.tap(find.widgetWithText(PaintStrip, 'Skip'));
         await tester.pumpAndSettle();
 
-        FilledButton erase() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Erase'));
-        expect(erase().onPressed, isNull);
+        PaintStrip erase() => tester.widget<PaintStrip>(find.widgetWithText(PaintStrip, 'Erase'));
+        expect(erase().onTap, isNull);
         await tester.enterText(find.byType(TextField), 'eras');
         await tester.pump();
-        expect(erase().onPressed, isNull);
+        expect(erase().onTap, isNull);
         await tester.enterText(find.byType(TextField), 'erase');
         await tester.pump();
-        expect(erase().onPressed, isNotNull);
+        expect(erase().onTap, isNotNull);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Erase'));
+        await tester.tap(find.widgetWithText(PaintStrip, 'Erase'));
         await waitFor(tester, () => find.text('All beers erased').evaluate().isNotEmpty);
 
         expect(repository.entries, isEmpty);
@@ -595,12 +596,12 @@ void main() {
         mockSaveAs(() async => false);
         final (repository, _) = await pumpWithBeers(tester);
         await startErase(tester);
-        await tester.tap(find.widgetWithText(FilledButton, 'Export backup'));
+        await tester.tap(find.descendant(of: find.byType(BoardDialog), matching: find.text('Export backup')));
         await waitFor(tester, () => calls.isNotEmpty);
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pumpAndSettle();
 
-        expect(find.text('Erase all data?'), findsNothing);
+        expect(find.text('ERASE ALL DATA?'), findsNothing);
         expect(repository.entries, hasLength(2));
       });
 
@@ -608,11 +609,11 @@ void main() {
         mockSaveAs(() async => throw PlatformException(code: 'write_failed', message: 'disk full'));
         final (repository, _) = await pumpWithBeers(tester);
         await startErase(tester);
-        await tester.tap(find.widgetWithText(FilledButton, 'Export backup'));
+        await tester.tap(find.descendant(of: find.byType(BoardDialog), matching: find.text('Export backup')));
         await waitFor(tester, () => find.textContaining('Could not export the backup').evaluate().isNotEmpty);
         await tester.pumpAndSettle();
 
-        expect(find.text('Erase all data?'), findsNothing);
+        expect(find.text('ERASE ALL DATA?'), findsNothing);
         expect(repository.entries, hasLength(2));
       });
 
@@ -620,9 +621,9 @@ void main() {
         mockSaveAs(() async => true);
         await pumpWithBeers(tester);
         await startErase(tester);
-        await tester.tap(find.widgetWithText(FilledButton, 'Export backup'));
-        await waitFor(tester, () => find.text('Erase all data?').evaluate().isNotEmpty);
-        expect(find.text('Erase all data?'), findsOneWidget);
+        await tester.tap(find.descendant(of: find.byType(BoardDialog), matching: find.text('Export backup')));
+        await waitFor(tester, () => find.text('ERASE ALL DATA?').evaluate().isNotEmpty);
+        expect(find.text('ERASE ALL DATA?'), findsOneWidget);
       });
     });
 

@@ -11,6 +11,7 @@ import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/gestures.dart';
+import 'package:beer_tracker/widgets/grunge/board_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -273,7 +274,7 @@ void main() {
       final repository = await _openSheet(tester);
       await _save(tester);
       expect(repository.saves.single.draft.abv, isNull);
-      expect(find.text('Check these numbers'), findsNothing);
+      expect(find.text('CHECK THESE NUMBERS'), findsNothing);
     });
 
     for (final bad in ['1e999', '-5', 'abc']) {
@@ -282,7 +283,7 @@ void main() {
         await _fill(tester, 'ibu', bad);
         await _save(tester);
         expect(repository.saves, isEmpty);
-        expect(find.text('Check these numbers'), findsOneWidget);
+        expect(find.text('CHECK THESE NUMBERS'), findsOneWidget);
         expect(find.textContaining('IBU: use a plain number'), findsOneWidget);
         await tester.tap(find.text('OK'));
         await tester.pumpAndSettle();
@@ -295,7 +296,7 @@ void main() {
       final repository = await _openSheet(tester);
       repository.failSaveWith = Exception('disk full');
       await _save(tester);
-      expect(find.text('Could not save this beer'), findsOneWidget);
+      expect(find.text('COULD NOT SAVE THIS BEER'), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.byType(BeerEditorSheet), findsOneWidget);
@@ -541,7 +542,7 @@ void main() {
       await tester.pumpAndSettle();
       await pickLaterToday(tester);
 
-      expect(find.text('That time is still to come'), findsOneWidget);
+      expect(find.text('THAT TIME IS STILL TO COME'), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect((await save(tester, repository)).purchaseDate, DateTime(2026, 11, 10));
@@ -556,7 +557,7 @@ void main() {
       await tester.pumpAndSettle();
       await pickLaterToday(tester);
 
-      expect(find.text('That time is still to come'), findsOneWidget);
+      expect(find.text('THAT TIME IS STILL TO COME'), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect((await save(tester, repository)).drinkHistory, before);
@@ -571,7 +572,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(find.text('That time is still to come'), findsNothing);
+      expect(find.text('THAT TIME IS STILL TO COME'), findsNothing);
       expect((await save(tester, repository)).drinkHistory, [..._existing.drinkHistory, now]);
     });
   });
@@ -776,10 +777,10 @@ void main() {
     final repository = await _openSheet(tester, initial: _existing);
 
     await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
-    expect(find.text('Delete beer?'), findsOneWidget);
+    expect(find.text('DELETE BEER?'), findsOneWidget);
     expect(find.textContaining('Sunset Hazy IPA'), findsWidgets);
 
-    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Cancel')));
+    await tester.tap(find.descendant(of: find.byType(BoardDialog), matching: find.text('Cancel')));
     await tester.pumpAndSettle();
 
     expect(repository.deletes, isEmpty);
@@ -790,7 +791,7 @@ void main() {
     final repository = await _openSheet(tester, initial: _existing);
 
     await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(PaintStrip, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(repository.deletes, ['beer-1']);
@@ -807,7 +808,7 @@ void main() {
       repository.hold = Completer<void>();
       if (deleting) {
         await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(PaintStrip, 'Delete'));
       } else {
         await tester.tap(_saveButton);
       }
@@ -829,7 +830,7 @@ void main() {
       repository.hold = Completer<void>();
       if (deleting) {
         await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(PaintStrip, 'Delete'));
         await tester.pumpAndSettle();
       } else {
         await tester.tap(_saveButton);

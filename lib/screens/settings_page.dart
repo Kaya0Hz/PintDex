@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
+import 'package:beer_tracker/widgets/grunge/board_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -339,13 +340,13 @@ class SettingsPage extends StatelessWidget {
   Future<void> _eraseAll(BuildContext context) async {
     final choice = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Export a backup first?'),
+      builder: (context) => BoardDialog(
+        title: 'Export a backup first?',
         content: const Text('Erasing removes every beer, photo, drink and saved place from this phone. A backup lets you bring them back.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop('skip'), child: const Text('Skip')),
-          FilledButton(onPressed: () => Navigator.of(context).pop('export'), child: const Text('Export backup')),
+          PaintStrip(label: 'Cancel', paint: StripPaint.off, onTap: () => Navigator.of(context).pop()),
+          PaintStrip(label: 'Skip', paint: StripPaint.off, onTap: () => Navigator.of(context).pop('skip')),
+          PaintStrip(label: 'Export backup', paint: StripPaint.green, onTap: () => Navigator.of(context).pop('export')),
         ],
       ),
     );
@@ -381,12 +382,12 @@ class SettingsPage extends StatelessWidget {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Import backup?'),
+      builder: (context) => BoardDialog(
+        title: 'Import backup?',
         content: const Text('This will replace the current beer list with the backup file contents.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Import')),
+          PaintStrip(label: 'Cancel', paint: StripPaint.off, onTap: () => Navigator.of(context).pop(false)),
+          PaintStrip(label: 'Import', paint: StripPaint.green, onTap: () => Navigator.of(context).pop(true)),
         ],
       ),
     );
@@ -487,12 +488,13 @@ class _SavedPlaces extends StatelessWidget {
   Future<void> _delete(BuildContext context, String place) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete saved place?'),
+      builder: (context) => BoardDialog(
+        title: 'Delete saved place?',
+        danger: true,
         content: Text('Take "$place" off your saved places? Beers bought there keep it.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+          PaintStrip(label: 'Cancel', paint: StripPaint.off, onTap: () => Navigator.of(context).pop(false)),
+          PaintStrip(label: 'Delete', paint: StripPaint.red, onTap: () => Navigator.of(context).pop(true)),
         ],
       ),
     );
@@ -522,8 +524,9 @@ class _EraseConfirmDialogState extends State<_EraseConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     final typed = _controller.text.trim().toUpperCase() == 'ERASE';
-    return AlertDialog(
-      title: const Text('Erase all data?'),
+    return BoardDialog(
+      title: 'Erase all data?',
+      danger: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,14 +537,15 @@ class _EraseConfirmDialogState extends State<_EraseConfirmDialog> {
             controller: _controller,
             autofocus: true,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Type ERASE'),
+            style: boardText(color: boardInk, size: 17),
+            decoration: boardFieldDecoration(label: 'Type ERASE'),
             onChanged: (_) => setState(() {}),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        FilledButton(onPressed: typed ? () => Navigator.of(context).pop(true) : null, child: const Text('Erase')),
+        PaintStrip(label: 'Cancel', paint: StripPaint.off, onTap: () => Navigator.of(context).pop(false)),
+        PaintStrip(label: 'Erase', paint: StripPaint.red, onTap: typed ? () => Navigator.of(context).pop(true) : null),
       ],
     );
   }
@@ -575,21 +579,20 @@ class _RenamePlaceDialogState extends State<_RenamePlaceDialog> {
   @override
   Widget build(BuildContext context) {
     final problem = _problem;
-    return AlertDialog(
-      title: const Text('Rename place'),
+    return BoardDialog(
+      title: 'Rename place',
+      tone: NeonTone.purple,
       content: TextField(
         controller: _controller,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(labelText: 'Name', errorText: problem),
+        style: boardText(color: boardInk, size: 17),
+        decoration: boardFieldDecoration(label: 'Name', error: problem),
         onChanged: (_) => setState(() {}),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: problem == null ? () => Navigator.of(context).pop(_controller.text.trim()) : null,
-          child: const Text('Save'),
-        ),
+        PaintStrip(label: 'Cancel', paint: StripPaint.off, onTap: () => Navigator.of(context).pop()),
+        PaintStrip(label: 'Save', paint: StripPaint.green, onTap: problem == null ? () => Navigator.of(context).pop(_controller.text.trim()) : null),
       ],
     );
   }
@@ -615,15 +618,31 @@ class _SloganPickerRow extends StatelessWidget {
         onTap: () async {
           final picked = await showDialog<int>(
             context: context,
-            builder: (context) => SimpleDialog(
-              title: const Text('Keep which slogan?'),
-              children: [
-                for (var i = 0; i < heroSlogans.length; i++)
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.of(context).pop(i),
-                    child: Text(heroSlogans[i], style: TextStyle(fontWeight: i == index ? FontWeight.w900 : FontWeight.w400)),
-                  ),
-              ],
+            builder: (context) => BoardDialog(
+              title: 'Keep which slogan?',
+              tone: NeonTone.purple,
+              content: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < heroSlogans.length; i++)
+                      Semantics(
+                        button: true,
+                        selected: i == index,
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).pop(i),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(heroSlogans[i], style: boardText(color: i == index ? NeonTone.green.color : boardInk, size: 16)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           );
           if (picked != null) {

@@ -7,6 +7,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
+import 'package:beer_tracker/widgets/grunge/board_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/lightning_rule.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
@@ -580,10 +581,11 @@ class _BeerHomePageState extends State<BeerHomePage> {
     }
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Saved beers could not be read'),
+      builder: (context) => BoardDialog(
+        title: 'Saved beers could not be read',
+        danger: true,
         content: const Text('The file holding your beers was damaged, so the shelf is empty. The damaged file was kept. If you have a backup, restore it in Settings > Backup.'),
-        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+        actions: [PaintStrip(label: 'OK', paint: StripPaint.green, onTap: () => Navigator.of(context).pop())],
       ),
     );
   }

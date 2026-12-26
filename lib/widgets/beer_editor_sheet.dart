@@ -14,6 +14,7 @@ import 'package:beer_tracker/widgets/image_preview_dialog.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:beer_tracker/widgets/grunge/board_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -208,10 +209,10 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   /// A plain message over the sheet (a snack bar would sit behind it).
   Future<void> _showProblem(String title, String message) => showDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
+        builder: (context) => BoardDialog(
+          title: title,
+          actions: [PaintStrip(label: 'OK', paint: StripPaint.green, onTap: () => Navigator.of(context).pop())],
           content: Text(message),
-          actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
         ),
       );
 
@@ -290,12 +291,13 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     final beer = widget.initial!;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete beer?'),
+      builder: (context) => BoardDialog(
+        title: 'Delete beer?',
+        danger: true,
         content: Text("Delete ${beer.title}? Its drinks and photo go with it. This can't be undone."),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+          PaintStrip(label: 'Cancel', paint: StripPaint.off, onTap: () => Navigator.of(context).pop(false)),
+          PaintStrip(label: 'Delete', paint: StripPaint.red, onTap: () => Navigator.of(context).pop(true)),
         ],
       ),
     );

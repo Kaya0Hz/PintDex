@@ -4,6 +4,7 @@
 
 ### Changed
 - The flavor picker matches the other pages: dark planks with sprayed hops, stencilled names, painted strips and dark shelves. A picked flavor glows green
+- Every small window, from "Delete beer?" to renaming a place, is a dark board with painted buttons; the ones that delete something are red. The date and time pickers and the messages at the bottom match too
 
 ## [1.1.0] — 2026-12-26
 

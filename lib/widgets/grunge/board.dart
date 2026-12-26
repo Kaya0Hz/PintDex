@@ -266,7 +266,8 @@ class PaintStrip extends StatelessWidget {
 
   final String label;
   final StripPaint paint;
-  final VoidCallback onTap;
+  /// Null switches it off: it then looks unpainted.
+  final VoidCallback? onTap;
 
   /// Null for a plain button.
   final bool? selected;
@@ -276,8 +277,10 @@ class PaintStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paint = onTap == null ? StripPaint.off : this.paint;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       child: Material(
         type: MaterialType.transparency,
@@ -298,7 +301,7 @@ class PaintStrip extends StatelessWidget {
             ),
             child: Center(
               heightFactor: 1,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: boardText(color: paint.text, size: 15.5)),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: boardText(color: onTap == null ? paint.text.withValues(alpha: 0.45) : paint.text, size: 15.5)),
             ),
           ),
         ),

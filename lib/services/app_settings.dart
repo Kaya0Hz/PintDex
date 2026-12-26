@@ -440,6 +440,56 @@ T _enumFromStorage<T extends Enum>(List<T> values, Object? stored, T fallback) {
 
 const Color _accent = Color(0xFFD39A43);
 
+// The boards' colors, for the windows Flutter draws itself.
+const Color _boardBlack = Color(0xFF191918);
+const Color _boardCream = Color(0xFFF4E2BF);
+const Color _paintGreen = Color(0xFFBCF40E);
+const Color _onGreen = Color(0xFF111408);
+
+const _windowShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8)), side: BorderSide(color: Color(0xFF5A4A38), width: 2));
+final _quietButton = TextButton.styleFrom(foregroundColor: _boardCream);
+final _greenButton = TextButton.styleFrom(foregroundColor: _paintGreen);
+
+WidgetStateProperty<Color?> _whenSelected(Color selected, Color other) => WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected) ? selected : (states.contains(WidgetState.disabled) ? other.withValues(alpha: other.a * 0.35) : other),
+    );
+
+final _datePickerTheme = DatePickerThemeData(
+  backgroundColor: _boardBlack,
+  surfaceTintColor: Colors.transparent,
+  shape: _windowShape,
+  headerForegroundColor: _paintGreen,
+  weekdayStyle: const TextStyle(fontFamily: 'Special Elite', color: _boardCream),
+  dayForegroundColor: _whenSelected(_onGreen, _boardCream),
+  dayBackgroundColor: _whenSelected(_paintGreen, Colors.transparent),
+  todayForegroundColor: _whenSelected(_onGreen, _paintGreen),
+  todayBackgroundColor: _whenSelected(_paintGreen, Colors.transparent),
+  todayBorder: const BorderSide(color: _paintGreen),
+  yearForegroundColor: _whenSelected(_onGreen, _boardCream),
+  yearBackgroundColor: _whenSelected(_paintGreen, Colors.transparent),
+  dividerColor: const Color(0x33F4E2BF),
+  cancelButtonStyle: _quietButton,
+  confirmButtonStyle: _greenButton,
+);
+
+const _timeBox = Color(0xFF262624);
+final _timePickerTheme = TimePickerThemeData(
+  backgroundColor: _boardBlack,
+  shape: _windowShape,
+  helpTextStyle: const TextStyle(fontFamily: 'Special Elite', fontSize: 14, color: _boardCream),
+  hourMinuteColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.selected) ? _paintGreen : _timeBox),
+  hourMinuteTextColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.selected) ? _onGreen : _boardCream),
+  dayPeriodColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.selected) ? const Color(0xFF6B2FB0) : Colors.transparent),
+  dayPeriodTextColor: _boardCream,
+  dayPeriodBorderSide: const BorderSide(color: Color(0xFF6B2FB0)),
+  dialBackgroundColor: _timeBox,
+  dialHandColor: _paintGreen,
+  dialTextColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.selected) ? _onGreen : _boardCream),
+  entryModeIconColor: _boardCream,
+  cancelButtonStyle: _quietButton,
+  confirmButtonStyle: _greenButton,
+);
+
 ThemeData buildPintDexTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: _accent,
@@ -491,6 +541,14 @@ ThemeData buildPintDexTheme() {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: scheme.outlineVariant)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: scheme.outlineVariant)),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: scheme.tertiary, width: 1.4)),
+    ),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: _paintGreen, selectionHandleColor: _paintGreen, selectionColor: _paintGreen.withValues(alpha: 0.3)),
+    datePickerTheme: _datePickerTheme,
+    timePickerTheme: _timePickerTheme,
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: _boardBlack,
+      contentTextStyle: TextStyle(fontFamily: 'Special Elite', fontSize: 14, color: _boardCream),
+      shape: RoundedRectangleBorder(side: BorderSide(color: _paintGreen, width: 1.5)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
