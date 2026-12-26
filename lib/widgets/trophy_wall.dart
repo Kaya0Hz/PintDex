@@ -5,6 +5,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/utils/card_flip.dart';
 import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
+import 'package:beer_tracker/widgets/turning_chain.dart';
 import 'package:flutter/material.dart';
 
 /// The Favorites page: the best beer hangs on chains under a sprayed crown,
@@ -131,28 +132,8 @@ class _TopSpot extends StatelessWidget {
     // One pin under the crown, on the line the card turns around, so the
     // chains can turn with the card while the pin stays put.
     final pin = Offset(room / 2, 124 * k);
+    final cardCenter = Offset(room / 2, cardTop + width / cardAspect / 2);
     final corner = Offset(width / 2 - 15 * k, cardTop + 8 * k - pin.dy);
-    Widget chain(double side) => Positioned(
-          left: pin.dx - 11 * k,
-          top: pin.dy,
-          width: 22 * k,
-          height: corner.distance,
-          child: Transform.rotate(
-            angle: -side * math.atan2(corner.dx, corner.dy),
-            alignment: Alignment.topCenter,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage('assets/favorites/chain.webp'),
-                  fit: BoxFit.fitWidth,
-                  alignment: Alignment.bottomCenter,
-                  repeat: ImageRepeat.repeatY,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ),
-            ),
-          ),
-        );
     Widget cornerPin(double side) => Positioned(
           left: pin.dx + side * corner.dx - 9 * k,
           top: pin.dy + corner.dy - 9 * k,
@@ -178,11 +159,34 @@ class _TopSpot extends StatelessWidget {
             // Only art: taps go to the card under it.
             Positioned.fill(
               child: IgnorePointer(
-                child: _TurnsWithCard(
-                  turn: turn!,
-                  cardWidth: width,
-                  cardCenter: Offset(room / 2, cardTop + width / cardAspect / 2),
-                  child: Stack(clipBehavior: Clip.none, children: [chain(-1), chain(1), cornerPin(-1), cornerPin(1)]),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    ValueListenableBuilder(
+                      valueListenable: turn!,
+                      builder: (context, turn, _) => Stack(
+                        clipBehavior: Clip.none,
+                        fit: StackFit.expand,
+                        children: [
+                          for (final side in const [-1.0, 1.0])
+                            TurningChain(
+                              pin: pin,
+                              corner: pin + Offset(side * corner.dx, corner.dy),
+                              center: cardCenter,
+                              flip: cardFlipTransform(turn, cardWidth: width),
+                              turn: turn,
+                            ),
+                        ],
+                      ),
+                    ),
+                    _TurnsWithCard(
+                      turn: turn!,
+                      cardWidth: width,
+                      cardCenter: cardCenter,
+                      child: Stack(clipBehavior: Clip.none, children: [cornerPin(-1), cornerPin(1)]),
+                    ),
+                  ],
                 ),
               ),
             ),
