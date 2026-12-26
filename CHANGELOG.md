@@ -6,6 +6,7 @@ A new look for every page, 33 new flavors and card colors by beer type.
 
 ### Added
 - Card colors by type: each beer type has its own colors on the front and back of its card (green for IPA, blue for lager, dark brown for stout and so on; sour keeps the original purple and green), including the paint splash on its notes. Turn it off in Settings > Cards & dates to make every card purple and green
+- After an update, the app shows what is new; a first install gets the full welcome
 - 33 new flavors, from apple and grapefruit to bourbon, marshmallow and hibiscus
 
 ### Changed

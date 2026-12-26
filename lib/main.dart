@@ -597,7 +597,13 @@ class _BeerHomePageState extends State<BeerHomePage> {
       return;
     }
 
-    await showFeatureLogDialog(context, version: appVersion);
+    // Never seen any notes and no beers yet: a new install, not an update.
+    final isNewInstall = widget.settings.lastSeenAppVersion == null && widget.repository.entries.isEmpty;
+    if (isNewInstall) {
+      await showWelcomeDialog(context);
+    } else {
+      await showFeatureLogDialog(context, version: appVersion);
+    }
     if (mounted) {
       await widget.settings.markFeatureLogSeen(appVersion);
     }
