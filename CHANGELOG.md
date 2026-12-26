@@ -9,6 +9,7 @@
 ### Changed
 - Add/Edit beer is now the card itself: pick the type on the painted strips and the card takes its colors, tap a spot to write on a slip of paper (Next goes on to the following one, and breweries you have used are suggested), and flip it to score with the mugs and fill in purchase info, notes and drinks. The style has its own spot while editing. A swipe down no longer closes a half-filled beer
 - The flavor picker is a pantry: flavors stand on shelves in groups with tags to jump between them, and your picks sit in a tasting paddle that stays in view
+- Settings has its own look: boards with taped-on titles, light switches and paint strips to choose from
 
 ### Fixed
 - The lines around a card's Drink and Edit buttons fade smoothly from one color to the other instead of going dark in the middle

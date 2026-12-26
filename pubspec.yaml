@@ -72,6 +72,7 @@ flutter:
     - assets/back-card/beer-mug-grey-empty.png
     - assets/back-card/green-clock.png
     - assets/flavor-picker/
+    - assets/settings/
     - assets/flavor-profiles/apple.png
     - assets/flavor-profiles/banana.png
     - assets/flavor-profiles/berry.png
