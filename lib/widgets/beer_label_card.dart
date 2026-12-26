@@ -274,7 +274,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
           children: [
             _BackgroundLayer(
               frontFace: frontFace,
-              child: _DecorativeAssetLayer(frontFace ? 'assets/cards/shared/base-board-v12.png' : 'assets/cards/shared/base-board-v15.png'),
+              child: _DecorativeAssetLayer(frontFace ? 'assets/cards/shared/base-board-v12.png' : 'assets/cards/shared/base-board-v15.png', tint: _Tint.none),
             ),
             if (frontFace) ...[
               Positioned(
@@ -903,7 +903,14 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           top: y(_LabelLayout.backHistoryBackground.top),
           width: x(_LabelLayout.backHistoryBackground.width),
           height: y(_LabelLayout.backHistoryBackground.height),
-          child: const _DecorativeAssetLayer('assets/back-card/last-drank-background.png', cacheWidth: 700, tint: _Tint.backBanner),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const _DecorativeAssetLayer('assets/back-card/last-drank-background.png', cacheWidth: 700, tint: _Tint.none),
+              // The strip, splashes and frame again, in the type's colours.
+              if (_colors.backBannerFilter != null) const _DecorativeAssetLayer('assets/back-card/last-drank-paint.png', cacheWidth: 700, tint: _Tint.backBanner),
+            ],
+          ),
         ),
         Positioned(
           left: x(_LabelLayout.backHistoryPanel.left),

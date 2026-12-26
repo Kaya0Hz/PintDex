@@ -99,7 +99,7 @@ void main() {
     expect(await brewery(AppSettings()..cardColorsByType = false), BeerCardColors.original.value);
   });
 
-  testWidgets('only the splash on the notes paper follows the type', (tester) async {
+  testWidgets('only the paint on the back follows the type', (tester) async {
     Future<Set<String>> tintedArt(BeerType type) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: Center(child: SizedBox(width: 300, child: BeerLabelCard(key: ValueKey(type), beer: _beer(type))))),
@@ -116,7 +116,9 @@ void main() {
 
     final lager = await tintedArt(BeerType.lager);
     expect(lager, contains('assets/back-card/notes-splash.png'));
-    expect(lager.where((asset) => asset.contains('paper')), isEmpty);
+    // The board, the paper and the history panel keep their own colours.
+    expect(lager.where((asset) => asset.contains('paper') || asset.contains('base-board') || asset.contains('background')), isEmpty);
+    expect(lager, contains('assets/back-card/last-drank-paint.png'));
     expect(await tintedArt(BeerType.sour), isEmpty);
   });
 }
