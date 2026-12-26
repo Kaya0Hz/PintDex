@@ -1,4 +1,6 @@
 import 'package:beer_tracker/utils/layout.dart';
+import 'package:beer_tracker/widgets/grunge/board.dart';
+import 'package:beer_tracker/widgets/grunge/grunge_assets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -6,21 +8,30 @@ import 'package:flutter/material.dart';
 Future<void> showWelcomeDialog(BuildContext context) {
   // Phones pick a card up; the desktop flips it in place (as on the shelf).
   final cardTap = defaultTargetPlatform == TargetPlatform.android
-      ? 'Tap a card to pick it up and read it; tap it again to flip it.'
+      ? 'Tap a card to pick it up, tap it again to flip it.'
       : 'Click a card to flip it.';
   return _showLog(
     context,
-    title: 'Welcome to PintDex',
-    intro: 'Your own beer journal. Here is what you can do.',
+    heading: Semantics(
+      header: true,
+      label: 'Welcome to PintDex',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          Text('Welcome to', style: boardText(color: boardInk, size: 18)),
+          const SizedBox(height: 4),
+          Image.asset('assets/pint-dex-title-logo-v1.png', width: 190, filterQuality: FilterQuality.medium),
+        ],
+      ),
+    ),
+    board: BoardArt.boards[2],
     lines: [
-      'Build a shelf of beer cards: photo, ratings and flavors on the front; scores, purchase info and drink history on the back.',
-      cardTap,
-      'Add a beer right on its card: $tapWord a spot to fill it in, pick up to three of 57 flavors, and flip it to score with the mugs.',
-      '$tapWordCapitalized DRINK to log a drink. In Edit beer, add past drinks or delete a beer.',
-      'Each beer type has its own card colors. You can turn that off in Settings.',
-      'Heart your favorites to hang them on the trophy wall, and see your drinks add up in Stats.',
-      'Back up and restore with photos, or export a spreadsheet (CSV).',
-      'No account, no ads, no tracking: everything stays on your device.',
+      _LogLine(GrungeAssets.icon(NeonGlyph.gallery, NeonTone.green), 'Your shelf', 'Every beer gets its own card. $cardTap'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.edit, NeonTone.purple), 'Add a beer', '$tapWordCapitalized a spot on the card to fill it in, then flip it to score.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.drink, NeonTone.green), 'Log a drink', '$tapWordCapitalized DRINK on a card each time you have one.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.trophy, NeonTone.purple), 'Favorites', 'Heart a beer to hang it on the trophy wall.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.download, NeonTone.green), 'Backups', 'Save your beers and photos to a file in Settings.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.save, NeonTone.purple), 'Only yours', 'No account, no ads, no tracking. It all stays on this device.'),
     ],
   );
 }
@@ -30,66 +41,85 @@ Future<void> showWelcomeDialog(BuildContext context) {
 Future<void> showFeatureLogDialog(BuildContext context, {required String version}) {
   return _showLog(
     context,
-    title: 'New in PintDex $version',
-    intro: 'A new look for every page, and more flavors to pick from.',
+    heading: StencilTitle('New in $version', color: NeonTone.green.color),
+    board: BoardArt.boards[4],
     lines: [
-      'Card colors by type: green for IPA, blue for lager, dark brown for stout and so on. Prefer purple and green? Turn it off in Settings > Cards & dates.',
-      '33 new flavors, on the shelves of a new pantry.',
-      'Add and edit a beer right on its card: $tapWord a spot to fill it in, and flip it to score with the mugs.',
-      'Favorites is a trophy wall, with your best rated beer on top.',
-      'Stats opens with a pub chalkboard that keeps the tally.',
-      'Settings has new boards and sliders, and cards flip like solid wood.',
-      'Fixes for large text, small phones, and saving or deleting a beer.',
-      'Your beers, photos and settings stay as they were.',
+      _LogLine(GrungeAssets.icon(NeonGlyph.gallery, NeonTone.green), 'Card colors', 'Green for IPA, blue for lager and so on. You can turn it off in Settings.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.add, NeonTone.purple), '33 new flavors', 'Pick them from the shelves of the new pantry.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.edit, NeonTone.green), 'Edit on the card', '$tapWordCapitalized a spot to fill it in, then flip it to score.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.trophy, NeonTone.purple), 'Trophy wall', 'Your favorites, with the best rated on top.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.drink, NeonTone.green), 'Pub chalkboard', 'Stats keeps the tally in chalk.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.tune, NeonTone.purple), 'New look and fixes', 'New Settings boards, cards that flip like wood, and better large text.'),
     ],
   );
 }
 
-Future<void> _showLog(BuildContext context, {required String title, required String intro, required List<String> lines}) {
+/// A dark board, like the ones in Settings. When the screen is too small
+/// it scrolls, and the button stays in view.
+Future<void> _showLog(BuildContext context, {required Widget heading, required BoardArt board, required List<_LogLine> lines}) {
   return showDialog<void>(
     context: context,
-    builder: (context) {
-      final scheme = Theme.of(context).colorScheme;
-      return AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(intro, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 14),
-              for (final line in lines) _LogLine(color: scheme.tertiary, text: line),
-            ],
-          ),
+    barrierColor: const Color(0xB3000000),
+    builder: (context) => Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Stack(
+          children: [
+            Positioned.fill(child: BoardBackdrop(board)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(26, 28, 26, 26),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [heading, const SizedBox(height: 18), ...lines],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  PaintStrip(label: 'Got it', paint: StripPaint.green, onTap: () => Navigator.of(context).pop()),
+                ],
+              ),
+            ),
+          ],
         ),
-        actions: [
-          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Got it')),
-        ],
-      );
-    },
+      ),
+    ),
   );
 }
 
 class _LogLine extends StatelessWidget {
-  const _LogLine({required this.color, required this.text});
+  const _LogLine(this.icon, this.name, this.text);
 
-  final Color color;
+  final String icon;
+  final String name;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: Icon(Icons.circle, size: 8, color: color),
+          Image.asset(icon, width: 32, height: 32, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: boardText(color: boardInk, size: 17)),
+                const SizedBox(height: 2),
+                Text(text, style: boardText()),
+              ],
+            ),
           ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text)),
         ],
       ),
     );

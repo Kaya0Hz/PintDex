@@ -38,10 +38,12 @@ BeerEntry _beer(int i) {
   );
 }
 
-Future<AppSettings> _open(WidgetTester tester, {String? lastSeen, bool withBeer = false}) async {
-  tester.view.physicalSize = const Size(412, 915);
+Future<AppSettings> _open(WidgetTester tester, {String? lastSeen, bool withBeer = false, Size size = const Size(412, 915), double textScale = 1}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final settings = AppSettings()..lastSeenAppVersion = lastSeen;
   await tester.pumpWidget(AppSettingsScope(
     settings: settings,
@@ -54,8 +56,8 @@ Future<AppSettings> _open(WidgetTester tester, {String? lastSeen, bool withBeer 
   return settings;
 }
 
-final Finder _welcome = find.text('Welcome to PintDex');
-final Finder _new = find.text('New in PintDex $appVersion');
+final Finder _welcome = find.text('Welcome to');
+final Finder _new = find.text('NEW IN $appVersion');
 
 void main() {
   testWidgets('a first install gets the full welcome, once', (tester) async {
@@ -93,4 +95,22 @@ void main() {
     expect(_new, findsNothing);
     expect(_welcome, findsNothing);
   });
+
+  for (final lastSeen in [null, '1.0.0']) {
+    for (final size in const [Size(320, 480), Size(640, 340), Size(1600, 900)]) {
+      testWidgets('${lastSeen == null ? 'welcome' : 'news'} fits ${size.width.toInt()}x${size.height.toInt()} with huge text', (tester) async {
+        await _open(tester, lastSeen: lastSeen, size: size, textScale: 2);
+        expect(tester.takeException(), isNull);
+        // The button is always on screen, and the last line can be reached.
+        await tester.scrollUntilVisible(
+          find.text(lastSeen == null ? 'Only yours' : 'New look and fixes'),
+          100,
+          scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)),
+        );
+        await tester.tap(find.text('Got it'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+      });
+    }
+  }
 }

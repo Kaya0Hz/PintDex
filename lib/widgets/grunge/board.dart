@@ -82,14 +82,14 @@ class BoardSection extends StatelessWidget {
       child: Stack(
         key: title == null ? null : ValueKey('section-$title'),
         children: [
-          Positioned.fill(child: _Board(board)),
+          Positioned.fill(child: BoardBackdrop(board)),
           Padding(
             padding: padding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (title != null) ...[
-                  _StencilTitle(title!, color: danger ? const Color(0xFFF0503F) : (tone == NeonTone.green ? tone.color : boardPurple)),
+                  StencilTitle(title!, color: danger ? const Color(0xFFF0503F) : (tone == NeonTone.green ? tone.color : boardPurple)),
                   const SizedBox(height: 10),
                 ],
                 if (subtitle != null) ...[Text(subtitle!, style: boardText()), const SizedBox(height: 12)],
@@ -106,8 +106,8 @@ class BoardSection extends StatelessWidget {
 /// Board art at its own proportions, never stretched: the top of the picture
 /// hangs from the top edge and fades into its bottom, which sits on the
 /// bottom edge, so a section of any height keeps the whole frame.
-class _Board extends StatelessWidget {
-  const _Board(this.board);
+class BoardBackdrop extends StatelessWidget {
+  const BoardBackdrop(this.board, {super.key});
 
   final BoardArt board;
 
@@ -156,8 +156,9 @@ class _Board extends StatelessWidget {
   }
 }
 
-class _StencilTitle extends StatelessWidget {
-  const _StencilTitle(this.title, {required this.color});
+/// A section's name in stencil letters; it shrinks to stay on one line.
+class StencilTitle extends StatelessWidget {
+  const StencilTitle(this.title, {super.key, required this.color});
 
   final String title;
   final Color color;
@@ -239,6 +240,67 @@ class PaintBar extends StatelessWidget {
           centerSlice: slice,
           colorFilter: ColorFilter.mode(color, BlendMode.modulate),
           filterQuality: FilterQuality.medium,
+        ),
+      ),
+    );
+  }
+}
+
+/// The paints a [PaintStrip] comes in, each with a text color that reads on it.
+enum StripPaint {
+  green('assets/settings/strip-green.png', Color(0xFF14120C)),
+  purple('assets/settings/strip-purple.png', Color(0xFFF6ECD8)),
+  red('assets/settings/strip-red.png', Color(0xFFF6ECD8)),
+  off('assets/settings/strip-off.png', boardInkMuted);
+
+  const StripPaint(this.asset, this.text);
+
+  final String asset;
+  final Color text;
+}
+
+/// A brushed strip of paint. Only its plain middle grows with the width; the
+/// ragged ends keep their shape.
+class PaintStrip extends StatelessWidget {
+  const PaintStrip({super.key, required this.label, required this.paint, required this.onTap, this.selected});
+
+  final String label;
+  final StripPaint paint;
+  final VoidCallback onTap;
+
+  /// Null for a plain button.
+  final bool? selected;
+
+  static const double _height = 44;
+  static const double _scale = 141 / _height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: _height),
+            padding: const EdgeInsets.fromLTRB(10, 9, 10, 6),
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage(paint.asset),
+                scale: _scale,
+                fit: BoxFit.fill,
+                centerSlice: const Rect.fromLTRB(40 / _scale, 40 / _scale, 580 / _scale, 100 / _scale),
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+            child: Center(
+              heightFactor: 1,
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: boardText(color: paint.text, size: 15.5)),
+            ),
+          ),
         ),
       ),
     );

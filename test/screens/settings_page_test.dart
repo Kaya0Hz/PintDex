@@ -362,8 +362,8 @@ void main() {
   });
 
   for (final (platform, line) in [
-    (TargetPlatform.android, 'tap a spot to fill it in'),
-    (TargetPlatform.linux, 'click a spot to fill it in'),
+    (TargetPlatform.android, 'Tap a spot to fill it in'),
+    (TargetPlatform.linux, 'Click a spot to fill it in'),
   ]) {
     testWidgets('release notes use the right word for tapping on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
       await _pumpSettings(tester);
@@ -403,7 +403,7 @@ void main() {
 
     await _tapVisible(tester, find.text('View release notes'));
     await tester.pumpAndSettle();
-    expect(find.text('New in PintDex $appVersion'), findsOneWidget);
+    expect(find.text('NEW IN $appVersion'), findsOneWidget);
     expect(find.textContaining('Long-press'), findsNothing);
 
     await tester.tap(find.text('Got it'));

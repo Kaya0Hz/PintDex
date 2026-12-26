@@ -282,7 +282,7 @@ class SettingsPage extends StatelessWidget {
                   subtitle: 'Erase every beer, photo, drink and saved place from this phone. Your settings stay.',
                   child: _PaintButton(
                     label: 'Erase all data',
-                    paint: _Paint.red,
+                    paint: StripPaint.red,
                     onPressed: () => _eraseAll(context),
                   ),
                 ),
@@ -715,7 +715,7 @@ class _StripChoice<T> extends StatelessWidget {
       children: [
         for (final (i, (value, label)) in options.indexed) ...[
           if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _PaintStrip(label: label, selected: value == selected, paint: value == selected ? _Paint.green : _Paint.off, onTap: () => onSelected(value))),
+          Expanded(child: PaintStrip(label: label, selected: value == selected, paint: value == selected ? StripPaint.green : StripPaint.off, onTap: () => onSelected(value))),
         ],
       ],
     );
@@ -724,72 +724,12 @@ class _StripChoice<T> extends StatelessWidget {
 
 /// A full-width button on a paint strip.
 class _PaintButton extends StatelessWidget {
-  const _PaintButton({required this.label, required this.onPressed, this.paint = _Paint.purple});
+  const _PaintButton({required this.label, required this.onPressed, this.paint = StripPaint.purple});
 
   final String label;
   final VoidCallback onPressed;
-  final _Paint paint;
+  final StripPaint paint;
 
   @override
-  Widget build(BuildContext context) => _PaintStrip(label: label, paint: paint, onTap: onPressed);
-}
-
-enum _Paint {
-  green('assets/settings/strip-green.png', Color(0xFF14120C)),
-  purple('assets/settings/strip-purple.png', Color(0xFFF6ECD8)),
-  red('assets/settings/strip-red.png', Color(0xFFF6ECD8)),
-  off('assets/settings/strip-off.png', boardInkMuted);
-
-  const _Paint(this.asset, this.text);
-
-  final String asset;
-  final Color text;
-}
-
-/// A brushed strip of paint. Only its plain middle grows with the width; the
-/// ragged ends keep their shape.
-class _PaintStrip extends StatelessWidget {
-  const _PaintStrip({required this.label, required this.paint, required this.onTap, this.selected});
-
-  final String label;
-  final _Paint paint;
-  final VoidCallback onTap;
-
-  /// Null for a plain button.
-  final bool? selected;
-
-  static const double _height = 44;
-  static const double _scale = 141 / _height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: _height),
-            padding: const EdgeInsets.fromLTRB(10, 9, 10, 6),
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(paint.asset),
-                scale: _scale,
-                fit: BoxFit.fill,
-                centerSlice: const Rect.fromLTRB(40 / _scale, 40 / _scale, 580 / _scale, 100 / _scale),
-                filterQuality: FilterQuality.medium,
-              ),
-            ),
-            child: Center(
-              heightFactor: 1,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: boardText(color: paint.text, size: 15.5)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PaintStrip(label: label, paint: paint, onTap: onPressed);
 }
