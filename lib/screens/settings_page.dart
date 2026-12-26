@@ -640,7 +640,7 @@ class _SubLabel extends StatelessWidget {
   }
 }
 
-/// A row with a light switch: up and green is on, down and grey is off.
+/// A row with a painted slider: right and green is on, left and grey is off.
 class _SwitchTile extends StatelessWidget {
   const _SwitchTile({required this.title, required this.subtitle, required this.value, required this.onChanged});
 
@@ -675,7 +675,7 @@ class _SwitchTile extends StatelessWidget {
                   const SizedBox(width: 12),
                   Image.asset(
                     value ? 'assets/settings/switch-on.png' : 'assets/settings/switch-off.png',
-                    width: 48,
+                    width: 64,
                     height: 48,
                     filterQuality: FilterQuality.medium,
                     gaplessPlayback: true,

@@ -98,7 +98,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('light switches show on and off, and only Erase is red', (tester) async {
+  testWidgets('sliders show on and off, and only Erase is red', (tester) async {
     // Tall enough that the list builds every section.
     await _pumpSettings(tester, height: 6000);
     int count(String asset) => find
