@@ -479,12 +479,13 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
         }
       });
 
-  Future<void> _openSlip(String title, WidgetBuilder builder) => showModalBottomSheet<void>(
+  Future<void> _openSlip(String title, int sheet, WidgetBuilder builder) => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (context) => _PaperSlip(
           title: title,
+          sheet: sheet,
           child: ValueListenableBuilder(valueListenable: _revision, builder: (context, _, __) => builder(context)),
         ),
       );
@@ -518,12 +519,14 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
         backgroundColor: Colors.transparent,
         builder: (context) => _TextSlip(
           start: 0,
+          firstSheet: 2,
           fields: [_SlipField('Notes', _notesController, hint: 'How was it?', maxLength: beerNotesMaxLength, maxLines: 3)],
         ),
       );
 
   Future<void> _openGuide() => _openSlip(
         'What the scores mean',
+        2,
         (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -683,8 +686,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                               onNotes: _openNotesSlip,
                               onFlavors: _openFlavorPicker,
                               onScore: _setScore,
-                              onPurchase: () => _openSlip('Purchase info', _buildPurchaseSlip),
-                              onDrinks: () => _openSlip('Drinks', _buildDrinksSlip),
+                              onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
+                              onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
                               onSave: _save,
                               onSideChanged: (back) => _update(() => _onBack = back),
                               photo: _ImagePickerTile(
@@ -1098,9 +1101,12 @@ class _PaperSlip extends StatelessWidget {
   /// Width over height of slip-paper.png.
   static const _paperShape = 800 / 1211;
 
-  const _PaperSlip({required this.title, required this.child, this.actions});
+  const _PaperSlip({required this.title, required this.sheet, required this.child, this.actions});
 
   final String title;
+
+  /// Which way the paper lies, so each section seems to get its own sheet.
+  final int sheet;
   final Widget child;
 
   /// Defaults to one Done button.
@@ -1120,36 +1126,60 @@ class _PaperSlip extends StatelessWidget {
           constraints: BoxConstraints(maxHeight: constraints.maxWidth / _paperShape),
           child: Theme(
             data: _slipTheme(Theme.of(context)),
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage('assets/editor/slip-paper.png'),
-                  fit: BoxFit.fitWidth,
-                  alignment: Alignment.topCenter,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(34, 30, 34, 14 + (media.viewInsets.bottom > 0 ? 0 : media.viewPadding.bottom)),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(title.toUpperCase(), semanticsLabel: title, style: const TextStyle(fontFamily: _typewriter, fontSize: 16, letterSpacing: 1, color: _slipInk)),
-                      const SizedBox(height: 8),
-                      child,
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: actions ?? [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
-                      ),
-                    ],
+            child: Stack(
+              children: [
+                Positioned.fill(child: _SlipPaper(sheet)),
+                Material(
+                  type: MaterialType.transparency,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(34, 30, 34, 14 + (media.viewInsets.bottom > 0 ? 0 : media.viewPadding.bottom)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(title.toUpperCase(), semanticsLabel: title, style: const TextStyle(fontFamily: _typewriter, fontSize: 16, letterSpacing: 1, color: _slipInk)),
+                        const SizedBox(height: 8),
+                        child,
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: actions ?? [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The one paper picture laid four ways: as it is, upside down, mirrored, and
+/// both. Its torn edge and stains then differ from slip to slip.
+class _SlipPaper extends StatelessWidget {
+  const _SlipPaper(this.sheet);
+
+  final int sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final upsideDown = sheet.isOdd;
+    final mirrored = sheet % 4 >= 2;
+    return Transform.flip(
+      flipX: mirrored != upsideDown,
+      flipY: upsideDown,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: const AssetImage('assets/editor/slip-paper.png'),
+            fit: BoxFit.fitWidth,
+            // Whichever torn edge ends up on top stays in view.
+            alignment: upsideDown ? Alignment.bottomCenter : Alignment.topCenter,
+            filterQuality: FilterQuality.medium,
           ),
         ),
       ),
@@ -1194,10 +1224,13 @@ class _SlipField {
 
 /// A slip with one line to type at a time, and Next to go on to the following one.
 class _TextSlip extends StatefulWidget {
-  const _TextSlip({required this.fields, required this.start});
+  const _TextSlip({required this.fields, required this.start, this.firstSheet = 0});
 
   final List<_SlipField> fields;
   final int start;
+
+  /// The first line's sheet; every Next takes another.
+  final int firstSheet;
 
   @override
   State<_TextSlip> createState() => _TextSlipState();
@@ -1234,6 +1267,7 @@ class _TextSlipState extends State<_TextSlip> {
     final field = widget.fields[_index];
     return _PaperSlip(
       title: field.label,
+      sheet: widget.firstSheet + _index,
       actions: [
         if (!_isLast) TextButton(onPressed: _next, child: const Text('Next')),
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),

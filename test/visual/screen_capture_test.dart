@@ -209,7 +209,10 @@ void main() {
 
   for (final (name, taps) in [
     ('editor-back', ['flip']),
+    ('editor-name', ['edit-title']),
+    ('editor-abv', ['edit-abv']),
     ('editor-brewery', ['edit-brewery']),
+    ('editor-notes', ['flip', 'edit-notes']),
     ('editor-purchase', ['flip', 'edit-purchase']),
     ('editor-drinks', ['flip', 'edit-drinks']),
   ]) {
