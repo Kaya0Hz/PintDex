@@ -147,25 +147,32 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
 
   Widget _buildShelves() => LayoutBuilder(
         builder: (context, constraints) {
-          final perShelf = (constraints.maxWidth / 88).floor().clamp(2, 6);
+          // Wider windows keep the shelves in the middle.
+          final width = math.min(constraints.maxWidth, 560.0);
+          final perShelf = (width / 88).floor().clamp(2, 6);
           return SingleChildScrollView(
             // Clear of the Done plate.
             padding: const EdgeInsets.only(bottom: 70),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, group) in flavorGroups.indexed) ...[
-                  _GroupTag(key: _groupKeys[index], label: group.label),
-                  for (var start = 0; start < group.flavors.length; start += perShelf)
-                    _Shelf(
-                      flavors: group.flavors.sublist(start, math.min(start + perShelf, group.flavors.length)),
-                      places: perShelf,
-                      picks: _picks,
-                      shifted: (start ~/ perShelf).isOdd,
-                      onTap: _toggle,
-                    ),
-                ],
-              ],
+            child: Center(
+              child: SizedBox(
+                width: width,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, group) in flavorGroups.indexed) ...[
+                      _GroupTag(key: _groupKeys[index], label: group.label),
+                      for (var start = 0; start < group.flavors.length; start += perShelf)
+                        _Shelf(
+                          flavors: group.flavors.sublist(start, math.min(start + perShelf, group.flavors.length)),
+                          places: perShelf,
+                          picks: _picks,
+                          mirrored: (start ~/ perShelf).isOdd,
+                          onTap: _toggle,
+                        ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           );
         },
@@ -315,71 +322,63 @@ class _GroupTag extends StatelessWidget {
   }
 }
 
+/// A bar top seen from a little above, with the flavors standing on it and
+/// their names below.
 class _Shelf extends StatelessWidget {
-  const _Shelf({required this.flavors, required this.places, required this.picks, required this.shifted, required this.onTap});
+  const _Shelf({required this.flavors, required this.places, required this.picks, required this.mirrored, required this.onTap});
 
   final List<String> flavors;
   final int places;
-  final bool shifted;
   final List<String> picks;
+
+  /// Every other shelf is mirrored, so they don't all have the same cracks.
+  final bool mirrored;
   final ValueChanged<String> onTap;
 
   static const _iconHeight = 74.0;
-  static const _boardHeight = 34.0;
+
+  /// Height of shelf.png for its width.
+  static const _boardRatio = 198 / 1236;
+
+  /// How far down the board the flavors stand, from its back edge.
+  static const _standing = 0.52;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 117,
-      child: Stack(
-        clipBehavior: Clip.none, // a lid is a little taller than its shelf
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: _iconHeight - 5,
-            height: _boardHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                // Two boards end to end; every other shelf starts at another spot.
-                image: DecorationImage(
-                  image: const AssetImage('assets/flavor-picker/shelf.png'),
-                  fit: BoxFit.none, // the default would shrink it to the shelf's width
-                  scale: 2,
-                  alignment: shifted ? Alignment.centerRight : Alignment.centerLeft,
-                  repeat: ImageRepeat.repeatX,
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final board = constraints.maxWidth * _boardRatio;
+        final below = board * (1 - _standing);
+        return Stack(
+          clipBehavior: Clip.none, // a lid is a little taller than its shelf
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: _iconHeight - board * _standing,
+              height: board,
+              child: Transform.flip(
+                flipX: mirrored,
+                child: const Image(image: AssetImage('assets/flavor-picker/shelf.png'), fit: BoxFit.fill, filterQuality: FilterQuality.medium),
               ),
             ),
-          ),
-          // The shade the board throws on the wall.
-          const Positioned(
-            left: 0,
-            right: 0,
-            top: _iconHeight - 5 + _boardHeight,
-            height: 14,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xD9000000), Color(0x00000000)]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var place = 0; place < places; place++)
+                    Expanded(child: place < flavors.length ? _buildFlavor(flavors[place], below) : const SizedBox.shrink()),
+                ],
               ),
             ),
-          ),
-          Positioned.fill(
-            left: 10,
-            right: 10,
-            child: Row(
-              children: [
-                for (var place = 0; place < places; place++)
-                  Expanded(child: place < flavors.length ? _buildFlavor(flavors[place]) : const SizedBox.shrink()),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildFlavor(String flavor) {
+  Widget _buildFlavor(String flavor, double below) {
     final picked = picks.contains(flavor);
     final label = flavorProfileLabel(flavor);
     return Semantics(
@@ -416,7 +415,7 @@ class _Shelf extends StatelessWidget {
                       child: _FlavorIcon(flavor, alignment: Alignment.bottomCenter),
                     ),
             ),
-            const SizedBox(height: 5),
+            SizedBox(height: below + 4),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: FittedBox(
