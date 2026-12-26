@@ -98,8 +98,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     final during = spots();
-    expect(during[0].left, greaterThan(before[0].left + 20));
-    expect(during[0].top, before[0].top, reason: 'the wall pin keeps its height');
+    // The top card's two corner pins, then its wall pin.
+    expect(during[0].center.dx, greaterThan(before[0].center.dx + 20));
+    expect(during[1].center.dx, lessThan(before[1].center.dx - 20));
+    expect(during[2], before[2], reason: 'the wall pin stays put');
     expect(during.last, before.last, reason: 'other cards stay put');
     await tester.pumpAndSettle();
     final after = spots();

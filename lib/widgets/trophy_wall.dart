@@ -125,43 +125,46 @@ class _TopSpot extends StatelessWidget {
     final laurelWidth = laurelHeight * laurelRatio;
     // Closed into a wreath when empty; otherwise as far out as there is room.
     final laurelLeft = empty ? room / 2 - laurelWidth + 1 : math.max(4.0, left - 78 * k);
-    final cardTop = 106 * k;
-    final cardCenter = Offset(room / 2, cardTop + width / cardAspect / 2);
-    // From its wall pin down to the pin in the card's corner. While the card
-    // flips, the corner moves: the wall pin follows sideways, and the chain
-    // shows more or fewer links.
-    List<Widget> chain(double turn, double side) {
-      final corner = cardCenter + MatrixUtils.transformPoint(_flipOf(turn, width), Offset(side * (width / 2 - 15 * k), 113 * k - cardCenter.dy));
-      final top = 13 * k;
-      return [
-        Positioned(
-          left: corner.dx - 13 * k,
-          top: top,
-          width: 26 * k,
-          height: math.max(0, corner.dy - top),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/favorites/chain.webp'),
-                fit: BoxFit.fitWidth,
-                alignment: Alignment.bottomCenter,
-                repeat: ImageRepeat.repeatY,
-                filterQuality: FilterQuality.medium,
+    final cardTop = 178 * k;
+    final laurelTop = empty ? 112 * k : cardTop + 6 * k;
+    // One pin under the crown, on the line the card turns around, so the
+    // chains can turn with the card while the pin stays put.
+    final pin = Offset(room / 2, 124 * k);
+    final corner = Offset(width / 2 - 15 * k, cardTop + 8 * k - pin.dy);
+    Widget chain(double side) => Positioned(
+          left: pin.dx - 11 * k,
+          top: pin.dy,
+          width: 22 * k,
+          height: corner.distance,
+          child: Transform.rotate(
+            angle: -side * math.atan2(corner.dx, corner.dy),
+            alignment: Alignment.topCenter,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage('assets/favorites/chain.webp'),
+                  fit: BoxFit.fitWidth,
+                  alignment: Alignment.bottomCenter,
+                  repeat: ImageRepeat.repeatY,
+                  filterQuality: FilterQuality.medium,
+                ),
               ),
             ),
           ),
-        ),
-        Positioned(left: corner.dx - 13 * k, top: 0, width: 26 * k, height: 26 * k, child: const _Pin()),
-        Positioned(left: corner.dx - 9 * k, top: corner.dy - 9 * k, width: 18 * k, height: 18 * k, child: const _Pin()),
-      ];
-    }
-
+        );
+    Widget cornerPin(double side) => Positioned(
+          left: pin.dx + side * corner.dx - 9 * k,
+          top: pin.dy + corner.dy - 9 * k,
+          width: 18 * k,
+          height: 18 * k,
+          child: const _Pin(),
+        );
     return SizedBox(
       height: empty ? 480 * k : cardTop + width / cardAspect + 22,
       child: Stack(
         children: [
-          Positioned(left: laurelLeft, top: 112 * k, width: laurelWidth, height: laurelHeight, child: const _Art('laurel-left')),
-          Positioned(right: laurelLeft, top: 112 * k, width: laurelWidth, height: laurelHeight, child: const _Art('laurel-right')),
+          Positioned(left: laurelLeft, top: laurelTop, width: laurelWidth, height: laurelHeight, child: const _Art('laurel-left')),
+          Positioned(right: laurelLeft, top: laurelTop, width: laurelWidth, height: laurelHeight, child: const _Art('laurel-right')),
           Positioned(
             left: room / 2 - 74 * k,
             top: empty ? 0 : 6 * k,
@@ -174,12 +177,15 @@ class _TopSpot extends StatelessWidget {
             // Only art: taps go to the card under it.
             Positioned.fill(
               child: IgnorePointer(
-                child: ValueListenableBuilder(
-                  valueListenable: turn!,
-                  builder: (context, turn, _) => Stack(clipBehavior: Clip.none, children: [...chain(turn, -1), ...chain(turn, 1)]),
+                child: _TurnsWithCard(
+                  turn: turn!,
+                  cardWidth: width,
+                  cardCenter: Offset(room / 2, cardTop + width / cardAspect / 2),
+                  child: Stack(clipBehavior: Clip.none, children: [chain(-1), chain(1), cornerPin(-1), cornerPin(1)]),
                 ),
               ),
             ),
+            Positioned(left: pin.dx - 13 * k, top: pin.dy - 13 * k, width: 26 * k, height: 26 * k, child: const IgnorePointer(child: _Pin())),
           ] else
             Positioned(
               left: room / 2 - 78 * k,
@@ -299,14 +305,7 @@ class _HangingState extends State<_Hanging> {
   Widget build(BuildContext context) => widget.builder(_turn);
 }
 
-/// The turn of a flipping card [cardWidth] wide, [value] from 0 (front) to 1
-/// (back), around its middle. The same as the card's own flip, which is drawn
-/// 420 wide and scaled down.
-Matrix4 _flipOf(double value, double cardWidth) => Matrix4.identity()
-  ..setEntry(3, 2, value > 0 ? 0.0012 * 420 / cardWidth : 0)
-  ..rotateY((value > 0.5 ? value + 1 : value) * math.pi);
-
-/// Turns [child] along with the card.
+/// Turns [child] around the middle of the card, exactly as the card flips.
 class _TurnsWithCard extends StatelessWidget {
   const _TurnsWithCard({required this.turn, required this.cardWidth, required this.cardCenter, required this.child});
 
@@ -321,7 +320,14 @@ class _TurnsWithCard extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: turn,
         child: child,
-        builder: (context, value, child) => Transform(origin: cardCenter, transform: _flipOf(value, cardWidth), child: child),
+        builder: (context, value, child) => Transform(
+          origin: cardCenter,
+          // The card's own flip, which is drawn 420 wide and scaled down.
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, value > 0 ? 0.0012 * 420 / cardWidth : 0)
+            ..rotateY((value > 0.5 ? value + 1 : value) * math.pi),
+          child: child,
+        ),
       );
 }
 
