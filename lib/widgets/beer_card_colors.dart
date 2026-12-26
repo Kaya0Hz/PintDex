@@ -16,6 +16,7 @@ class BeerCardColors {
     required this.value,
     required this.backText,
     required this.historyTitle,
+    required this.paint,
     this.bannerFilter,
     this.paintFilter,
     this.mugFilter,
@@ -35,6 +36,7 @@ class BeerCardColors {
       label: Color.lerp(Colors.black, accent, 0.68)!,
       value: accent,
       backText: accent,
+      paint: _vivid(splash),
       bannerFilter: ColorFilter.matrix(cardArtMatrix(banner, accent)),
       paintFilter: ColorFilter.matrix(cardArtMatrix(splash, accent)),
       backBannerFilter: ColorFilter.matrix(lightTitle ? cardArtMatrix(banner, accent) : cardArtMatrix(banner, accent, purple: _backPurple)),
@@ -50,6 +52,7 @@ class BeerCardColors {
     value: Color(0xFF7AA331),
     backText: Color(0xFF96C11F),
     historyTitle: Color(0xFF96C11F),
+    paint: Color(0xFF9658D6),
   );
 
   static final Map<BeerType, BeerCardColors> _byType = {
@@ -88,6 +91,9 @@ class BeerCardColors {
 
   /// "Drink history", on its own cloth strip.
   final Color historyTitle;
+
+  /// The type's colour as a bar of paint on a dark board, in Stats.
+  final Color paint;
 
   /// For the front's title strip. Null leaves the art as painted.
   final ColorFilter? bannerFilter;

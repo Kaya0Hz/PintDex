@@ -185,6 +185,8 @@ void main() {
 
   testWidgets('stats', skip: skip != null, (tester) async {
     await run(tester, 'stats', (r, s) => StatsPage(repository: r, settings: s));
+    // The whole page, longer than any phone.
+    await run(tester, 'stats-all', (r, s) => StatsPage(repository: r, settings: s), size: const Size(412, 2900));
   });
 
   testWidgets('settings', skip: skip != null, (tester) async {

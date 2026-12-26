@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/backup_export.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
@@ -10,13 +8,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/widgets/feature_log_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
-
-/// Cream ink used for body copy on the dark boards, matching the home header.
-const Color _ink = Color(0xFFF4E2BF);
-const Color _inkMuted = Color(0xFFDCD0B8);
-
-TextStyle _bodyStyle({Color color = _inkMuted, double size = 14}) =>
-    TextStyle(fontFamily: 'Special Elite', fontSize: size, height: 1.35, color: color);
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.repository, required this.settings});
@@ -37,30 +28,17 @@ class SettingsPage extends StatelessWidget {
               surfaceTintColor: Colors.transparent,
               foregroundColor: NeonTone.green.color,
               iconTheme: IconThemeData(color: NeonTone.green.color),
-              title: Text(
-                'SETTINGS',
-                style: TextStyle(
-                  fontFamily: stencilFontFamily,
-                  fontFamilyFallback: stencilFontFallback,
-                  fontSize: 30,
-                  letterSpacing: 2,
-                  color: NeonTone.green.color,
-                  shadows: [
-                    Shadow(color: NeonTone.green.color.withValues(alpha: 0.55), blurRadius: 14),
-                    const Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 2)),
-                  ],
-                ),
-              ),
+              title: const PageTitle('Settings'),
             ),
             body: ListView(
               padding: EdgeInsets.fromLTRB(readingPageInset(context, 14), 4, readingPageInset(context, 14), 28),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 24),
-                  child: Text('Everything here saves on this phone.', style: _bodyStyle(color: const Color(0xFFD5CBB6))),
+                  child: Text('Everything here saves on this phone.', style: boardText(color: const Color(0xFFD5CBB6))),
                 ),
-                _Section(
-                  board: 0,
+                BoardSection(
+                  board: BoardArt.boards[0],
                   tone: NeonTone.green,
                   title: 'Shelf',
                   child: Column(
@@ -99,8 +77,8 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Section(
-                  board: 1,
+                BoardSection(
+                  board: BoardArt.boards[1],
                   tone: NeonTone.purple,
                   title: 'Cards & dates',
                   child: Column(
@@ -136,8 +114,8 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Section(
-                  board: 2,
+                BoardSection(
+                  board: BoardArt.boards[2],
                   tone: NeonTone.green,
                   title: 'Feel',
                   child: Column(
@@ -149,14 +127,14 @@ class SettingsPage extends StatelessWidget {
                         value: settings.haptics,
                         onChanged: settings.setHaptics,
                       ),
-                      const _Line(),
+                      const BoardLine(),
                       _SwitchTile(
                         title: 'Reduce motion',
                         subtitle: 'Pick up and flip cards instantly, without animation',
                         value: settings.reduceMotion,
                         onChanged: settings.setReduceMotion,
                       ),
-                      const _Line(),
+                      const BoardLine(),
                       _SwitchTile(
                         title: 'Show home tips',
                         subtitle: 'Card, drink, and backup hints on the home screen',
@@ -178,27 +156,27 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Section(
-                  board: 3,
+                BoardSection(
+                  board: BoardArt.boards[3],
                   tone: NeonTone.purple,
                   title: 'Stats',
                   subtitle: 'Extra sections on the Stats page. The rest always show.',
                   child: Column(
                     children: [
                       _SwitchTile(title: 'Drinks over time', subtitle: 'Drinks per month for the last year', value: settings.statsDrinksOverTime, onChanged: settings.setStatsDrinksOverTime),
-                      const _Line(),
+                      const BoardLine(),
                       _SwitchTile(title: 'Spending', subtitle: 'Total spent, per drink, and the priciest beer', value: settings.statsSpending, onChanged: settings.setStatsSpending),
-                      const _Line(),
+                      const BoardLine(),
                       _SwitchTile(title: 'Your taste', subtitle: 'Average sweet, bitter, body, acidity, and top flavors', value: settings.statsTaste, onChanged: settings.setStatsTaste),
-                      const _Line(),
+                      const BoardLine(),
                       _SwitchTile(title: 'Types & breweries', subtitle: 'How many of each type, and your top breweries', value: settings.statsTypesBreweries, onChanged: settings.setStatsTypesBreweries),
-                      const _Line(),
+                      const BoardLine(),
                       _SwitchTile(title: 'Where you buy', subtitle: 'The places you buy from most', value: settings.statsPlaces, onChanged: settings.setStatsPlaces),
                     ],
                   ),
                 ),
-                _Section(
-                  board: 4,
+                BoardSection(
+                  board: BoardArt.boards[4],
                   tone: NeonTone.green,
                   title: 'New beer defaults',
                   subtitle: 'What Add beer starts with, so you type less. Editing a beer is not affected.',
@@ -225,22 +203,22 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Section(
-                  board: 0,
+                BoardSection(
+                  board: BoardArt.boards[0],
                   tone: NeonTone.purple,
                   title: 'Saved places',
                   subtitle: 'Places you saved under "Bought at". Renaming one also renames it on your beers; deleting only takes it off this list.',
                   child: _SavedPlaces(repository: repository, settings: settings),
                 ),
-                _Section(
-                  board: 1,
+                BoardSection(
+                  board: BoardArt.boards[1],
                   tone: NeonTone.green,
                   title: 'Backup',
                   subtitle: 'A backup holds every beer with its photos and drinks, so a new phone gets it all back.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(lastBackupText(settings.lastBackupAt, DateTime.now()), style: _bodyStyle(color: _ink, size: 15)),
+                      Text(lastBackupText(settings.lastBackupAt, DateTime.now()), style: boardText(color: boardInk, size: 15)),
                       const SizedBox(height: 12),
                       _PaintButton(
                         label: 'Export backup',
@@ -258,9 +236,9 @@ class SettingsPage extends StatelessWidget {
                         value: settings.backupReminder,
                         onChanged: settings.setBackupReminder,
                       ),
-                      const _Line(),
+                      const BoardLine(),
                       const _SubLabel('Spreadsheet'),
-                      Text('A table of your beers, ratings and drinks for Excel or Google Sheets. It is not a backup: no photos, and it cannot be imported.', style: _bodyStyle()),
+                      Text('A table of your beers, ratings and drinks for Excel or Google Sheets. It is not a backup: no photos, and it cannot be imported.', style: boardText()),
                       const SizedBox(height: 12),
                       _PaintButton(
                         label: 'Export CSV',
@@ -269,8 +247,8 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Section(
-                  board: 2,
+                BoardSection(
+                  board: BoardArt.boards[2],
                   tone: NeonTone.purple,
                   title: 'About',
                   subtitle: 'PintDex v$appVersion. No account, no ads, no tracking: your beers and photos stay on this device.',
@@ -281,7 +259,7 @@ class SettingsPage extends StatelessWidget {
                         settings.lastSeenAppVersion == appVersion
                             ? 'You are up to date on this device.'
                             : 'There are new release notes waiting for you.',
-                        style: _bodyStyle(color: _ink),
+                        style: boardText(color: boardInk),
                       ),
                       const SizedBox(height: 12),
                       _PaintButton(
@@ -309,8 +287,8 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _Section(
-                  board: 3,
+                BoardSection(
+                  board: BoardArt.boards[3],
                   tone: NeonTone.green,
                   title: 'Danger zone',
                   danger: true,
@@ -331,7 +309,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                     child: Text(
                       'v$appVersion',
-                      style: _bodyStyle(size: 12),
+                      style: boardText(size: 12),
                     ),
                   ),
                 ),
@@ -418,144 +396,6 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// The card boards sections are painted on, with their height for a width of 1.
-const List<(String, double)> _boards = [
-  ('assets/settings/board-1.webp', 1332 / 776),
-  ('assets/settings/board-2.webp', 1311 / 776),
-  ('assets/settings/board-3.webp', 1120 / 776),
-  ('assets/settings/board-4.webp', 1117 / 776),
-  ('assets/settings/board-5.webp', 1123 / 776),
-];
-
-/// One group of settings: a card board with its name stencilled on it.
-class _Section extends StatelessWidget {
-  const _Section({required this.board, required this.tone, required this.title, required this.child, this.subtitle, this.danger = false});
-
-  final int board;
-  final NeonTone tone;
-  final String title;
-  final String? subtitle;
-  final Widget child;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Stack(
-        key: ValueKey('section-$title'),
-        children: [
-          Positioned.fill(child: _Board(board: board)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _StencilTitle(title, color: danger ? const Color(0xFFF0503F) : (tone == NeonTone.green ? tone.color : const Color(0xFFB879FF))),
-                const SizedBox(height: 10),
-                if (subtitle != null) ...[Text(subtitle!, style: _bodyStyle()), const SizedBox(height: 12)],
-                child,
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Board art at its own proportions, never stretched: the top of the picture
-/// hangs from the top edge and fades into its bottom, which sits on the
-/// bottom edge, so a section of any height keeps the whole frame.
-class _Board extends StatelessWidget {
-  const _Board({required this.board});
-
-  final int board;
-
-  @override
-  Widget build(BuildContext context) {
-    final (asset, ratio) = _boards[board];
-    Widget art(Alignment alignment) => Image.asset(asset, fit: BoxFit.fitWidth, alignment: alignment, filterQuality: FilterQuality.medium, excludeFromSemantics: true);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFF121211),
-        borderRadius: BorderRadius.circular(5),
-        boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 8, offset: Offset(0, 5))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final artHeight = constraints.maxWidth * ratio;
-            // Stop above the bottom frame, which the other copy draws.
-            final topHeight = math.min(constraints.maxHeight - 18, artHeight - 40);
-            return Stack(
-              children: [
-                Positioned(left: 0, right: 0, bottom: 0, height: math.min(constraints.maxHeight, artHeight), child: art(Alignment.bottomCenter)),
-                if (topHeight > 0)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    height: topHeight,
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (rect) => LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: const [Colors.white, Colors.white, Colors.transparent],
-                        stops: [0, math.max(0, 1 - 40 / topHeight), 1],
-                      ).createShader(rect),
-                      child: art(Alignment.topCenter),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _StencilTitle extends StatelessWidget {
-  const _StencilTitle(this.title, {required this.color});
-
-  final String title;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(
-          title.toUpperCase(),
-          maxLines: 1,
-          style: TextStyle(
-            fontFamily: stencilFontFamily,
-            fontFamilyFallback: stencilFontFallback,
-            fontSize: 22,
-            letterSpacing: 1.5,
-            color: color,
-            shadows: const [Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 2))],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Thin line between two rows.
-class _Line extends StatelessWidget {
-  const _Line();
-
-  @override
-  Widget build(BuildContext context) => const Divider(height: 9, thickness: 1, color: Color(0x1CF4E2BF));
-}
-
 /// A labelled dropdown in the settings look.
 class _Dropdown<T> extends StatelessWidget {
   const _Dropdown({required this.label, required this.value, required this.items, required this.onChanged});
@@ -575,9 +415,9 @@ class _Dropdown<T> extends StatelessWidget {
       // ignore: deprecated_member_use
       value: shown,
       isExpanded: true,
-      style: _bodyStyle(color: _ink, size: 16),
+      style: boardText(color: boardInk, size: 16),
       dropdownColor: const Color(0xFF151515),
-      decoration: InputDecoration(labelText: label, labelStyle: _bodyStyle(color: NeonTone.green.color)),
+      decoration: InputDecoration(labelText: label, labelStyle: boardText(color: NeonTone.green.color)),
       items: [
         for (final (itemValue, text) in items)
           DropdownMenuItem<T>(value: itemValue, child: Text(text, overflow: TextOverflow.ellipsis)),
@@ -602,7 +442,7 @@ class _SavedPlaces extends StatelessWidget {
   Widget build(BuildContext context) {
     final places = settings.customPurchaseLocations;
     if (places.isEmpty) {
-      return Text('None yet. In Add beer, pick Bought at: Custom, type the place and $tapWord Save.', style: _bodyStyle(color: _ink));
+      return Text('None yet. In Add beer, pick Bought at: Custom, type the place and $tapWord Save.', style: boardText(color: boardInk));
     }
     return Column(
       children: [
@@ -611,7 +451,7 @@ class _SavedPlaces extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
               children: [
-                Expanded(child: Text(place, style: _bodyStyle(color: _ink, size: 16))),
+                Expanded(child: Text(place, style: boardText(color: boardInk, size: 16))),
                 NeonIconButton(glyph: NeonGlyph.edit, size: 22, tooltip: 'Rename $place', onPressed: () => _rename(context, place)),
                 const SizedBox(width: 6),
                 NeonIconButton(glyph: NeonGlyph.close, tone: NeonTone.purple, size: 22, tooltip: 'Delete $place', onPressed: () => _delete(context, place)),
@@ -759,8 +599,8 @@ class _SloganPickerRow extends StatelessWidget {
       child: ListTile(
         contentPadding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        title: Text('"${heroSlogans[index]}"', style: _bodyStyle(color: _ink, size: 15)),
-        subtitle: Text('$tapWordCapitalized to choose another', style: _bodyStyle(size: 13)),
+        title: Text('"${heroSlogans[index]}"', style: boardText(color: boardInk, size: 15)),
+        subtitle: Text('$tapWordCapitalized to choose another', style: boardText(size: 13)),
         trailing: Icon(Icons.chevron_right_rounded, color: NeonTone.green.color),
         onTap: () async {
           final picked = await showDialog<int>(
@@ -795,7 +635,7 @@ class _SubLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text, style: _bodyStyle(color: _ink, size: 15)),
+      child: Text(text, style: boardText(color: boardInk, size: 15)),
     );
   }
 }
@@ -827,8 +667,8 @@ class _SwitchTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: _bodyStyle(color: _ink, size: 16)),
-                        Text(subtitle, style: _bodyStyle(size: 13)),
+                        Text(title, style: boardText(color: boardInk, size: 16)),
+                        Text(subtitle, style: boardText(size: 13)),
                       ],
                     ),
                   ),
@@ -888,7 +728,7 @@ enum _Paint {
   green('assets/settings/strip-green.png', Color(0xFF14120C)),
   purple('assets/settings/strip-purple.png', Color(0xFFF6ECD8)),
   red('assets/settings/strip-red.png', Color(0xFFF6ECD8)),
-  off('assets/settings/strip-off.png', _inkMuted);
+  off('assets/settings/strip-off.png', boardInkMuted);
 
   const _Paint(this.asset, this.text);
 
@@ -935,7 +775,7 @@ class _PaintStrip extends StatelessWidget {
             ),
             child: Center(
               heightFactor: 1,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _bodyStyle(color: paint.text, size: 15.5)),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: boardText(color: paint.text, size: 15.5)),
             ),
           ),
         ),

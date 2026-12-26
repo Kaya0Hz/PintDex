@@ -73,6 +73,7 @@ flutter:
     - assets/back-card/green-clock.png
     - assets/flavor-picker/
     - assets/settings/
+    - assets/stats/
     - assets/flavor-profiles/apple.png
     - assets/flavor-profiles/banana.png
     - assets/flavor-profiles/berry.png
