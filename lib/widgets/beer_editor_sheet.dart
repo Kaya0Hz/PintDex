@@ -7,6 +7,7 @@ import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/widgets/beer_card_colors.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
@@ -744,8 +745,10 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     final result = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
+      // A swipe down must not throw away the picks.
+      enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (context) => _FlavorPickerSheet(initial: _selectedFlavorProfiles),
+      builder: (context) => FlavorPickerSheet(initial: _selectedFlavorProfiles),
     );
     if (result != null && mounted) {
       _update(() {
@@ -1345,238 +1348,6 @@ ThemeData _slipTheme(ThemeData base) {
       ),
     ),
   );
-}
-
-class _DragHandle extends StatelessWidget {
-  const _DragHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 56,
-        height: 5,
-        decoration: BoxDecoration(
-          color: NeonTone.green.color.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(999),
-        ),
-      ),
-    );
-  }
-}
-
-class _FlavorSlotTile extends StatelessWidget {
-  const _FlavorSlotTile({required this.flavorKey, this.onTap});
-
-  static const double width = 64;
-  static const double height = 76;
-
-  final String? flavorKey;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = flavorKey != null;
-    final green = NeonTone.green.color;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: _ink,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: filled ? green : _edge, width: filled ? 1.8 : 1.2),
-          boxShadow: filled ? [BoxShadow(color: green.withValues(alpha: 0.25), blurRadius: 10)] : null,
-        ),
-        child: filled
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-                      child: Image.asset(
-                        'assets/flavor-profiles/$flavorKey.png',
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        cacheWidth: 250,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(3, 0, 3, 4),
-                    child: Text(
-                      flavorProfileLabel(flavorKey!),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontFamily: _typewriter, fontSize: 10, color: _paper),
-                    ),
-                  ),
-                ],
-              )
-            : const Center(
-                child: Opacity(opacity: 0.7, child: NeonIcon(NeonGlyph.add, tone: NeonTone.purple, size: 24)),
-              ),
-      ),
-    );
-  }
-}
-
-class _FlavorPickerSheet extends StatefulWidget {
-  const _FlavorPickerSheet({required this.initial});
-
-  final List<String> initial;
-
-  @override
-  State<_FlavorPickerSheet> createState() => _FlavorPickerSheetState();
-}
-
-class _FlavorPickerSheetState extends State<_FlavorPickerSheet> {
-  late List<String> _current;
-
-  @override
-  void initState() {
-    super.initState();
-    _current = [...widget.initial.take(3)];
-  }
-
-  void _toggle(String key) {
-    setState(() {
-      if (_current.contains(key)) {
-        _current.remove(key);
-      } else if (_current.length < 3) {
-        _current.add(key);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final green = NeonTone.green.color;
-    return SafeArea(
-      child: Theme(
-        data: _editorTheme(Theme.of(context)),
-        child: _GrungeSheetFrame(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 12,
-              bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _DragHandle(),
-                  const SizedBox(height: 14),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: SprayHeader('Flavor profiles', tone: NeonTone.purple, height: 46),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Pick up to 3 flavors for the front card.',
-                    style: TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Padding(
-                          padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
-                          child: _FlavorSlotTile(
-                            flavorKey: i < _current.length ? _current[i] : null,
-                            onTap: i < _current.length ? () => _toggle(_current[i]) : null,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const NeonDivider(margin: EdgeInsets.symmetric(vertical: 14)),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 12,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final key in availableFlavorProfiles)
-                        InkWell(
-                          onTap: () => _toggle(key),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            width: 64,
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: _current.contains(key) ? const Color(0xFF1E2608) : _ink,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: _current.contains(key) ? green : _edge,
-                                width: _current.contains(key) ? 1.8 : 1.2,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  height: 44,
-                                  child: Image.asset(
-                                    'assets/flavor-profiles/$key.png',
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.high,
-                                    cacheWidth: 250,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  flavorProfileLabel(key),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: _typewriter,
-                                    fontSize: 11,
-                                    color: _current.contains(key) ? green : _paper,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: NeonButton(
-                          label: 'Cancel',
-                          tone: NeonTone.purple,
-                          expand: true,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: NeonButton(
-                          label: 'Done ${_current.length} of 3',
-                          filled: true,
-                          expand: true,
-                          onPressed: () => Navigator.of(context).pop(_current),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _ImagePickerTile extends StatelessWidget {

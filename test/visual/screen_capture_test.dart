@@ -209,6 +209,9 @@ void main() {
 
   for (final (name, taps) in [
     ('editor-back', ['flip']),
+    ('picker', ['edit-flavors']),
+    ('picker-spice', ['edit-flavors', 'flavor-hop', 'tab-Spice']),
+    ('picker-sweet', ['edit-flavors', 'tab-Sweet']),
     ('editor-name', ['edit-title']),
     ('editor-abv', ['edit-abv']),
     ('editor-brewery', ['edit-brewery']),
@@ -223,7 +226,10 @@ void main() {
         (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
         prepare: (tester) async {
           for (final tap in taps) {
-            await tester.tap(tap == 'flip' ? find.text('FLIP').hitTestable() : find.byKey(ValueKey(tap)));
+            final target = tap == 'flip' ? find.text('FLIP').hitTestable() : find.byKey(ValueKey(tap));
+            await tester.ensureVisible(target);
+            await tester.pump(const Duration(milliseconds: 500));
+            await tester.tap(target);
             await tester.pump();
             await tester.pump(const Duration(seconds: 1));
           }

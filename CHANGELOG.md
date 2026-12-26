@@ -4,9 +4,11 @@
 
 ### Added
 - Card colors by type: each beer type has its own colors on the front and back of its card (green for IPA, blue for lager, dark brown for stout and so on; sour keeps the original purple and green), including the paint splash on its notes. Turn it off in Settings > Cards & dates to make every card purple and green
+- 33 new flavors, from apple and grapefruit to bourbon, marshmallow and hibiscus
 
 ### Changed
 - Add/Edit beer is now the card itself: pick the type on the painted strips and the card takes its colors, tap a spot to write on a slip of paper (Next goes on to the following one, and breweries you have used are suggested), and flip it to score with the mugs and fill in purchase info, notes and drinks. The style has its own spot while editing. A swipe down no longer closes a half-filled beer
+- The flavor picker is a pantry: flavors stand on shelves in groups with tags to jump between them, and your picks sit in a tasting paddle that stays in view
 
 ### Fixed
 - The lines around a card's Drink and Edit buttons fade smoothly from one color to the other instead of going dark in the middle

@@ -6,6 +6,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/gestures.dart';
@@ -765,17 +766,14 @@ void main() {
     final repository = await _openSheet(tester);
 
     await _tapSpot(tester, 'flavors');
-    expect(find.widgetWithText(SprayHeader, 'FLAVOR PROFILES'), findsOneWidget);
+    expect(find.byType(FlavorPickerSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
-    final picker = find.ancestor(of: find.text('Pick up to 3 flavors for the front card.'), matching: find.byType(SafeArea)).first;
-    _expectAllTextHasFont(tester, picker);
+    _expectAllTextHasFont(tester, find.byType(FlavorPickerSheet));
 
-    await _tapVisible(tester, find.text(flavorProfileLabel('citrus')));
-    expect(find.widgetWithText(NeonButton, 'DONE 1 OF 3'), findsOneWidget);
-    _expectStencilTextHasFallback(tester, picker);
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DONE 1 OF 3'));
+    await _tapVisible(tester, find.byKey(const ValueKey('flavor-citrus')));
+    await _tapVisible(tester, find.byKey(const ValueKey('flavors-done')));
 
-    expect(find.widgetWithText(SprayHeader, 'FLAVOR PROFILES'), findsNothing);
+    expect(find.byType(FlavorPickerSheet), findsNothing);
     await _save(tester);
     expect(repository.saves.single.draft.flavorProfiles, ['citrus']);
   });
@@ -784,7 +782,8 @@ void main() {
     final repository = await _openSheet(tester, initial: _existing);
 
     await _tapSpot(tester, 'flavors');
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CANCEL'));
+    await _tapVisible(tester, find.byKey(const ValueKey('flavor-apple')));
+    await _tapVisible(tester, find.descendant(of: find.byType(FlavorPickerSheet), matching: find.text('Cancel')));
 
     await _save(tester);
     expect(repository.saves.single.draft.flavorProfiles, ['citrus', 'hop']);

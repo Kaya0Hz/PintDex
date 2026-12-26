@@ -71,29 +71,63 @@ flutter:
     - assets/back-card/beer-mug-purple-filled.png
     - assets/back-card/beer-mug-grey-empty.png
     - assets/back-card/green-clock.png
+    - assets/flavor-picker/
+    - assets/flavor-profiles/apple.png
     - assets/flavor-profiles/banana.png
+    - assets/flavor-profiles/berry.png
     - assets/flavor-profiles/biscuit.png
+    - assets/flavor-profiles/bourbon.png
     - assets/flavor-profiles/bready.png
+    - assets/flavor-profiles/bubblegum.png
     - assets/flavor-profiles/caramel.png
     - assets/flavor-profiles/cherry.png
     - assets/flavor-profiles/chocolate.png
+    - assets/flavor-profiles/cinnamon.png
     - assets/flavor-profiles/citrus.png
+    - assets/flavor-profiles/clove.png
     - assets/flavor-profiles/coconut.png
     - assets/flavor-profiles/coffee.png
+    - assets/flavor-profiles/coriander.png
+    - assets/flavor-profiles/corn.png
+    - assets/flavor-profiles/creamy.png
+    - assets/flavor-profiles/cucumber.png
+    - assets/flavor-profiles/dark_fruit.png
     - assets/flavor-profiles/earthy.png
     - assets/flavor-profiles/floral.png
     - assets/flavor-profiles/fruity.png
+    - assets/flavor-profiles/funky.png
+    - assets/flavor-profiles/ginger.png
+    - assets/flavor-profiles/grapefruit.png
     - assets/flavor-profiles/herbal.png
+    - assets/flavor-profiles/hibiscus.png
     - assets/flavor-profiles/honey.png
     - assets/flavor-profiles/hop.png
+    - assets/flavor-profiles/juniper.png
+    - assets/flavor-profiles/licorice.png
+    - assets/flavor-profiles/lime.png
+    - assets/flavor-profiles/mango.png
+    - assets/flavor-profiles/maple.png
+    - assets/flavor-profiles/marshmallow.png
+    - assets/flavor-profiles/nutmeg.png
+    - assets/flavor-profiles/nutty.png
     - assets/flavor-profiles/oak.png
+    - assets/flavor-profiles/oat.png
+    - assets/flavor-profiles/passion_fruit.png
     - assets/flavor-profiles/peanut.png
+    - assets/flavor-profiles/pear.png
+    - assets/flavor-profiles/pepper.png
     - assets/flavor-profiles/pine.png
+    - assets/flavor-profiles/pumpkin.png
+    - assets/flavor-profiles/roasty.png
+    - assets/flavor-profiles/salt.png
     - assets/flavor-profiles/smokey.png
     - assets/flavor-profiles/spicy.png
+    - assets/flavor-profiles/stone_fruit.png
     - assets/flavor-profiles/tart.png
     - assets/flavor-profiles/tropical.png
     - assets/flavor-profiles/vanilla.png
+    - assets/flavor-profiles/vinous.png
+    - assets/flavor-profiles/watermelon.png
     - assets/flavor-profiles/wheat.png
     - assets/flavor-profiles/glow/
     - assets/editor/slip-paper.png
