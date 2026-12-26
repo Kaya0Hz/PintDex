@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.1.0] — 2026-12-26
+
+A new look for every page, 33 new flavors and card colors by beer type.
+
+### Added
+- Card colors by type: each beer type has its own colors on the front and back of its card (green for IPA, blue for lager, dark brown for stout and so on; sour keeps the original purple and green), including the paint splash on its notes. Turn it off in Settings > Cards & dates to make every card purple and green
+- After an update, the app shows what is new; a first install gets the full welcome
+- 33 new flavors, from apple and grapefruit to bourbon, marshmallow and hibiscus
+
+### Changed
+- Add/Edit beer is now the card itself: pick the type on the painted strips and the card takes its colors, tap a spot to write on a slip of paper (Next goes on to the following one, and breweries you have used are suggested), and flip it to score with the mugs and fill in purchase info, notes and drinks. The style has its own spot while editing. A swipe down no longer closes a half-filled beer
+- The flavor picker is a pantry: flavors stand on shelves in groups with tags to jump between them, and your picks sit in a tasting paddle that stays in view
+- Settings has its own look: dark boards with stencilled titles, painted sliders and paint strips to choose from
+- The licenses list opens from a small line at the bottom of Settings
+- Stats opens with a pub chalkboard that counts drinks, beers and favorites in tally marks. Your top flavors show their icons, and beer types their card colors
+- Favorites is a trophy wall: your best rated favorite hangs on chains under a crown, the rest on string below it, ranked. It no longer follows the shelf's sort
+- Add/Edit beer lies on a dark workbench with hops sprayed on the wood
+- Cards flip like solid wooden boards, with a visible side and shading as they turn
+- Beer cards and the backup reminder have a plain painted black board in place of the leather grain
+
+### Fixed
+- On a computer, a flipped card no longer turns back by itself when the shelf's order changes
+- Tapping around while a beer is being saved or deleted can no longer close the wrong window
+- Large text no longer squeezes the numbers at the top of the shelf
+- A beer whose photo file is gone shows the empty photo while editing, instead of an empty frame
+- With large text, typing a purchase or drink time no longer runs out of its window
+- On the shelf, a long search or many picked types no longer pushes the button that clears it off the screen
+- With large text, the words on a beer card no longer run over their spots, and on small phones the values on Stats are no longer squeezed out of their rows
+- The lines around a card's Drink and Edit buttons fade smoothly from one color to the other instead of going dark in the middle
+
 ## [1.0.0] — 2026-11-11
 
 The first official release. Earlier 0.1.x builds were never used outside development; their history is in git.

@@ -5,8 +5,9 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/formatting.dart';
-import 'package:beer_tracker/utils/layout.dart';
-import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
+import 'package:beer_tracker/widgets/beer_card_colors.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:beer_tracker/widgets/image_preview_dialog.dart';
@@ -63,6 +64,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   int _acidityRating = 3;
   int _overallRating = 7;
   bool _saving = false;
+  bool _onBack = false;
+  bool _updating = false;
 
   @override
   void initState() {
@@ -95,10 +98,14 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       _applyDefaultPurchasePlace();
     }
     _purchaseSelection = _resolveInitialPurchaseSelection();
+    for (final controller in _controllers) {
+      controller.addListener(_typed);
+    }
   }
 
   @override
   void dispose() {
+    _revision.dispose();
     _titleController.dispose();
     _breweryController.dispose();
     _styleController.dispose();
@@ -167,7 +174,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       ],
     );
     if (picked != null) {
-      setState(() {
+      _update(() {
         _image = picked;
         _resetImageTransform();
       });
@@ -179,7 +186,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: source, imageQuality: 85, maxWidth: 1600);
       if (picked != null) {
-        setState(() {
+        _update(() {
           _image = picked;
           _resetImageTransform();
         });
@@ -226,7 +233,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       await _showProblem('Check these numbers', '${invalid.join(', ')}: use a plain number like 6.5, or leave it empty.');
       return;
     }
-    setState(() => _saving = true);
+    _update(() => _saving = true);
     final purchaseLocation = _usesCustomPurchaseLocation ? _purchaseLocationController.text : '';
     try {
       await widget.repository.upsertBeer(
@@ -260,13 +267,22 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       );
     } catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      _update(() => _saving = false);
       await _showProblem('Could not save this beer', 'Nothing was changed. $error');
       return;
     }
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    _close();
+  }
+
+  /// Closes the sheet after a wait, with anything opened over it meanwhile.
+  /// Does nothing if the sheet was closed in the meantime.
+  void _close([bool? result]) {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    Navigator.of(context)
+      ..popUntil((other) => other == route)
+      ..pop(result);
   }
 
   /// Pops the sheet with `true` once the beer is deleted.
@@ -286,18 +302,16 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     if (confirmed != true || !mounted) {
       return;
     }
-    setState(() => _saving = true);
+    _update(() => _saving = true);
     try {
       await widget.repository.deleteBeer(beer.id);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      _update(() => _saving = false);
       await _showProblem('Could not delete this beer', '$error');
       return;
     }
-    if (mounted) {
-      Navigator.of(context).pop(true);
-    }
+    _close(true);
   }
 
   bool get _usesCustomPurchaseLocation =>
@@ -363,7 +377,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   void _onPurchaseSelectionChanged(String? value) {
     if (value == null) return;
-    setState(() {
+    _update(() {
       _purchaseSelection = value;
       if (value == _customPurchaseSelection) {
         _purchaseLocationType = PurchaseLocationType.other;
@@ -390,356 +404,356 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
         break;
       }
     }
-    setState(() {
+    _update(() {
       _purchaseLocationType = PurchaseLocationType.other;
       _purchaseLocationController.text = savedValue;
       _purchaseSelection = purchaseSelectionForSaved(savedValue);
     });
   }
 
+  /// Rebuilds the card and any slip open over it, which is its own route.
+  final _revision = ValueNotifier<int>(0);
+
+  void _update(VoidCallback change) {
+    if (!mounted) return;
+    // Setting a controller's text inside [change] calls back here.
+    if (_updating) {
+      change();
+      return;
+    }
+    _updating = true;
+    setState(change);
+    _updating = false;
+    _revision.value++;
+  }
+
+  void _typed() => _update(() {});
+
+  List<TextEditingController> get _controllers => [
+        _titleController,
+        _breweryController,
+        _styleController,
+        _abvController,
+        _ibuController,
+        _notesController,
+        _purchaseLocationController,
+        _pricePerUnitController,
+        _totalCostController,
+      ];
+
+  /// The beer as filled in so far, for the card to show.
+  BeerEntry get _preview => BeerEntry(
+        id: widget.initial?.id ?? '',
+        title: _titleController.text,
+        imagePath: '',
+        imageScale: _imageScale,
+        imageOffsetX: _imageOffsetX,
+        imageOffsetY: _imageOffsetY,
+        type: _type,
+        sweetnessRating: _sweetnessRating,
+        bitternessRating: _bitternessRating,
+        bodyRating: _bodyRating,
+        acidityRating: _acidityRating,
+        overallRating: _overallRating,
+        brewery: _breweryController.text,
+        style: _styleController.text,
+        abv: parseNumberInput(_abvController.text),
+        ibu: parseNumberInput(_ibuController.text),
+        notes: _notesController.text,
+        flavorProfiles: _selectedFlavorProfiles,
+        purchaseLocationType: _purchaseLocationType,
+        purchaseLocation: _usesCustomPurchaseLocation ? _purchaseLocationController.text : '',
+        purchaseDate: _purchaseDate,
+        productFormat: _productFormat,
+        pricePerUnit: parseNumberInput(_pricePerUnitController.text),
+        totalCost: parseNumberInput(_totalCostController.text),
+        favorite: widget.initial?.favorite ?? false,
+        drinkHistory: _drinks ?? [_purchaseDate ?? editorClock()],
+        createdAt: widget.initial?.createdAt ?? editorClock(),
+      );
+
+  void _setScore(BeerScore score, int value) => _update(() {
+        switch (score) {
+          case BeerScore.sweet:
+            _sweetnessRating = value;
+          case BeerScore.bitter:
+            _bitternessRating = value;
+          case BeerScore.body:
+            _bodyRating = value;
+          case BeerScore.acidity:
+            _acidityRating = value;
+          case BeerScore.overall:
+            _overallRating = value;
+        }
+      });
+
+  Future<void> _openSlip(String title, int sheet, WidgetBuilder builder) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => _PaperSlip(
+          title: title,
+          sheet: sheet,
+          child: ValueListenableBuilder(valueListenable: _revision, builder: (context, _, __) => builder(context)),
+        ),
+      );
+
+  /// Opens the slip for one line of the card's front; Next walks to the others.
+  Future<void> _openTextSlip(int start) {
+    final breweries = <String>{
+      for (final beer in widget.repository.entries)
+        if (beer.brewery.trim().isNotEmpty) beer.brewery.trim(),
+    }.toList();
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _TextSlip(
+        start: start,
+        fields: [
+          _SlipField('Beer name', _titleController, hint: 'What does the label say?', maxLength: beerTitleMaxLength),
+          _SlipField('ABV', _abvController, hint: 'e.g. 6.5', number: true),
+          _SlipField('IBU', _ibuController, hint: 'e.g. 45', number: true),
+          _SlipField('Brewery', _breweryController, hint: 'Who made it?', suggestions: breweries),
+          _SlipField('Style', _styleController, hint: 'e.g. Hazy IPA'),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openNotesSlip() => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => _TextSlip(
+          start: 0,
+          firstSheet: 2,
+          fields: [_SlipField('Notes', _notesController, hint: 'How was it?', maxLength: beerNotesMaxLength, maxLines: 3)],
+        ),
+      );
+
+  Future<void> _openGuide() => _openSlip(
+        'What the scores mean',
+        2,
+        (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final line in [
+              'Sweet: how sweet or caramel-like it tastes.',
+              'Bitter: hop bite and dry finish.',
+              'Body: how thick, heavy, or full it feels.',
+              'Acidity: tart, bright, or tangy edge.',
+              'Overall: how much you liked it.',
+            ])
+              Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(line, style: _slipText)),
+          ],
+        ),
+      );
+
+  Widget _buildPurchaseSlip(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            iconEnabledColor: _slipPurple,
+            key: ValueKey(_purchaseSelection),
+            // ignore: deprecated_member_use
+            value: _purchaseSelection,
+            style: _slipText,
+            decoration: const InputDecoration(labelText: 'Bought at'),
+            items: _purchaseSelectionItems(),
+            onChanged: _onPurchaseSelectionChanged,
+          ),
+          if (_purchaseSelection == _customPurchaseSelection) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _purchaseLocationController,
+              style: _slipText,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Custom bought at', hintText: 'Store, pub, taproom, or venue name'),
+            ),
+            if (_canSaveCustomPurchaseLocation) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _PaperButton(label: 'Save to list', onPressed: _saveCustomPurchaseLocation),
+              ),
+            ],
+          ],
+          const SizedBox(height: 12),
+          DropdownButtonFormField<ProductFormat>(
+            isExpanded: true,
+            iconEnabledColor: _slipPurple,
+            // ignore: deprecated_member_use
+            value: _productFormat,
+            style: _slipText,
+            decoration: const InputDecoration(labelText: 'Serving size'),
+            items: ProductFormat.values
+                .map((format) => DropdownMenuItem(value: format, child: Text(format.label)))
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                _update(() => _productFormat = value);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _pricePerUnitController,
+                  style: _slipText,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Price per unit', hintText: 'e.g. 2.50'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _totalCostController,
+                  style: _slipText,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Total cost', hintText: 'e.g. 12.99'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _PaperButton(key: const ValueKey('purchase-date'), label: _purchaseDate == null ? 'Set purchase date' : formatDay(context, _purchaseDate!), onPressed: _pickPurchaseDate),
+          if (_purchaseDate != null) ...[
+            const SizedBox(height: 8),
+            // The time sits here, not on the button, so narrow phones fit the date.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: _pickPurchaseTime,
+                  child: Text(
+                    hasTimeOfDay(_purchaseDate!) ? 'At ${formatTime(context, _purchaseDate!)}' : 'Add time',
+                  ),
+                ),
+                TextButton(onPressed: () => _update(() => _purchaseDate = null), child: const Text('Clear date')),
+              ],
+            ),
+          ],
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final image = _image ?? (widget.initial?.imagePath.isNotEmpty == true ? XFile(widget.initial!.imagePath) : null);
+    final isNew = widget.initial == null;
+    final touch = defaultTargetPlatform == TargetPlatform.android;
+    final tap = touch ? 'Tap' : 'Click';
 
     return SafeArea(
       child: Theme(
         data: _editorTheme(Theme.of(context)),
         child: _GrungeSheetFrame(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 12,
-              right: 12,
-              top: 12,
-              bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: SingleChildScrollView(
+          // The card keeps one text size, and the rows around it grow only a
+          // little. The slips you type on follow the phone's text size.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: AbsorbPointer(
+              // Nothing may open over the sheet while it is about to close.
+              absorbing: _saving,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _DragHandle(),
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: SprayHeader(widget.initial == null ? 'Add beer' : 'Edit beer', tone: NeonTone.purple, height: 50),
-                  ),
-                  const SizedBox(height: 8),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      'Mount the label, jot the notes, and score the pour.',
-                      style: TextStyle(fontFamily: _typewriter, fontSize: 14, height: 1.3, color: _paper),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  GrungePanel(
-                    title: 'Beer',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
+                    child: Row(
                       children: [
-                        TextField(
-                          controller: _titleController,
-                          maxLength: beerTitleMaxLength,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Beer title',
-                            hintText: 'Optional manual name',
-                          ),
+                        Expanded(
+                          // Shrinks beside the buttons on small phones and with large text.
+                          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PageTitle(isNew ? 'New beer' : 'Edit beer')),
                         ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final type in BeerType.values.where((entry) => entry != BeerType.all))
-                              _NeonChoiceChip(
-                                label: type.label,
-                                selected: _type == type,
-                                onSelected: () => setState(() => _type = type),
-                              ),
-                          ],
+                        if (!isNew)
+                          TextButton(
+                            onPressed: _saving ? null : _confirmDelete,
+                            style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
+                            child: const Text('Delete beer'),
+                          ),
+                        TextButton(
+                          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                          style: TextButton.styleFrom(foregroundColor: _paper),
+                          child: const Text('Cancel'),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  GrungePanel(
-                    title: 'Label & specs',
-                    tone: NeonTone.purple,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 118,
-                          child: Column(
-                            children: [
-                              AspectRatio(
-                                aspectRatio: photoFrameWidth / photoFrameHeight,
-                                child: _ImagePickerTile(
-                                  image: image,
-                                  onTap: _pickImage,
-                                  imageScale: _imageScale,
-                                  imageOffsetX: _imageOffsetX,
-                                  imageOffsetY: _imageOffsetY,
-                                  onImageTransformChanged: (scale, offsetX, offsetY) {
-                                    setState(() {
+                  _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        // Short windows scroll instead of shrinking the card too far to use.
+                        child: SizedBox(
+                          height: math.max(constraints.maxHeight, 480),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                            child: Center(
+                              child: BeerLabelCard(
+                                beer: _preview,
+                                edits: BeerCardEdits(
+                                  saving: _saving,
+                                  onTitle: () => _openTextSlip(0),
+                                  onAbv: () => _openTextSlip(1),
+                                  onIbu: () => _openTextSlip(2),
+                                  onBrewery: () => _openTextSlip(3),
+                                  onStyle: () => _openTextSlip(4),
+                                  onNotes: _openNotesSlip,
+                                  onFlavors: _openFlavorPicker,
+                                  onScore: _setScore,
+                                  onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
+                                  onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
+                                  onSave: _save,
+                                  onSideChanged: (back) => _update(() => _onBack = back),
+                                  photo: _ImagePickerTile(
+                                    image: image,
+                                    colors: BeerCardColors.of(context, _type),
+                                    onTap: _pickImage,
+                                    imageScale: _imageScale,
+                                    imageOffsetX: _imageOffsetX,
+                                    imageOffsetY: _imageOffsetY,
+                                    onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
                                       _imageScale = scale;
                                       _imageOffsetX = offsetX;
                                       _imageOffsetY = offsetY;
-                                    });
-                                  },
-                                  onResetImageTransform: image == null
-                                      ? null
-                                      : () => setState(() {
-                                            _resetImageTransform();
-                                          }),
-                                  onPreview: image == null ? null : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
-                                ),
-                              ),
-                              // Under the frame, not on the photo: the frame's
-                              // window is too narrow for it.
-                              if (image != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Text(
-                                    defaultTargetPlatform == TargetPlatform.android ? 'Drag / pinch to frame' : 'Drag / scroll to frame',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
+                                    }),
+                                    onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
+                                    onPreview: image == null
+                                        ? null
+                                        : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              TextField(
-                                controller: _breweryController,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(labelText: 'Brewery'),
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _styleController,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(labelText: 'Style'),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _abvController,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      decoration: const InputDecoration(labelText: 'ABV', hintText: 'e.g. 6.5'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _ibuController,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      decoration: const InputDecoration(labelText: 'IBU', hintText: 'e.g. 45'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _notesController,
-                                maxLength: beerNotesMaxLength,
-                                maxLines: 1,
-                                decoration: const InputDecoration(
-                                  labelText: 'Notes',
-                                  hintText: 'Up to $beerNotesMaxLength characters for the card.',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GrungePanel(
-                    title: 'Ratings',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _RatingEditor(label: 'Sweetness', value: _sweetnessRating, onChanged: (value) => setState(() => _sweetnessRating = value)),
-                        const SizedBox(height: 8),
-                        _RatingEditor(label: 'Bitterness', value: _bitternessRating, onChanged: (value) => setState(() => _bitternessRating = value)),
-                        const SizedBox(height: 8),
-                        _RatingEditor(label: 'Body', value: _bodyRating, onChanged: (value) => setState(() => _bodyRating = value)),
-                        const SizedBox(height: 8),
-                        _RatingEditor(label: 'Acidity', value: _acidityRating, onChanged: (value) => setState(() => _acidityRating = value)),
-                        const SizedBox(height: 8),
-                        _RatingEditor(label: 'Overall', value: _overallRating, onChanged: (value) => setState(() => _overallRating = value), highlight: true),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GrungePanel(
-                    title: 'Flavors',
-                    tone: NeonTone.purple,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (var i = 0; i < 3; i++)
-                              Padding(
-                                padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
-                                child: _FlavorSlotTile(
-                                  flavorKey: i < _selectedFlavorProfiles.length ? _selectedFlavorProfiles[i] : null,
-                                  onTap: i < _selectedFlavorProfiles.length
-                                      ? () => setState(() => _selectedFlavorProfiles.removeAt(i))
-                                      : null,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Center(
-                          child: NeonButton(
-                            label: 'Choose',
-                            glyph: NeonGlyph.add,
-                            tone: NeonTone.purple,
-                            onPressed: _openFlavorPicker,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const _GuideTile(
-                    title: 'Quick guide',
-                    items: [
-                      'Sweetness: how sweet or caramel-like it tastes.',
-                      'Bitterness: hop bite and dry finish.',
-                      'Body: how thick, heavy, or full it feels.',
-                      'Acidity: tart, bright, or tangy edge.',
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  GrungePanel(
-                    title: 'Purchase details',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          key: ValueKey(_purchaseSelection),
-                          // ignore: deprecated_member_use
-                          value: _purchaseSelection,
-                          style: _fieldText,
-                          decoration: const InputDecoration(labelText: 'Bought at'),
-                          items: _purchaseSelectionItems(),
-                          onChanged: _onPurchaseSelectionChanged,
-                        ),
-                        if (_purchaseSelection == _customPurchaseSelection) ...[
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: _purchaseLocationController,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(labelText: 'Custom bought at', hintText: 'Store, pub, taproom, or venue name'),
-                          ),
-                          if (_canSaveCustomPurchaseLocation) ...[
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: NeonButton(
-                                label: 'Save to list',
-                                glyph: NeonGlyph.add,
-                                tone: NeonTone.purple,
-                                onPressed: _saveCustomPurchaseLocation,
                               ),
                             ),
-                          ],
-                        ],
-                        const SizedBox(height: 14),
-                        DropdownButtonFormField<ProductFormat>(
-                          // ignore: deprecated_member_use
-                          value: _productFormat,
-                          style: _fieldText,
-                          decoration: const InputDecoration(labelText: 'Serving size'),
-                          items: ProductFormat.values
-                              .map((format) => DropdownMenuItem(value: format, child: Text(format.label)))
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _productFormat = value);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _pricePerUnitController,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                decoration: const InputDecoration(labelText: 'Price per unit', hintText: 'e.g. 2.50'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: _totalCostController,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                decoration: const InputDecoration(labelText: 'Total cost', hintText: 'e.g. 12.99'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        NeonButton(
-                          label: _purchaseDate == null ? 'Set purchase date' : formatDay(context, _purchaseDate!),
-                          glyph: NeonGlyph.calendar,
-                          tone: NeonTone.purple,
-                          expand: true,
-                          onPressed: _pickPurchaseDate,
-                        ),
-                        if (_purchaseDate != null) ...[
-                          const SizedBox(height: 8),
-                          // The time sits here, not on the button, so narrow phones fit the date.
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: _pickPurchaseTime,
-                                child: Text(
-                                  hasTimeOfDay(_purchaseDate!) ? 'At ${formatTime(context, _purchaseDate!)}' : 'Add time',
-                                ),
-                              ),
-                              const Spacer(),
-                              TextButton(onPressed: () => setState(() => _purchaseDate = null), child: const Text('Clear date')),
-                            ],
                           ),
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  _buildDrinksPanel(context),
-                  const SizedBox(height: 20),
-                  NeonButton(
-                    label: _saving ? 'Saving...' : 'Save beer',
-                    glyph: NeonGlyph.save,
-                    filled: true,
-                    expand: true,
-                    busy: _saving,
-                    onPressed: _save,
-                  ),
-                  if (widget.initial != null) ...[
-                    const SizedBox(height: 12),
-                    NeonButton(
-                      label: 'Delete beer',
-                      glyph: NeonGlyph.close,
-                      tone: NeonTone.purple,
-                      expand: true,
-                      onPressed: _saving ? null : _confirmDelete,
+                  Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    // Shrinks to one line on narrow phones.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _onBack
+                          ? TextButton(
+                              onPressed: _openGuide,
+                              style: TextButton.styleFrom(foregroundColor: _paper),
+                              child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
+                            )
+                          : Text(
+                              image == null
+                                  ? '$tap anything on the card to fill it in'
+                                  : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
+                              maxLines: 1,
+                              style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
+                            ),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -753,11 +767,13 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     final result = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
+      // A swipe down must not throw away the picks.
+      enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (context) => _FlavorPickerSheet(initial: _selectedFlavorProfiles),
+      builder: (context) => FlavorPickerSheet(initial: _selectedFlavorProfiles),
     );
     if (result != null && mounted) {
-      setState(() {
+      _update(() {
         _selectedFlavorProfiles
           ..clear()
           ..addAll(result.take(3));
@@ -768,19 +784,17 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   // Like the back of the card: the newest five until "Show all".
   static const _drinksShownFolded = 5;
 
-  Widget _buildDrinksPanel(BuildContext context) {
+  Widget _buildDrinksSlip(BuildContext context) {
     final following = _drinks == null;
     final drinks = (_drinks ?? [_purchaseDate ?? editorClock()]).reversed.toList();
     final shown = _showAllDrinks ? drinks : drinks.take(_drinksShownFolded).toList();
     final count = drinks.length;
-    return GrungePanel(
-      title: 'Drinks',
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             count == 0 ? 'No drinks yet' : count == 1 ? '1 drink' : '$count drinks',
-            style: _fieldText,
+            style: _slipText,
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < shown.length; i++)
@@ -788,20 +802,18 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  const NeonIcon(NeonGlyph.clock, size: 20),
+                  Image.asset('assets/back-card/beer-mug-purple-filled.png', width: 18, height: 23, cacheWidth: 100),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       following
                           ? (_purchaseDate == null ? 'Today, when you save' : '${formatDateTime(context, _purchaseDate)} (purchase date)')
                           : formatDateTime(context, shown[i]),
-                      style: _fieldText,
+                      style: _slipText,
                     ),
                   ),
-                  NeonIconButton(
-                    glyph: NeonGlyph.close,
-                    tone: NeonTone.purple,
-                    size: 22,
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: _slipPurple),
                     tooltip: 'Remove drink',
                     onPressed: () => _removeDrink(newestFirstIndex: i),
                   ),
@@ -812,20 +824,13 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => setState(() => _showAllDrinks = !_showAllDrinks),
+                onPressed: () => _update(() => _showAllDrinks = !_showAllDrinks),
                 child: Text(_showAllDrinks ? 'Show fewer' : 'Show all $count'),
               ),
             ),
           const SizedBox(height: 8),
-          NeonButton(
-            label: 'Add a past drink',
-            glyph: NeonGlyph.drink,
-            tone: NeonTone.purple,
-            expand: true,
-            onPressed: _addPastDrink,
-          ),
+          _PaperButton(label: 'Add a past drink', onPressed: _addPastDrink),
         ],
-      ),
     );
   }
 
@@ -835,11 +840,20 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   // By position: drinks added with just a day can share a time.
   void _removeDrink({required int newestFirstIndex}) {
-    setState(() {
+    _update(() {
       final drinks = _editableDrinks();
       drinks.removeAt(drinks.length - 1 - newestFirstIndex);
     });
   }
+
+  Future<TimeOfDay?> _askTime(String helpText, DateTime initial) => showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(initial),
+        helpText: helpText,
+        cancelText: 'Skip',
+        // Flutter's typed-time view runs out of room with larger text.
+        builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
+      );
 
   /// Picks the day, then the time (Skip keeps just the day). A time still to
   /// come today is refused.
@@ -855,12 +869,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     if (day == null || !mounted) {
       return;
     }
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now),
-      helpText: 'Drink time (optional)',
-      cancelText: 'Skip',
-    );
+    final time = await _askTime('Drink time (optional)', now);
     if (!mounted) {
       return;
     }
@@ -869,7 +878,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       await _showProblem('That time is still to come', 'Pick a time that has passed, or Skip to log just the day.');
       return;
     }
-    setState(() => _editableDrinks()
+    _update(() => _editableDrinks()
       ..add(when)
       ..sort());
   }
@@ -895,7 +904,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       return;
     }
     final withOldTime = current != null && hasTimeOfDay(current) ? DateTime(day.year, day.month, day.day, current.hour, current.minute) : day;
-    setState(() => _purchaseDate = withOldTime.isAfter(now) ? day : withOldTime);
+    _update(() => _purchaseDate = withOldTime.isAfter(now) ? day : withOldTime);
     await _pickPurchaseTime();
   }
 
@@ -905,12 +914,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       return;
     }
     final now = editorClock();
-    final time = await showTimePicker(
-      context: context,
-      initialTime: hasTimeOfDay(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.fromDateTime(now),
-      helpText: 'Purchase time (optional)',
-      cancelText: 'Skip',
-    );
+    final time = await _askTime('Purchase time (optional)', hasTimeOfDay(current) ? current : now);
     if (time == null || !mounted) {
       return;
     }
@@ -919,7 +923,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       await _showProblem('That time is still to come', 'Pick a time that has passed, or Skip to keep just the day.');
       return;
     }
-    setState(() => _purchaseDate = picked);
+    _update(() => _purchaseDate = picked);
   }
 }
 
@@ -932,8 +936,10 @@ const Color _paper = Color(0xFFEDEDE6);
 const Color _muted = Color(0xFFA9A9A2);
 const Color _edge = Color(0xFF4A4A46);
 
-/// Same face and size as text typed into the fields.
-const TextStyle _fieldText = TextStyle(fontFamily: _typewriter, fontSize: 16, color: _paper);
+/// Dark ink on the paper slips, as on the back of the card.
+const Color _slipInk = Color(0xFF1E120A);
+const Color _slipPurple = Color(0xFF6B2E86);
+const TextStyle _slipText = TextStyle(fontFamily: _typewriter, fontSize: 16, color: _slipInk);
 
 /// Fill for inputs and tiles sitting on a cracked board.
 const Color _ink = Color(0xE6101010);
@@ -996,7 +1002,8 @@ ThemeData _editorTheme(ThemeData base) {
   );
 }
 
-/// Cement wall behind the sheet with a neon top edge, like the home shelf.
+/// The workbench: dark planks with hops sprayed on them behind the card's
+/// corners, and a neon top edge.
 class _GrungeSheetFrame extends StatelessWidget {
   const _GrungeSheetFrame({required this.child});
 
@@ -1013,380 +1020,390 @@ class _GrungeSheetFrame extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: GrungeBackground(
-          dim: 0.35,
-          // Transparent Material so ink, ListTiles and ExpansionTiles paint
-          // above the cement instead of behind it.
-          child: Material(type: MaterialType.transparency, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-class _DragHandle extends StatelessWidget {
-  const _DragHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 56,
-        height: 5,
-        decoration: BoxDecoration(
-          color: NeonTone.green.color.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(999),
-        ),
-      ),
-    );
-  }
-}
-
-class _NeonChoiceChip extends StatelessWidget {
-  const _NeonChoiceChip({required this.label, required this.selected, required this.onSelected});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final green = NeonTone.green.color;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) => onSelected(),
-      backgroundColor: const Color(0xFF161616),
-      selectedColor: green,
-      side: BorderSide(color: selected ? green : _edge, width: 1.4),
-      labelStyle: TextStyle(
-        fontFamily: _typewriter,
-        fontWeight: FontWeight.w700,
-        color: selected ? NeonTone.green.onColor : _paper,
-      ),
-    );
-  }
-}
-
-class _RatingEditor extends StatelessWidget {
-  const _RatingEditor({required this.label, required this.value, required this.onChanged, this.highlight = false});
-
-  final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  /// Outlines the row in neon, for the headline score.
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final green = NeonTone.green.color;
-    return Row(
-      children: [
-        SizedBox(
-          width: 96,
-          // Long labels (BITTERNESS) shrink to fit the slot instead of truncating.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              label.toUpperCase(),
-              semanticsLabel: label,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: stencilFontFamily,
-                fontFamilyFallback: stencilFontFallback,
-                fontSize: 14,
-                letterSpacing: 1,
-                color: highlight ? green : _paper,
-              ),
-            ),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Color(0xFF1C1B1A),
+            image: DecorationImage(image: AssetImage('assets/editor/bench.webp'), fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+          ),
+          child: Stack(
+            children: [
+              const Positioned(right: -22, top: 112, child: _SprayedHops('purple', angle: 0.2)),
+              const Positioned(left: -30, bottom: 46, child: _SprayedHops('green', angle: -0.2)),
+              // Transparent Material so ink, ListTiles and ExpansionTiles paint
+              // above the planks instead of behind them.
+              Positioned.fill(child: Material(type: MaterialType.transparency, child: child)),
+            ],
           ),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(
-              color: _ink,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: highlight ? green : _edge, width: highlight ? 1.6 : 1.2),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: BeerBottleRating(value: value, onChanged: onChanged, size: 19, spacing: 2),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FlavorSlotTile extends StatelessWidget {
-  const _FlavorSlotTile({required this.flavorKey, this.onTap});
-
-  static const double width = 64;
-  static const double height = 76;
-
-  final String? flavorKey;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = flavorKey != null;
-    final green = NeonTone.green.color;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: _ink,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: filled ? green : _edge, width: filled ? 1.8 : 1.2),
-          boxShadow: filled ? [BoxShadow(color: green.withValues(alpha: 0.25), blurRadius: 10)] : null,
-        ),
-        child: filled
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-                      child: Image.asset(
-                        'assets/flavor-profiles/$flavorKey.png',
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        cacheWidth: 250,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(3, 0, 3, 4),
-                    child: Text(
-                      flavorProfileLabel(flavorKey!),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontFamily: _typewriter, fontSize: 10, color: _paper),
-                    ),
-                  ),
-                ],
-              )
-            : const Center(
-                child: Opacity(opacity: 0.7, child: NeonIcon(NeonGlyph.add, tone: NeonTone.purple, size: 24)),
-              ),
       ),
     );
   }
 }
 
-class _FlavorPickerSheet extends StatefulWidget {
-  const _FlavorPickerSheet({required this.initial});
+class _SprayedHops extends StatelessWidget {
+  const _SprayedHops(this.color, {required this.angle});
 
-  final List<String> initial;
+  final String color;
+  final double angle;
 
   @override
-  State<_FlavorPickerSheet> createState() => _FlavorPickerSheetState();
+  Widget build(BuildContext context) => Transform.rotate(
+        angle: angle,
+        child: Image.asset(
+          'assets/editor/hops-$color.webp',
+          width: 150,
+          opacity: const AlwaysStoppedAnimation(0.6),
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
+        ),
+      );
 }
 
-class _FlavorPickerSheetState extends State<_FlavorPickerSheet> {
-  late List<String> _current;
+/// The beer types as painted strips in the colours their cards take.
+class _TypeStrip extends StatefulWidget {
+  const _TypeStrip({required this.selected, required this.onSelected});
+
+  final BeerType selected;
+  final ValueChanged<BeerType> onSelected;
+
+  @override
+  State<_TypeStrip> createState() => _TypeStripState();
+}
+
+class _TypeStripState extends State<_TypeStrip> {
+  final _selectedKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    _current = [...widget.initial.take(3)];
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showSelected(Duration.zero));
   }
 
-  void _toggle(String key) {
-    setState(() {
-      if (_current.contains(key)) {
-        _current.remove(key);
-      } else if (_current.length < 3) {
-        _current.add(key);
-      }
+  @override
+  void didUpdateWidget(_TypeStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      final still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showSelected(still ? Duration.zero : const Duration(milliseconds: 250)));
+    }
+  }
+
+  void _showSelected(Duration duration) {
+    final target = _selectedKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target, alignment: 0.5, duration: duration, curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Row(
+        children: [
+          for (final type in BeerType.values.where((type) => type != BeerType.all))
+            _strip(context, type, selected: type == widget.selected),
+        ],
+      ),
+    );
+  }
+
+  Widget _strip(BuildContext context, BeerType type, {required bool selected}) {
+    final colors = BeerCardColors.of(context, type);
+    return Semantics(
+      key: selected ? _selectedKey : null,
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: ValueKey('type-${type.name}'),
+        onTap: () => widget.onSelected(type),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: AnimatedScale(
+            scale: selected ? 1.08 : 0.92,
+            duration: const Duration(milliseconds: 150),
+            child: Container(
+              width: 92,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: const ResizeImage(AssetImage('assets/cards/sour/style-banner.png'), width: 400),
+                  fit: BoxFit.fill,
+                  colorFilter: colors.bannerFilter,
+                  opacity: selected ? 1 : 0.55,
+                ),
+              ),
+              child: Text(
+                type.label,
+                maxLines: 1,
+                style: TextStyle(fontFamily: _typewriter, fontSize: 16, color: selected ? colors.title : _paper),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A slip of paper that slides up over the card to write on.
+class _PaperSlip extends StatelessWidget {
+  /// Width over height of slip-paper.png.
+  static const _paperShape = 800 / 1211;
+
+  const _PaperSlip({required this.title, required this.sheet, required this.child, this.actions});
+
+  final String title;
+
+  /// Which way the paper lies, so each section seems to get its own sheet.
+  final int sheet;
+  final Widget child;
+
+  /// Defaults to one Done button.
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(6, media.viewPadding.top + 24, 6, media.viewInsets.bottom),
+      child: LayoutBuilder(
+        // The sheet of paper slides up from the bottom edge (or the keyboard) at
+        // its own proportions: a short slip shows less of it, and one that
+        // needs more room than the paper has scrolls. Stretching it to fit
+        // squashed the stains.
+        builder: (context, constraints) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxWidth / _paperShape),
+          child: Theme(
+            data: _slipTheme(Theme.of(context)),
+            child: Stack(
+              children: [
+                Positioned.fill(child: _SlipPaper(sheet)),
+                Material(
+                  type: MaterialType.transparency,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(34, 30, 34, 14 + (media.viewInsets.bottom > 0 ? 0 : media.viewPadding.bottom)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(title.toUpperCase(), semanticsLabel: title, style: const TextStyle(fontFamily: _typewriter, fontSize: 16, letterSpacing: 1, color: _slipInk)),
+                        const SizedBox(height: 8),
+                        child,
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: actions ?? [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The one paper picture laid four ways: as it is, upside down, mirrored, and
+/// both. Its torn edge and stains then differ from slip to slip.
+class _SlipPaper extends StatelessWidget {
+  const _SlipPaper(this.sheet);
+
+  final int sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final upsideDown = sheet.isOdd;
+    final mirrored = sheet % 4 >= 2;
+    return Transform.flip(
+      flipX: mirrored != upsideDown,
+      flipY: upsideDown,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: const AssetImage('assets/editor/slip-paper.png'),
+            fit: BoxFit.fitWidth,
+            // Whichever torn edge ends up on top stays in view.
+            alignment: upsideDown ? Alignment.bottomCenter : Alignment.topCenter,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An ink-stamped button on a paper slip.
+class _PaperButton extends StatelessWidget {
+  const _PaperButton({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _slipPurple,
+        side: const BorderSide(color: _slipPurple, width: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        textStyle: const TextStyle(fontFamily: _typewriter, fontSize: 17),
+      ),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+}
+
+class _SlipField {
+  const _SlipField(this.label, this.controller, {required this.hint, this.maxLength, this.maxLines = 1, this.number = false, this.suggestions = const []});
+
+  final String label;
+  final TextEditingController controller;
+  final String hint;
+  final int? maxLength;
+  final int maxLines;
+  final bool number;
+  final List<String> suggestions;
+}
+
+/// A slip with one line to type at a time, and Next to go on to the following one.
+class _TextSlip extends StatefulWidget {
+  const _TextSlip({required this.fields, required this.start, this.firstSheet = 0});
+
+  final List<_SlipField> fields;
+  final int start;
+
+  /// The first line's sheet; every Next takes another.
+  final int firstSheet;
+
+  @override
+  State<_TextSlip> createState() => _TextSlipState();
+}
+
+class _TextSlipState extends State<_TextSlip> {
+  late int _index = widget.start;
+  late final List<FocusNode> _focus = [for (final _ in widget.fields) FocusNode()];
+
+  bool get _isLast => _index == widget.fields.length - 1;
+
+  @override
+  void dispose() {
+    for (final node in _focus) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _next() {
+    if (_isLast) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _index++);
+    // Straight to the next line, so the keyboard stays up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus[_index].requestFocus();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final green = NeonTone.green.color;
-    return SafeArea(
-      child: Theme(
-        data: _editorTheme(Theme.of(context)),
-        child: _GrungeSheetFrame(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 12,
-              bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _DragHandle(),
-                  const SizedBox(height: 14),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: SprayHeader('Flavor profiles', tone: NeonTone.purple, height: 46),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Pick up to 3 flavors for the front card.',
-                    style: TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Padding(
-                          padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
-                          child: _FlavorSlotTile(
-                            flavorKey: i < _current.length ? _current[i] : null,
-                            onTap: i < _current.length ? () => _toggle(_current[i]) : null,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const NeonDivider(margin: EdgeInsets.symmetric(vertical: 14)),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 12,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final key in availableFlavorProfiles)
-                        InkWell(
-                          onTap: () => _toggle(key),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            width: 64,
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: _current.contains(key) ? const Color(0xFF1E2608) : _ink,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: _current.contains(key) ? green : _edge,
-                                width: _current.contains(key) ? 1.8 : 1.2,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  height: 44,
-                                  child: Image.asset(
-                                    'assets/flavor-profiles/$key.png',
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.high,
-                                    cacheWidth: 250,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  flavorProfileLabel(key),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: _typewriter,
-                                    fontSize: 11,
-                                    color: _current.contains(key) ? green : _paper,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: NeonButton(
-                          label: 'Cancel',
-                          tone: NeonTone.purple,
-                          expand: true,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: NeonButton(
-                          label: 'Done ${_current.length} of 3',
-                          filled: true,
-                          expand: true,
-                          onPressed: () => Navigator.of(context).pop(_current),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+    final field = widget.fields[_index];
+    return _PaperSlip(
+      title: field.label,
+      sheet: widget.firstSheet + _index,
+      actions: [
+        if (!_isLast) TextButton(onPressed: _next, child: const Text('Next')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: ValueKey(field.label),
+            controller: field.controller,
+            focusNode: _focus[_index],
+            autofocus: true,
+            maxLength: field.maxLength,
+            minLines: 1,
+            maxLines: field.maxLines,
+            keyboardType: field.number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+            textCapitalization: field.maxLines > 1 ? TextCapitalization.sentences : TextCapitalization.words,
+            textInputAction: _isLast ? TextInputAction.done : TextInputAction.next,
+            onEditingComplete: _next,
+            style: const TextStyle(fontFamily: _typewriter, fontSize: 24, color: _slipInk),
+            decoration: InputDecoration(hintText: field.hint),
           ),
-        ),
+          if (field.suggestions.isNotEmpty)
+            ValueListenableBuilder(
+              valueListenable: field.controller,
+              builder: (context, value, _) {
+                final typed = value.text.trim().toLowerCase();
+                final matches = field.suggestions.where((item) => item.toLowerCase() != typed && item.toLowerCase().contains(typed)).take(3);
+                return Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final match in matches)
+                      TextButton(
+                        onPressed: () => field.controller.value = TextEditingValue(text: match, selection: TextSelection.collapsed(offset: match.length)),
+                        child: Text(match),
+                      ),
+                  ],
+                );
+              },
+            ),
+        ],
       ),
     );
   }
 }
 
-class _GuideTile extends StatelessWidget {
-  const _GuideTile({required this.title, required this.items});
-
-  final String title;
-  final List<String> items;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _ink,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _edge, width: 1.2),
+/// Dark ink on paper for everything inside a slip.
+ThemeData _slipTheme(ThemeData base) {
+  InputBorder line(double width) => UnderlineInputBorder(borderSide: BorderSide(color: _slipPurple, width: width));
+  const faded = Color(0xB31E120A);
+  return base.copyWith(
+    colorScheme: base.colorScheme.copyWith(primary: _slipPurple, onSurface: _slipInk, onSurfaceVariant: faded),
+    canvasColor: const Color(0xFFE9DECC),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: _slipPurple,
+      selectionColor: _slipPurple.withValues(alpha: 0.25),
+      selectionHandleColor: _slipPurple,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      isDense: true,
+      filled: false,
+      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+      labelStyle: const TextStyle(fontFamily: _typewriter, color: faded),
+      floatingLabelStyle: const TextStyle(fontFamily: _typewriter, color: _slipPurple),
+      hintStyle: TextStyle(fontFamily: _typewriter, color: _slipInk.withValues(alpha: 0.45)),
+      counterStyle: const TextStyle(fontFamily: _typewriter, fontSize: 12, color: faded),
+      border: line(1.4),
+      enabledBorder: line(1.4),
+      focusedBorder: line(2.4),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: _slipPurple,
+        textStyle: const TextStyle(fontFamily: _typewriter, fontSize: 17),
       ),
-      // ExpansionTile builds a ListTile, which must paint on its own Material
-      // rather than behind the coloured box above.
-      child: Material(
-        type: MaterialType.transparency,
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          leading: const NeonIcon(NeonGlyph.tune, size: 24),
-          title: Text(
-            title.toUpperCase(),
-            semanticsLabel: title,
-            style: const TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: _paper),
-          ),
-          subtitle: Text('$tapWordCapitalized for quick meanings', style: const TextStyle(fontFamily: _typewriter, fontSize: 12, color: _muted)),
-          children: [
-            ...items.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(item, style: const TextStyle(fontFamily: _typewriter, fontSize: 13, height: 1.3, color: _paper)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class _ImagePickerTile extends StatelessWidget {
   const _ImagePickerTile({
     required this.image,
+    required this.colors,
     required this.onTap,
     required this.imageScale,
     required this.imageOffsetX,
@@ -1397,6 +1414,7 @@ class _ImagePickerTile extends StatelessWidget {
   });
 
   final XFile? image;
+  final BeerCardColors colors;
   final VoidCallback onTap;
   final double imageScale;
   final double imageOffsetX;
@@ -1407,7 +1425,6 @@ class _ImagePickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final purple = NeonTone.purple.color;
     final green = NeonTone.green.color;
     // Touch area matches the 30px button, not the 48px default: on the narrow
     // photo tile the default targets covered half the photo and ate drags.
@@ -1423,52 +1440,33 @@ class _ImagePickerTile extends StatelessWidget {
 
     final current = image;
     if (current == null) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: const Color(0xFF0C0C0C),
-            border: Border.all(color: purple, width: 2),
-            boxShadow: [BoxShadow(color: purple.withValues(alpha: 0.35), blurRadius: 14)],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF181818),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _edge),
-                ),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset('assets/beer-icon.png', width: 48, height: 48, fit: BoxFit.contain, cacheWidth: 150),
-                        const SizedBox(height: 8),
-                        Text(
-                          'ADD PHOTO',
-                          semanticsLabel: 'Add photo',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 15, letterSpacing: 1, color: green),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          defaultTargetPlatform == TargetPlatform.android ? 'Tap to capture' : 'Click to choose',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontFamily: _typewriter, fontSize: 11, color: _muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+      final camera = Image.asset('assets/ui/icon-camera-green.png', width: 58, height: 58, cacheWidth: 200);
+      return Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(photoFrameInset - 2),
+                child: ColoredBox(color: Color(0xFF0E0E0E)),
               ),
-            ),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (colors.paintFilter case final filter?) ColorFiltered(colorFilter: filter, child: camera) else camera,
+                  const SizedBox(height: 10),
+                  Text('Add photo', style: TextStyle(fontFamily: _typewriter, fontSize: 18, color: colors.value)),
+                  const SizedBox(height: 4),
+                  Text(
+                    defaultTargetPlatform == TargetPlatform.android ? 'Tap to capture' : 'Click to choose',
+                    style: const TextStyle(fontFamily: _typewriter, fontSize: 13, color: _muted),
+                  ),
+                ],
+              ),
+              const IgnorePointer(child: Image(image: AssetImage(photoFrameAsset), fit: BoxFit.fill)),
+            ],
           ),
         ),
       );
@@ -1703,7 +1701,13 @@ class _AdjustableImagePreviewState extends State<_AdjustableImagePreview> {
               ..onEnd = _onScaleEnd,
           ),
         },
-        child: FramedPhoto(image: _provider, scale: _scale, alignX: _alignment.dx, alignY: _alignment.dy),
+        child: FramedPhoto(
+          image: _provider,
+          scale: _scale,
+          alignX: _alignment.dx,
+          alignY: _alignment.dy,
+          errorBuilder: (context, error, stackTrace) => Image.asset('assets/cards/shared/default-photo-v1.png', fit: BoxFit.cover, cacheWidth: 400),
+        ),
       ),
     );
   }

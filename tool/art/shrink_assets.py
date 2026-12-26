@@ -36,7 +36,7 @@ MAX_WIDTH: dict[str, int] = {
     'assets/ticket-stub-beer-v1.png': 486,  # drink ticket, 162 units
     'assets/beer-rating-stub-v1.png': 486,  # rating ticket, 162 units
     'assets/hops-icon-v2.png': 256,  # hop badge, 74 units
-    'assets/lines-purple-green-v2.png': 615,  # DRINK/EDIT lines, 205 units
+    'assets/lines-purple-green-v3.png': 615,  # DRINK/EDIT lines, 205 units
     'assets/3-lines-v1.png': 200,  # speed lines, decoded at 200
     'assets/favorites-yes-v1.png': 160,  # heart, 38 units
     'assets/favorites-not-v1.png': 160,

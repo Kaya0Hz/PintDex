@@ -51,7 +51,7 @@ def main(out_path: str) -> None:
     rows.append(row([ROOT / 'assets/count-background-1-v1.png', ROOT / 'assets/count-background-2-v1.png',
                      ui / 'panel-frame-green.png', ui / 'panel-frame-purple.png', ui / 'panel-fill.png'], (240, 240)))
     rows.append(row([ROOT / 'assets/back-card/title-banner-green1.png', ui / 'banner-green.png', ui / 'banner-purple.png'], (400, 120)))
-    rows.append(row([ROOT / 'assets/lines-purple-green-v2.png', ui / 'divider.png'], (600, 60)))
+    rows.append(row([ROOT / 'assets/lines-purple-green-v3.png', ui / 'divider.png'], (600, 60)))
     width = max(r.width for r in rows)
     sheet = Image.new('RGBA', (width, sum(r.height for r in rows)), BG)
     y = 0

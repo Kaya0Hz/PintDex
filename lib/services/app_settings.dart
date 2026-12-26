@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-const String appVersion = '1.0.0';
+const String appVersion = '1.1.0';
 
 /// From this window width the app lays out for a desktop: a wall of cards.
 const double wideLayoutWidth = 980;
@@ -57,6 +57,8 @@ class AppSettings extends ChangeNotifier {
   DateStyle dateStyle = DateStyle.dayFirst;
   String currencySymbol = currencySymbols.first;
   VolumeUnit volumeUnit = VolumeUnit.ml;
+  /// Off draws every card in the original purple and green.
+  bool cardColorsByType = true;
   bool haptics = true;
   bool reduceMotion = false;
   SloganMode sloganMode = SloganMode.rotate;
@@ -110,6 +112,7 @@ class AppSettings extends ChangeNotifier {
     final storedCurrency = decoded['currencySymbol'];
     currencySymbol = currencySymbols.contains(storedCurrency) ? storedCurrency as String : currencySymbols.first;
     volumeUnit = _enumFromStorage(VolumeUnit.values, decoded['volumeUnit'], VolumeUnit.ml);
+    cardColorsByType = decoded['cardColorsByType'] as bool? ?? true;
     haptics = decoded['haptics'] as bool? ?? true;
     reduceMotion = decoded['reduceMotion'] as bool? ?? false;
     sloganMode = _enumFromStorage(SloganMode.values, decoded['sloganMode'], SloganMode.rotate);
@@ -181,6 +184,13 @@ class AppSettings extends ChangeNotifier {
   Future<void> setVolumeUnit(VolumeUnit value) async {
     if (volumeUnit == value) return;
     volumeUnit = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setCardColorsByType(bool value) async {
+    if (cardColorsByType == value) return;
+    cardColorsByType = value;
     notifyListeners();
     await _persist();
   }
@@ -363,6 +373,7 @@ class AppSettings extends ChangeNotifier {
         'dateStyle': dateStyle.name,
         'currencySymbol': currencySymbol,
         'volumeUnit': volumeUnit.name,
+        'cardColorsByType': cardColorsByType,
         'haptics': haptics,
         'reduceMotion': reduceMotion,
         'sloganMode': sloganMode.name,

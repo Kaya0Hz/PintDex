@@ -3,10 +3,12 @@
 <p><b>Features</b></p>
 <ul>
 <li>A shelf of beer cards: tap one to pick it up, flip it for the scorecard, swipe it back down</li>
-<li>Label photos you frame yourself, five ratings, up to three flavors, brewery, style, ABV, IBU and notes</li>
+<li>Label photos you frame yourself, five ratings, up to three of 57 flavors, brewery, style, ABV, IBU and notes</li>
+<li>Card colors by beer type, or purple and green for all of them</li>
 <li>Where and when you bought it, serving size and price</li>
 <li>Log a drink with one tap, or add past drinks on earlier days</li>
-<li>Favorites, search, type filters and sorting</li>
+<li>A trophy wall for your favorites, best rated on top</li>
+<li>Search, type filters and sorting</li>
 <li>Stats: drinks over time, spending, your taste, top flavors, types, breweries, where you buy and your top beers</li>
 <li>Backups with every photo, saved wherever you choose, plus a CSV export for spreadsheets</li>
 <li>Settings for date style, currency, ml or oz, haptics, reduce motion, new beer defaults and saved places</li>

@@ -5,6 +5,8 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/shelf_stats.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
+import 'package:beer_tracker/utils/card_flip.dart';
+import 'package:beer_tracker/widgets/beer_card_colors.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge_widgets.dart';
 import 'package:flutter/material.dart';
@@ -97,6 +99,46 @@ class _CardPoint {
   final double top;
 }
 
+/// The five scores on the back of the card.
+enum BeerScore { sweet, bitter, body, acidity, overall }
+
+/// Turns a [BeerLabelCard] into the form for its own beer: empty spots are
+/// outlined, and tapping one calls back so the editor can ask for the value.
+class BeerCardEdits {
+  const BeerCardEdits({
+    required this.photo,
+    required this.onTitle,
+    required this.onAbv,
+    required this.onIbu,
+    required this.onBrewery,
+    required this.onStyle,
+    required this.onFlavors,
+    required this.onScore,
+    required this.onPurchase,
+    required this.onNotes,
+    required this.onDrinks,
+    required this.onSave,
+    required this.onSideChanged,
+    this.saving = false,
+  });
+
+  /// Drawn where the card has its framed photo.
+  final Widget photo;
+  final VoidCallback onTitle;
+  final VoidCallback onAbv;
+  final VoidCallback onIbu;
+  final VoidCallback onBrewery;
+  final VoidCallback onStyle;
+  final VoidCallback onFlavors;
+  final void Function(BeerScore score, int value) onScore;
+  final VoidCallback onPurchase;
+  final VoidCallback onNotes;
+  final VoidCallback onDrinks;
+  final VoidCallback onSave;
+  final ValueChanged<bool> onSideChanged;
+  final bool saving;
+}
+
 class BeerLabelCard extends StatefulWidget {
   const BeerLabelCard({
     super.key,
@@ -106,15 +148,25 @@ class BeerLabelCard extends StatefulWidget {
     this.onEdit,
     this.onDrink,
     this.compact = false,
+    this.turn,
+    this.edits,
   });
 
   final BeerEntry beer;
+
+  /// Set in the editor, where the card is filled in instead of flipped by a tap.
+  final BeerCardEdits? edits;
+
   /// Replaces the flip on tap (the shelf picks the card up instead).
   final VoidCallback? onPickUp;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onEdit;
   final Future<void> Function()? onDrink;
   final bool compact;
+
+  /// Set for a card hanging on a wall. It drops a shadow and reports how far
+  /// it has turned, 0 (front) to 1 (back), so what holds it can turn along.
+  final ValueNotifier<double>? turn;
 
   @override
   State<BeerLabelCard> createState() => _BeerLabelCardState();
@@ -124,15 +176,20 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
   late final AnimationController _flipController;
   late final AnimationController _drinkFxController;
 
+  BeerCardColors get _colors => BeerCardColors.of(context, widget.beer.type);
+
   bool get _showBack => _flipController.value >= 0.5;
+
+  /// How far the card has turned; starts and stops gently.
+  double get _turn => Curves.easeInOut.transform(_flipController.value);
 
   @override
   void initState() {
     super.initState();
     _flipController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
+      duration: const Duration(milliseconds: 560),
+    )..addListener(() => widget.turn?.value = _turn);
     _drinkFxController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
@@ -147,6 +204,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
   }
 
   void _toggleFlip() {
+    widget.edits?.onSideChanged(!_showBack);
     final disableAnimations = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (disableAnimations) {
       _flipController.value = _showBack ? 0 : 1;
@@ -173,7 +231,12 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
     return Semantics(
       container: true,
       label: '${widget.beer.title} beer label card',
-      child: AspectRatio(
+      // The card is a picture with set places for its words, so they grow with
+      // the card and not with the phone's text size.
+      child: MediaQuery.withNoTextScaling(
+        child: _CardColorsScope(
+        colors: _colors,
+        child: AspectRatio(
         aspectRatio: _cardAspectRatio,
         child: FittedBox(
           fit: BoxFit.contain,
@@ -189,20 +252,22 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                   return AnimatedBuilder(
                     animation: _flipController,
                     builder: (context, _) {
-                      final angle = _flipController.value * math.pi;
+                      final turn = _turn;
+                      final flipping = turn > 0 && turn < 1;
+                      final flip = cardFlipTransform(turn);
                       return Stack(
                         fit: StackFit.expand,
                         clipBehavior: Clip.none,
                         children: [
+                          // Always a child, so the front keeps its place and state.
+                          flipping ? _BoardEdge(turn: turn) : const SizedBox.shrink(),
                           IgnorePointer(
                             ignoring: _showBack,
                             child: Opacity(
-                              opacity: angle > math.pi / 2 ? 0 : 1,
+                              opacity: turn > 0.5 ? 0 : 1,
                               child: Transform(
                                 alignment: Alignment.center,
-                                transform: Matrix4.identity()
-                                  ..setEntry(3, 2, angle > 0 ? 0.0012 : 0)
-                                  ..rotateY(angle),
+                                transform: flip,
                                 child: _buildFaceShell(
                                   context,
                                   x,
@@ -221,12 +286,10 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                             IgnorePointer(
                               ignoring: !_showBack,
                               child: Opacity(
-                                opacity: angle <= math.pi / 2 ? 0 : 1,
+                                opacity: turn <= 0.5 ? 0 : 1,
                                 child: Transform(
                                   alignment: Alignment.center,
-                                  transform: Matrix4.identity()
-                                    ..setEntry(3, 2, 0.0012)
-                                    ..rotateY(angle + math.pi),
+                                  transform: flip,
                                   child: _buildFaceShell(
                                     context,
                                     x,
@@ -238,6 +301,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                                 ),
                               ),
                             ),
+                          if (flipping) _FlipShade(turn: turn),
                         ],
                       );
                     },
@@ -248,12 +312,28 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
           ),
         ),
       ),
+      ),
+      ),
     );
   }
 
   Widget _buildFaceShell(BuildContext context, _ScaleXFn x, _ScaleYFn y, {required bool frontFace, required Widget child, List<Widget>? overlay}) {
+    final face = _buildFace(context, x, y, frontFace: frontFace, overlay: overlay, child: child);
+    if (widget.turn == null) {
+      return face;
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 22, offset: Offset(0, 11))],
+      ),
+      child: face,
+    );
+  }
+
+  Widget _buildFace(BuildContext context, _ScaleXFn x, _ScaleYFn y, {required bool frontFace, required Widget child, List<Widget>? overlay}) {
     final body = Semantics(
-      button: true,
+      button: widget.edits == null,
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
         hoverColor: Colors.transparent,
@@ -261,14 +341,14 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
         splashColor: Colors.transparent,
         focusColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        onTap: widget.onPickUp ?? _toggleFlip,
+        onTap: widget.edits != null ? null : widget.onPickUp ?? _toggleFlip,
         child: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
             _BackgroundLayer(
               frontFace: frontFace,
-              child: _DecorativeAssetLayer(frontFace ? 'assets/cards/shared/base-board-v12.png' : 'assets/cards/shared/base-board-v15.png'),
+              child: _DecorativeAssetLayer(frontFace ? 'assets/cards/shared/base-board-v12.png' : 'assets/cards/shared/base-board-v15.png', tint: _Tint.none),
             ),
             if (frontFace) ...[
               Positioned(
@@ -278,7 +358,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 height: y(_LabelLayout.banner.height),
                 child: Transform.rotate(
                   angle: _LabelLayout.bannerAngle,
-                  child: const _DecorativeAssetLayer('assets/cards/sour/style-banner.png'),
+                  child: const _DecorativeAssetLayer('assets/cards/sour/style-banner.png', tint: _Tint.banner),
                 ),
               ),
               Positioned(
@@ -288,7 +368,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 height: y(_LabelLayout.photoFrame.height),
                 child: Transform.rotate(
                   angle: _LabelLayout.photoAngle,
-                  child: Stack(
+                  child: widget.edits?.photo ?? Stack(
                     fit: StackFit.expand,
                     children: [
                       Positioned(
@@ -301,7 +381,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                           child: _PhotoContent(beer: widget.beer),
                         ),
                       ),
-                      const IgnorePointer(child: _DecorativeAssetLayer(photoFrameAsset, cacheWidth: 400)),
+                      const IgnorePointer(child: _DecorativeAssetLayer(photoFrameAsset, cacheWidth: 400, tint: _Tint.none)),
                     ],
                   ),
                 ),
@@ -326,22 +406,25 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
     final pulse = 1 + (0.08 * math.sin(_drinkFxController.value * math.pi));
     final statValueStyle = theme.titleMedium?.copyWith(
       fontFamily: 'Special Elite',
-      color: const Color(0xFF7AA331),
+      color: _colors.value,
       fontWeight: FontWeight.w700,
       height: 1.05,
       fontSize: 16,
     );
     final statLabelStyle = theme.labelMedium?.copyWith(
       fontFamily: 'Special Elite',
-      color: const Color(0xFF4C6B1F),
+      color: _colors.label,
       fontWeight: FontWeight.w900,
       letterSpacing: 1.0,
       fontSize: 20,
     );
 
+    final edits = widget.edits;
+    final unnamed = edits != null && widget.beer.title.trim().isEmpty;
+
     return Stack(
       children: [
-        Positioned(
+        if (edits == null) Positioned(
           left: x(_LabelLayout.favorite.left),
           top: y(_LabelLayout.favorite.top),
           child: InkWell(
@@ -376,12 +459,12 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               fit: BoxFit.scaleDown,
               alignment: Alignment.center,
               child: Text(
-                widget.beer.title.toUpperCase(),
+                unnamed ? 'NAME YOUR BEER' : widget.beer.title.toUpperCase(),
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 style: theme.titleMedium?.copyWith(
                   fontFamily: 'Special Elite',
-                  color: const Color(0xFF1F1410),
+                  color: unnamed ? _colors.title.withValues(alpha: 0.65) : _colors.title,
                   fontWeight: FontWeight.w900,
                   fontSize: 70,
                   letterSpacing: 0.6,
@@ -393,9 +476,11 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
         Positioned(
           left: x(_LabelLayout.statsColumn.left),
           top: y(_LabelLayout.statsColumn.top),
-          width: x(_LabelLayout.statsColumn.width),
+          width: x(edits == null ? _LabelLayout.statsColumn.width : 194),
           height: y(_LabelLayout.statsColumn.height),
-          child: _buildStatsColumn(context, x, y, statLabelStyle, statValueStyle),
+          child: edits == null
+              ? _buildStatsColumn(context, x, y, statLabelStyle, statValueStyle)
+              : _buildEditColumn(edits, statLabelStyle, statValueStyle),
         ),
         Positioned(
           left: x(_LabelLayout.flavorRow.left),
@@ -527,14 +612,14 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 top: y(_LabelLayout.drinkButton.top + _LabelLayout.drinkLineTop.top - _LabelLayout.ratingStrip.top),
                 width: x(_LabelLayout.drinkLineTop.width),
                 height: y(_LabelLayout.drinkLineTop.height),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
               Positioned(
                 left: x(_LabelLayout.drinkButton.left + _LabelLayout.drinkLineBottom.left),
                 top: y(_LabelLayout.drinkButton.top + _LabelLayout.drinkLineBottom.top - _LabelLayout.ratingStrip.top),
                 width: x(_LabelLayout.drinkLineBottom.width),
                 height: y(_LabelLayout.drinkLineBottom.height),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
               Positioned(
                 left: x(_LabelLayout.editButton.left + _LabelLayout.editLineTop.left),
@@ -544,7 +629,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 child: Transform(
                   alignment: Alignment.center,
                   transform: Matrix4.diagonal3Values(-1, 1, 1),
-                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
                 ),
               ),
               Positioned(
@@ -555,17 +640,64 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 child: Transform(
                   alignment: Alignment.center,
                   transform: Matrix4.diagonal3Values(-1, 1, 1),
-                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
                 ),
               ),
             ],
           ),
         ),
+        if (edits != null) ...[
+          _zone(const _CardRect(left: 40, top: 26, width: 340, height: 76), 'title', 'Beer name', edits.onTitle),
+          _zone(const _CardRect(left: 34, top: 436, width: 344, height: 104), 'flavors', 'Flavors', edits.onFlavors),
+          _zone(const _CardRect(left: 10, top: 552, width: 142, height: 72), 'drink-count', 'Drinks', edits.onDrinks),
+          _zone(const _CardRect(left: 262, top: 552, width: 148, height: 72), 'rating', 'Scores, on the back', _toggleFlip),
+        ],
       ],
     );
   }
 
+  /// A see-through button over a part of the card, for the editor.
+  Widget _zone(_CardRect rect, String name, String label, VoidCallback onTap) => Positioned(
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        child: _EditSpot(name: name, label: label, onTap: onTap),
+      );
+
+  /// The front's facts as spots to fill in. The card has no line for the style,
+  /// so it takes the place of "Last had", which the drinks decide.
+  Widget _buildEditColumn(BeerCardEdits edits, TextStyle? labelStyle, TextStyle? valueStyle) {
+    final beer = widget.beer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _FrontStatTile(label: 'Type', value: beer.type.label, labelStyle: labelStyle, valueStyle: valueStyle),
+        const SizedBox(height: 4),
+        _EditLine(name: 'abv', label: 'ABV', value: beer.abv == null ? '' : _displayStatAbv(beer), labelStyle: labelStyle, valueStyle: valueStyle, onTap: edits.onAbv),
+        _EditLine(name: 'ibu', label: 'IBU', value: beer.ibu == null ? '' : _displayStatIbu(beer), labelStyle: labelStyle, valueStyle: valueStyle, onTap: edits.onIbu),
+        const SizedBox(height: 4),
+        const SizedBox(height: 5, child: _TintedAsset('assets/lines-purple-green-v3.png', cacheWidth: 400)),
+        const SizedBox(height: 6),
+        _EditLine(name: 'brewery', label: 'Brewery', value: beer.brewery.trim(), labelStyle: labelStyle, valueStyle: valueStyle, onTap: edits.onBrewery, below: true),
+        const SizedBox(height: 4),
+        _EditLine(name: 'style', label: 'Style', value: beer.style.trim(), labelStyle: labelStyle, valueStyle: valueStyle, onTap: edits.onStyle, below: true),
+      ],
+    );
+  }
+
+  List<Widget> _buildEditButtons() {
+    final edits = widget.edits!;
+    Widget at(_CardRect rect, Widget child) => Positioned(left: rect.left, top: rect.top, width: rect.width, height: rect.height, child: child);
+    return [
+      at(_LabelLayout.drinkButton, _DetailsButton(label: 'FLIP', onPressed: _toggleFlip)),
+      at(_LabelLayout.editButton, _DetailsButton(label: edits.saving ? 'SAVING...' : 'SAVE', onPressed: edits.saving ? null : edits.onSave)),
+    ];
+  }
+
   List<Widget> _buildFrontButtons(_ScaleXFn x, _ScaleYFn y) {
+    if (widget.edits != null) return _buildEditButtons();
     return [
       if (widget.onDrink != null)
         Positioned(
@@ -622,14 +754,14 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               top: y(_LabelLayout.drinkButton.top + _LabelLayout.backDrinkLineTop.top - _LabelLayout.ratingStrip.top),
               width: x(_LabelLayout.backDrinkLineTop.width),
               height: y(_LabelLayout.backDrinkLineTop.height),
-              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
             ),
             Positioned(
               left: x(_LabelLayout.drinkButton.left + _LabelLayout.backDrinkLineBottom.left - _LabelLayout.ratingStrip.left),
               top: y(_LabelLayout.drinkButton.top + _LabelLayout.backDrinkLineBottom.top - _LabelLayout.ratingStrip.top),
               width: x(_LabelLayout.backDrinkLineBottom.width),
               height: y(_LabelLayout.backDrinkLineBottom.height),
-              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
             ),
             Positioned(
               left: x(_LabelLayout.editButton.left + _LabelLayout.backEditLineTop.left - _LabelLayout.ratingStrip.left),
@@ -639,7 +771,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               child: Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.diagonal3Values(-1, 1, 1),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
             ),
             Positioned(
@@ -650,12 +782,13 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               child: Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.diagonal3Values(-1, 1, 1),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
             ),
           ],
         ),
       ),
+      if (widget.edits != null) ..._buildEditButtons() else ...[
       Positioned(
         left: x(_LabelLayout.drinkButton.left),
         top: y(_LabelLayout.drinkButton.top),
@@ -670,6 +803,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
         height: y(_LabelLayout.editButton.height),
         child: _DetailsButton(label: 'EDIT', onPressed: widget.onEdit),
       ),
+      ],
     ];
   }
 
@@ -697,7 +831,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                 bottom: 0,
                 child: Transform.scale(
                   scale: 0.82,
-                  child: Image.asset('assets/lines-purple-green-v2.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 400),
+                  child: const _TintedAsset('assets/lines-purple-green-v3.png', cacheWidth: 400),
                 ),
               ),
             ],
@@ -717,6 +851,26 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        if (widget.edits != null) ...[
+          for (var index = flavorKeys.length; index < slots.length; index++)
+            Positioned(
+              left: slots[index].left + 17,
+              top: slots[index].top,
+              width: 70,
+              height: 70,
+              child: CustomPaint(
+                painter: _DashedOutline(_colors.value.withValues(alpha: 0.7), radius: 35),
+                child: Center(child: Text('+', style: TextStyle(fontFamily: 'Special Elite', fontSize: 34, height: 1, color: _colors.value))),
+              ),
+            ),
+          if (flavorKeys.isEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 92,
+              child: Text('Pick up to 3 flavors', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Special Elite', fontSize: 14, color: _colors.value)),
+            ),
+        ],
         for (var index = 0; index < flavorKeys.length; index++)
           Positioned(
             left: x(slots[index].left),
@@ -737,19 +891,20 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
   }
 
   Widget _buildBackFace(BuildContext context, _ScaleXFn x, _ScaleYFn y) {
-    final green = const Color(0xFF96C11F);
-    final dark = const Color(0xFF20130F);
+    final edits = widget.edits;
+    final green = _colors.backText;
     final purple = const Color(0xFF6B2E86);
     final cream = const Color(0xFFE9DECC);
     final textTheme = Theme.of(context).textTheme;
     final scoreRows = [
-      ('Sweet', widget.beer.sweetnessRating),
-      ('Bitter', widget.beer.bitternessRating),
-      ('Body', widget.beer.bodyRating),
-      ('Acidity', widget.beer.acidityRating),
-      ('Overall', widget.beer.overallRating),
+      ('Sweet', widget.beer.sweetnessRating, BeerScore.sweet),
+      ('Bitter', widget.beer.bitternessRating, BeerScore.bitter),
+      ('Body', widget.beer.bodyRating, BeerScore.body),
+      ('Acidity', widget.beer.acidityRating, BeerScore.acidity),
+      ('Overall', widget.beer.overallRating, BeerScore.overall),
     ];
-    final recentDrinks = widget.beer.drinkHistory.reversed.take(5).toList();
+    // The editor needs the last line for "Add a past drink".
+    final recentDrinks = widget.beer.drinkHistory.reversed.take(edits == null ? 5 : 4).toList();
 
     return Stack(
       clipBehavior: Clip.none,
@@ -759,7 +914,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           top: y(_LabelLayout.backHeaderBanner.top),
           width: x(_LabelLayout.backHeaderBanner.width),
           height: y(_LabelLayout.backHeaderBanner.height),
-          child: _BackBanner(assetPath: 'assets/back-card/purple-banner-wood-v1.png', title: 'BEER SCORECARD', titleColor: dark, titleFontSize: 22, titleFontWeight: FontWeight.w600),
+          child: _BackBanner(assetPath: 'assets/back-card/purple-banner-wood-v1.png', title: 'BEER SCORECARD', titleColor: _colors.title, titleFontSize: 22, titleFontWeight: FontWeight.w600),
         ),
         Positioned(
           left: x(_LabelLayout.backScoreArea.left),
@@ -773,7 +928,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   for (var i = 0; i < scoreRows.length; i++) ...[
-                    Expanded(child: _BackScoreRow(label: scoreRows[i].$1, value: scoreRows[i].$2, labelColor: green, valueColor: green)),
+                    Expanded(child: _BackScoreRow(label: scoreRows[i].$1, value: scoreRows[i].$2, labelColor: green, valueColor: green, onChanged: edits == null ? null : (value) => edits.onScore(scoreRows[i].$3, value))),
                     if (i != scoreRows.length - 1) SizedBox(height: rowGap),
                   ],
                 ],
@@ -813,10 +968,10 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                       padding: EdgeInsets.symmetric(vertical: separatorPadding),
                       child: SizedBox(
                         height: separatorHeight,
-                        child: const Center(
+                        child: Center(
                           child: SizedBox(
                             width: 112,
-                            child: _DottedLine(color: Color(0xFF6B2E86)),
+                            child: _DottedLine(color: purple),
                           ),
                         ),
                       ),
@@ -837,10 +992,10 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                       padding: EdgeInsets.symmetric(vertical: separatorPadding),
                       child: SizedBox(
                         height: separatorHeight,
-                        child: const Center(
+                        child: Center(
                           child: SizedBox(
                             width: 112,
-                            child: _DottedLine(color: Color(0xFF6B2E86)),
+                            child: _DottedLine(color: purple),
                           ),
                         ),
                       ),
@@ -870,12 +1025,13 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
               // Special Elite's baseline sits 70% down its line box; lift the
               // letters 1.5px so they rest on the rule rather than through it.
               final notesPaddingTop = firstRule - ruleGap * 0.703 - 1.5;
-              final notes = _displayBackNotes(widget.beer.notes);
+              final notes = edits != null && widget.beer.notes.trim().isEmpty ? 'Tap to write a note' : _displayBackNotes(widget.beer.notes);
               TextStyle? notesStyle(double size) => textTheme.bodyMedium?.copyWith(fontFamily: 'Special Elite', color: const Color(0xFF1E120A), fontSize: size, height: ruleGap / size);
               StrutStyle notesStrut(double size) => StrutStyle(fontFamily: 'Special Elite', fontSize: size, height: ruleGap / size, forceStrutHeight: true);
               final fontSize = _fitNotesFontSize(notes, constraints.maxWidth - leftInset - rightInset, notesStyle, notesStrut);
               return _BackPaperPanel(
                 backgroundAsset: 'assets/back-card/paper-background-lined1.png',
+                hasSplash: true,
                 // Just right of the paper's red margin line, and wrapping
                 // before the paper's torn right edge.
                 padding: EdgeInsets.fromLTRB(leftInset, notesPaddingTop, rightInset, 0),
@@ -897,7 +1053,14 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           top: y(_LabelLayout.backHistoryBackground.top),
           width: x(_LabelLayout.backHistoryBackground.width),
           height: y(_LabelLayout.backHistoryBackground.height),
-          child: const _DecorativeAssetLayer('assets/back-card/last-drank-background.png', cacheWidth: 700),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const _DecorativeAssetLayer('assets/back-card/last-drank-background.png', cacheWidth: 700, tint: _Tint.none),
+              // The strip, splashes and frame again, in the type's colours.
+              if (_colors.backBannerFilter != null) const _DecorativeAssetLayer('assets/back-card/last-drank-paint.png', cacheWidth: 700, tint: _Tint.backBanner),
+            ],
+          ),
         ),
         Positioned(
           left: x(_LabelLayout.backHistoryPanel.left),
@@ -906,7 +1069,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           height: y(_LabelLayout.backHistoryPanel.height),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 8, 16, 8),
-            child: recentDrinks.isEmpty
+            child: recentDrinks.isEmpty && edits == null
                 ? Center(child: Text('No drinks logged yet.', style: textTheme.bodyMedium?.copyWith(fontFamily: 'Special Elite', color: cream)))
                 : LayoutBuilder(
                     builder: (context, constraints) {
@@ -918,9 +1081,16 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                             Expanded(child: _BackHistoryRow(when: recentDrinks[i], dateColor: green, timeColor: cream)),
                             if (i != recentDrinks.length - 1) Padding(
                               padding: EdgeInsets.symmetric(vertical: rowGap),
-                              child: const _DottedLine(),
+                              child: _DottedLine(color: green),
                             ),
                           ],
+                          if (edits != null)
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text('+ Add a past drink', style: TextStyle(fontFamily: 'Special Elite', fontSize: 14, color: green)),
+                              ),
+                            ),
                         ],
                       );
                     },
@@ -932,14 +1102,14 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           top: y(_LabelLayout.backPurchaseBanner.top),
           width: x(_LabelLayout.backPurchaseBanner.width),
           height: y(_LabelLayout.backPurchaseBanner.height),
-          child: _BackBanner(assetPath: 'assets/back-card/title-banner-green1.png', title: 'PURCHASE INFO', titleColor: const Color(0xFF20130F), titleOffsetY: 2, titleFontSize: 14),
+          child: _BackBanner(assetPath: 'assets/back-card/title-banner-green1.png', title: 'PURCHASE INFO', titleColor: const Color(0xFF20130F), tint: _Tint.none, titleOffsetY: 2, titleFontSize: 14),
         ),
         Positioned(
           left: x(_LabelLayout.backNotesBanner.left),
           top: y(_LabelLayout.backNotesBanner.top),
           width: x(_LabelLayout.backNotesBanner.width),
           height: y(_LabelLayout.backNotesBanner.height),
-          child: _BackBanner(assetPath: 'assets/back-card/title-banner-green1.png', title: 'NOTES', titleColor: const Color(0xFF20130F), titleOffsetY: 3, titleFontSize: 14),
+          child: _BackBanner(assetPath: 'assets/back-card/title-banner-green1.png', title: 'NOTES', titleColor: const Color(0xFF20130F), tint: _Tint.none, titleOffsetY: 3, titleFontSize: 14),
         ),
         Positioned(
           left: x(_LabelLayout.backHistoryTitle.left),
@@ -948,18 +1118,23 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           height: y(_LabelLayout.backHistoryTitle.height),
           child: Center(
             child: Text(
-              'DRINK HISTORY (LAST 5)',
+              edits == null ? 'DRINK HISTORY (LAST 5)' : 'DRINKS',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: textTheme.titleMedium?.copyWith(
                 fontFamily: 'Special Elite',
-                color: green,
+                color: _colors.historyTitle,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.0,
               ),
             ),
           ),
         ),
+        if (edits != null) ...[
+          _zone(_LabelLayout.backPurchasePanel, 'purchase', 'Purchase info', edits.onPurchase),
+          _zone(_LabelLayout.backNotesPanel, 'notes', 'Notes', edits.onNotes),
+          _zone(const _CardRect(left: 28, top: 440, width: 364, height: 172), 'drinks', 'Drinks', edits.onDrinks),
+        ],
       ],
     );
   }
@@ -997,12 +1172,13 @@ class _DetailsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const buttonStyle = TextStyle(
+    final color = _CardColorsScope.of(context).value;
+    final buttonStyle = TextStyle(
       fontFamily: 'Special Elite',
       fontWeight: FontWeight.w900,
-      color: Color(0xFF7AA331),
+      color: color,
       letterSpacing: 1.2,
-      shadows: [
+      shadows: const [
         Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
       ],
     );
@@ -1016,11 +1192,13 @@ class _DetailsButton extends StatelessWidget {
         highlightColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         child: Center(
-          child: Row(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (leadingIcon != null) ...[
-                Icon(leadingIcon, size: 20, color: const Color(0xFF7AA331)),
+                Icon(leadingIcon, size: 20, color: color),
                 const SizedBox(width: 6),
               ],
               Text(
@@ -1029,6 +1207,7 @@ class _DetailsButton extends StatelessWidget {
                 style: buttonStyle,
               ),
             ],
+          ),
           ),
         ),
       ),
@@ -1054,6 +1233,7 @@ class _FrontStatTile extends StatelessWidget {
         child: RichText(
           maxLines: 1,
           text: TextSpan(
+            style: labelStyle,
             children: [
               TextSpan(text: '$label: ', style: labelStyle),
               TextSpan(text: value, style: valueStyle),
@@ -1063,6 +1243,96 @@ class _FrontStatTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A see-through button on the card, for the editor.
+class _EditSpot extends StatelessWidget {
+  const _EditSpot({required this.name, required this.label, required this.onTap, this.value, this.child});
+
+  final String name;
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      value: value,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        key: ValueKey('edit-$name'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: child ?? const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+/// One fact on the front in the editor: its value, or a dashed box to fill in.
+class _EditLine extends StatelessWidget {
+  const _EditLine({required this.name, required this.label, required this.value, required this.labelStyle, required this.valueStyle, required this.onTap, this.below = false});
+
+  final String name;
+  final String label;
+  final String value;
+  final TextStyle? labelStyle;
+  final TextStyle? valueStyle;
+  final VoidCallback onTap;
+
+  /// Puts the value under the label instead of beside it.
+  final bool below;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = Text('$label:', maxLines: 1, style: labelStyle);
+    final field = SizedBox(
+      height: 28,
+      child: value.isEmpty
+          ? CustomPaint(painter: _DashedOutline(_CardColorsScope.of(context).value.withValues(alpha: 0.6)), child: const SizedBox.expand())
+          : Align(alignment: Alignment.centerLeft, child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: valueStyle)),
+    );
+    return _EditSpot(
+      name: name,
+      label: label,
+      value: value,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: below
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [heading, const SizedBox(height: 3), field])
+            : Row(children: [heading, const SizedBox(width: 8), Expanded(child: field)]),
+      ),
+    );
+  }
+}
+
+class _DashedOutline extends CustomPainter {
+  const _DashedOutline(this.color, {this.radius = 8});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    final outline = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(1), Radius.circular(radius)));
+    for (final line in outline.computeMetrics()) {
+      for (var at = 0.0; at < line.length; at += 9) {
+        canvas.drawPath(line.extractPath(at, math.min(at + 5, line.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline oldDelegate) => color != oldDelegate.color || radius != oldDelegate.radius;
 }
 
 class _FrontInfoBlock extends StatelessWidget {
@@ -1107,7 +1377,7 @@ class _FlavorSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
           fontFamily: 'Special Elite',
-          color: const Color(0xFF7AA331),
+          color: _CardColorsScope.of(context).value,
           fontWeight: FontWeight.w900,
           letterSpacing: 0.4,
           fontSize: 13,
@@ -1130,12 +1400,7 @@ class _FlavorSlot extends StatelessWidget {
                   if (glow)
                     Transform.scale(
                       scale: 1.04 * (1 + 2 * flavorGlowPad),
-                      child: Image.asset(
-                        flavorGlowAssetFor(assetPath),
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                      ),
+                      child: _TintedAsset(flavorGlowAssetFor(assetPath), fit: BoxFit.contain),
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(0, 0, 0, 1),
@@ -1154,11 +1419,12 @@ class _FlavorSlot extends StatelessWidget {
 }
 
 class _BackBanner extends StatelessWidget {
-  const _BackBanner({required this.assetPath, required this.title, required this.titleColor, this.titleOffsetY = 0, this.titleFontSize, this.titleFontWeight = FontWeight.w900});
+  const _BackBanner({required this.assetPath, required this.title, required this.titleColor, this.tint = _Tint.backBanner, this.titleOffsetY = 0, this.titleFontSize, this.titleFontWeight = FontWeight.w900});
 
   final String assetPath;
   final String title;
   final Color titleColor;
+  final _Tint tint;
   final double titleOffsetY;
   final double? titleFontSize;
   final FontWeight titleFontWeight;
@@ -1176,7 +1442,7 @@ class _BackBanner extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: Image.asset(assetPath, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 500),
+          child: _TintedAsset(assetPath, cacheWidth: 500, tint: tint),
         ),
         Transform.translate(
           offset: Offset(0, titleOffsetY),
@@ -1193,9 +1459,12 @@ class _BackBanner extends StatelessWidget {
 }
 
 class _BackPaperPanel extends StatelessWidget {
-  const _BackPaperPanel({required this.backgroundAsset, required this.child, this.padding = const EdgeInsets.all(14)});
+  const _BackPaperPanel({required this.backgroundAsset, required this.child, this.hasSplash = false, this.padding = const EdgeInsets.all(14)});
 
   final String backgroundAsset;
+
+  /// Whether the paper has the paint splash, which follows the beer's type.
+  final bool hasSplash;
   final Widget child;
   final EdgeInsets padding;
 
@@ -1204,7 +1473,12 @@ class _BackPaperPanel extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(backgroundAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 400),
+        _TintedAsset(backgroundAsset, cacheWidth: 400, tint: _Tint.none),
+        // The splash is painted into the paper, so other colours first cover it.
+        if (hasSplash && _CardColorsScope.of(context).splashFilter != null) ...const [
+          _TintedAsset('assets/back-card/notes-splash-cover.png', cacheWidth: 400, tint: _Tint.none),
+          _TintedAsset('assets/back-card/notes-splash.png', cacheWidth: 400, tint: _Tint.splash),
+        ],
         Padding(padding: padding, child: child),
       ],
     );
@@ -1226,12 +1500,15 @@ Size backScoreIconSize({required double availableWidth, required double availabl
 }
 
 class _BackScoreRow extends StatelessWidget {
-  const _BackScoreRow({required this.label, required this.value, required this.labelColor, required this.valueColor});
+  const _BackScoreRow({required this.label, required this.value, required this.labelColor, required this.valueColor, this.onChanged});
 
   final String label;
   final int value;
   final Color labelColor;
   final Color valueColor;
+
+  /// Makes the mugs tappable, and scores while a finger slides over them.
+  final ValueChanged<int>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1271,23 +1548,50 @@ class _BackScoreRow extends StatelessWidget {
                   );
                   final iconWidth = iconSize.width;
                   final iconHeight = iconSize.height;
-                  return Row(
+                  final mugs = Row(
                     children: [
                       for (var i = 0; i < beerRatingMax; i++) ...[
                         Transform.translate(
                           offset: const Offset(0, -0.5),
-                          child: Image.asset(
-                            i < value ? 'assets/back-card/beer-mug-purple-filled.png' : 'assets/back-card/beer-mug-grey-empty.png',
+                          child: SizedBox(
                             width: iconWidth,
                             height: iconHeight,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                            cacheWidth: 100,
+                            child: _TintedAsset(
+                              i < value ? 'assets/back-card/beer-mug-purple-filled.png' : 'assets/back-card/beer-mug-grey-empty.png',
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              cacheWidth: 100,
+                              tint: i < value ? _Tint.mug : _Tint.none,
+                            ),
                           ),
                         ),
                         if (i != beerRatingMax - 1) const SizedBox(width: spacing),
                       ],
                     ],
+                  );
+                  final onChanged = this.onChanged;
+                  if (onChanged == null) return mugs;
+                  void scoreAt(Offset position) {
+                    final score = (position.dx / (iconWidth + spacing)).floor() + 1;
+                    final next = score.clamp(1, beerRatingMax);
+                    if (next != value) onChanged(next);
+                  }
+
+                  return Semantics(
+                    slider: true,
+                    label: label,
+                    value: '$value',
+                    increasedValue: '${math.min(value + 1, beerRatingMax)}',
+                    decreasedValue: '${math.max(value - 1, 1)}',
+                    onIncrease: () => onChanged(math.min(value + 1, beerRatingMax)),
+                    onDecrease: () => onChanged(math.max(value - 1, 1)),
+                    child: GestureDetector(
+                      key: ValueKey('score-${label.toLowerCase()}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (details) => scoreAt(details.localPosition),
+                      onHorizontalDragUpdate: (details) => scoreAt(details.localPosition),
+                      child: SizedBox.expand(child: mugs),
+                    ),
                   );
                 },
               ),
@@ -1464,14 +1768,14 @@ class _BackHistoryRow extends StatelessWidget {
             );
         return Row(
           children: [
-            Image.asset('assets/back-card/beer-mug-purple-filled.png', width: iconHeight * 0.8, height: iconHeight, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100),
+            SizedBox(width: iconHeight * 0.8, height: iconHeight, child: const _TintedAsset('assets/back-card/beer-mug-purple-filled.png', fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100, tint: _Tint.mug)),
             const SizedBox(width: 5),
             Expanded(child: Text(formatDay(context, when, padDay: true).toUpperCase(), style: dateStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
             // A drink added with only a day has no time to show.
             if (hasTimeOfDay(when)) ...[
               Text(formatTime(context, when), style: timeStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(width: 4),
-              Image.asset('assets/back-card/green-clock.png', width: iconHeight * 0.72, height: iconHeight * 0.72, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100),
+              SizedBox.square(dimension: iconHeight * 0.72, child: const _TintedAsset('assets/back-card/green-clock.png', fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 100)),
             ],
           ],
         );
@@ -1481,7 +1785,7 @@ class _BackHistoryRow extends StatelessWidget {
 }
 
 class _DottedLine extends StatelessWidget {
-  const _DottedLine({this.color = const Color(0xFF96C11F)});
+  const _DottedLine({required this.color});
 
   final Color color;
 
@@ -1495,6 +1799,67 @@ class _DottedLine extends StatelessWidget {
           children: List.generate(dotCount, (_) => SizedBox(width: 3, height: 3, child: DecoratedBox(decoration: BoxDecoration(color: color, shape: BoxShape.circle)))),
         );
       },
+    );
+  }
+}
+
+/// The wooden side of the board, seen while the card turns.
+class _BoardEdge extends StatelessWidget {
+  const _BoardEdge({required this.turn});
+
+  final double turn;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Transform(
+          alignment: Alignment.center,
+          transform: cardEdgeTransform(turn),
+          child: Container(
+            width: cardHalfDepth * 2,
+            // Ends where the board's round corners begin.
+            height: _designHeight - 12,
+            foregroundDecoration: BoxDecoration(color: const Color(0xFFC9AE7C).withValues(alpha: 0.16 * math.sin(turn * math.pi))),
+            decoration: const BoxDecoration(
+              color: Color(0xFF14110E),
+              image: DecorationImage(
+                image: AssetImage('assets/cards/shared/base-board-v12.png'),
+                // Only the frame's left edge fits.
+                fit: BoxFit.fitHeight,
+                alignment: Alignment.centerLeft,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Light falling off a turning card, darkest on the side that swings away.
+class _FlipShade extends StatelessWidget {
+  const _FlipShade({required this.turn});
+
+  final double turn;
+
+  @override
+  Widget build(BuildContext context) {
+    final strength = math.sin(turn * math.pi);
+    // The right side comes forward first; on the back, the left side leads.
+    final far = turn > 0.5 ? Alignment.centerRight : Alignment.centerLeft;
+    return IgnorePointer(
+      child: Transform(
+        alignment: Alignment.center,
+        transform: cardFlipTransform(turn),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            gradient: LinearGradient(
+              begin: far,
+              end: -far,
+              colors: [Colors.black.withValues(alpha: 0.72 * strength), Colors.black.withValues(alpha: 0.12 * strength)],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1520,18 +1885,75 @@ class _BackgroundLayer extends StatelessWidget {
 }
 
 class _DecorativeAssetLayer extends StatelessWidget {
-  const _DecorativeAssetLayer(this.assetPath, {this.cacheWidth = 800, this.fit = BoxFit.fill});
+  const _DecorativeAssetLayer(this.assetPath, {this.cacheWidth = 800, this.fit = BoxFit.fill, this.tint = _Tint.paint});
 
   final String assetPath;
   final int cacheWidth;
   final BoxFit fit;
+  final _Tint tint;
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: IgnorePointer(
-        child: Image.asset(assetPath, fit: fit, filterQuality: FilterQuality.medium, cacheWidth: cacheWidth),
+        child: _TintedAsset(assetPath, fit: fit, cacheWidth: cacheWidth, tint: tint),
       ),
+    );
+  }
+}
+
+/// Hands the card's colours to the widgets inside it.
+class _CardColorsScope extends InheritedWidget {
+  const _CardColorsScope({required this.colors, required super.child});
+
+  final BeerCardColors colors;
+
+  static BeerCardColors of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CardColorsScope>()?.colors ?? BeerCardColors.original;
+
+  @override
+  bool updateShouldNotify(_CardColorsScope oldWidget) => colors != oldWidget.colors;
+}
+
+/// Which of the card's colour filters a piece of art takes.
+enum _Tint { none, banner, backBanner, paint, mug, splash }
+
+/// Card art in the colours of the beer's type, filling its box.
+class _TintedAsset extends StatelessWidget {
+  const _TintedAsset(this.assetPath, {this.cacheWidth, this.fit = BoxFit.fill, this.filterQuality = FilterQuality.medium, this.tint = _Tint.paint});
+
+  final String assetPath;
+  final int? cacheWidth;
+  final BoxFit fit;
+  final FilterQuality filterQuality;
+  final _Tint tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _CardColorsScope.of(context);
+    final filter = switch (tint) {
+      _Tint.none => null,
+      _Tint.banner => colors.bannerFilter,
+      _Tint.paint => colors.paintFilter,
+      _Tint.mug => colors.mugFilter,
+      _Tint.backBanner => colors.backBannerFilter,
+      _Tint.splash => colors.splashFilter,
+    };
+    if (filter == null) {
+      return Image.asset(assetPath, fit: fit, filterQuality: filterQuality, cacheWidth: cacheWidth);
+    }
+    // A DecorationImage filters while it paints. The ColorFiltered widget would
+    // need an offscreen layer for each piece of art, on every card on the shelf.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        image: DecorationImage(
+          image: ResizeImage.resizeIfNeeded(cacheWidth, null, AssetImage(assetPath)),
+          fit: fit,
+          filterQuality: filterQuality,
+          colorFilter: filter,
+        ),
+      ),
+      child: const SizedBox.expand(),
     );
   }
 }

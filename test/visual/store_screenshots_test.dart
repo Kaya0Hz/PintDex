@@ -19,6 +19,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -98,13 +99,13 @@ List<BeerEntry> _demoBeers(DateTime now) {
         place: 'The Taproom', addedDaysAgo: 41, drinkDaysAgo: [41, 100]),
     beer(4, 'Summer Wheat', BeerType.wheat, 'Hopline Brewing', 'Hefeweizen',
         overall: 8, ratings: [6, 2, 5, 4], flavors: ['banana', 'wheat', 'citrus'], format: ProductFormat.can, price: 4.25,
-        place: 'Corner Bottle Shop', addedDaysAgo: 55, drinkDaysAgo: [55, 150, 200, 240]),
+        place: 'Corner Bottle Shop', addedDaysAgo: 55, drinkDaysAgo: [55, 150, 200, 240], favorite: true),
     beer(5, 'Crisp Pils', BeerType.pilsner, 'Lakeside Brewery', 'Czech Pilsner',
         overall: 7, ratings: [3, 5, 3, 3], flavors: ['bready', 'herbal'], format: ProductFormat.bottle, price: 3.75,
         place: 'Lakeside Brewery', addedDaysAgo: 80, drinkDaysAgo: [80, 120, 210, 280]),
     beer(6, 'Pine Ridge Porter', BeerType.porter, 'Lakeside Brewery', 'Robust Porter',
         overall: 8, ratings: [5, 5, 8, 2], flavors: ['chocolate', 'smokey', 'pine'], format: ProductFormat.draft, price: 6.50,
-        place: 'Lakeside Brewery', addedDaysAgo: 110, drinkDaysAgo: [110, 180]),
+        place: 'Lakeside Brewery', addedDaysAgo: 110, drinkDaysAgo: [110, 180], favorite: true),
     beer(7, 'Honey Lager', BeerType.lager, 'Wild Yard', 'Helles',
         overall: 5, ratings: [7, 2, 3, 2], flavors: ['honey', 'floral'], format: ProductFormat.can, price: 3.50,
         place: 'Corner Bottle Shop', addedDaysAgo: 140, drinkDaysAgo: [140, 260, 300]),
@@ -251,5 +252,21 @@ void main() {
   testWidgets('6 settings', skip: skip != null, variant: android, (tester) async {
     final s = settings();
     await _shoot(tester, '6_settings', s, SettingsPage(repository: repository(), settings: s));
+  });
+
+  testWidgets('7 favorites', skip: skip != null, variant: android, (tester) async {
+    final s = settings();
+    await _shoot(tester, '7_favorites', s, BeerHomePage(repository: repository(), settings: s), act: () async {
+      await tester.tap(find.byTooltip('Favorites'));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  testWidgets('8 flavors', skip: skip != null, variant: android, (tester) async {
+    final s = settings();
+    await _shoot(tester, '8_flavors', s, const Scaffold(
+      backgroundColor: Color(0xFF111111),
+      body: FlavorPickerSheet(initial: ['citrus', 'tropical', 'hop']),
+    ));
   });
 }

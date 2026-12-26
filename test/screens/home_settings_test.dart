@@ -6,6 +6,8 @@ import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/slogans.dart';
+import 'package:beer_tracker/widgets/picked_up_card.dart';
+import 'package:beer_tracker/widgets/trophy_wall.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,13 +216,74 @@ void main() {
     expect(box.center.dx, closeTo(800, 1));
   });
 
-  testWidgets('Favorites describes its sort correctly', (tester) async {
+  testWidgets('a very long search can still be cleared with its button', (tester) async {
+    await pumpHome(tester, AppSettings());
+    await tester.tap(bottomIcon('assets/search-beer-icon-v2.png'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'x' * 200);
+    await tester.pumpAndSettle();
+    await tester.tap(bottomIcon('assets/main-page-icon-v2.png'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(shelfTitles(tester), isEmpty);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(shelfTitles(tester), hasLength(3));
+  });
+
+  testWidgets('Favorites opens on the trophy wall', (tester) async {
     await pumpHome(tester, AppSettings());
     await tester.tap(bottomIcon('assets/purple-heart-icon-v1.png'));
     await tester.pumpAndSettle();
-    expect(find.text('Sorted the same way as your shelf.'), findsOneWidget);
-    expect(find.textContaining('shelf rating'), findsNothing);
+    expect(find.byType(TrophyWall), findsOneWidget);
+    expect(find.text('FAVORITES'), findsOneWidget);
   });
+
+  testWidgets('the same beer can be picked up on the next page while it still flies back', variant: TargetPlatformVariant.only(TargetPlatform.android), (tester) async {
+    await pumpHome(tester, AppSettings());
+    final bock = find.byWidgetPredicate((widget) => widget is BeerCard && widget.beer.id == 'b');
+    await tester.tapAt(tester.getTopLeft(bock) + const Offset(90, 150));
+    await tester.pumpAndSettle();
+    expect(find.byType(PickedUpCardPage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(bottomIcon('assets/purple-heart-icon-v1.png'));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(tester.getTopLeft(bock) + const Offset(90, 150));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PickedUpCardPage), findsOneWidget);
+  });
+
+  testWidgets('large text does not squeeze the numbers at the top of the shelf', (tester) async {
+    await pumpHome(tester, AppSettings());
+    final number = find.text('3').first;
+    final before = tester.getRect(number);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    expect(tester.getRect(number).height, closeTo(before.height, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a flipped card stays flipped when the shelf order changes', (tester) async {
+    final settings = await pumpHome(tester, AppSettings()..shelfSortMode = BeerSortMode.title);
+    final amber = find.byWidgetPredicate((widget) => widget is BeerCard && widget.beer.id == 'a');
+    final amberBack = find.descendant(of: amber, matching: find.text('BEER SCORECARD'));
+    await tester.tapAt(tester.getTopLeft(amber) + const Offset(90, 150));
+    await tester.pumpAndSettle();
+    expect(amberBack, findsOneWidget);
+
+    await tester.runAsync(() => settings.setShelfSortMode(BeerSortMode.best));
+    await tester.pumpAndSettle();
+
+    expect(shelfTitles(tester), ['Cherry', 'Amber', 'Bock']);
+    expect(amberBack, findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('a sort picked in Filters is remembered', (tester) async {
     final settings = await pumpHome(tester, AppSettings());

@@ -15,6 +15,8 @@ import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/utils/licenses.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/foundation.dart';
+import 'package:beer_tracker/services/shelf_stats.dart';
+import 'package:beer_tracker/widgets/trophy_wall.dart';
 import 'package:flutter/material.dart';
 
 // Phones pick a shelf card up to read it; the desktop flips it in place.
@@ -135,7 +137,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
         final favorites = widget.repository.entries.where((beer) => beer.favorite).length;
         final drinks = beers.fold<int>(0, (sum, beer) => sum + beer.timesDrunk);
 
-        final favoriteBeers = _sortedBeers(widget.repository.entries.where((beer) => beer.favorite).toList());
+        final favoriteBeers = ShelfStats(widget.repository.entries.where((beer) => beer.favorite).toList(), now: DateTime.now()).ranked;
 
         // On a wide window the bottom menu is a dock floating over the cards;
         // on a phone it is a full-width bar with the shelf above it.
@@ -212,15 +214,10 @@ class _BeerHomePageState extends State<BeerHomePage> {
           drinks: drinks,
         );
       case _HomeDestination.favorites:
-        return _buildCollectionPage(
-          context,
-          title: 'Favorites',
-          subtitle: favoriteBeers.isEmpty ? 'Mark beers with the favorite heart to keep them here.' : 'Sorted the same way as your shelf.',
+        return TrophyWall(
           beers: favoriteBeers,
-          emptyState: _SimpleEmptyState(
-            title: 'No favorites yet',
-            subtitle: '$tapWordCapitalized the favorite heart on a label to pin it here.',
-          ),
+          columns: widget.settings.homeShelfColumns,
+          cardBuilder: (beer, turn) => _buildCard(beer, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth, turn: turn),
         );
       case _HomeDestination.search:
         return _buildSearchPage(context);
@@ -267,36 +264,6 @@ class _BeerHomePageState extends State<BeerHomePage> {
                 ),
               ),
             )
-        else
-          _buildShelfList(beers, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth),
-      ],
-    );
-  }
-
-  Widget _buildCollectionPage(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required List<BeerEntry> beers,
-    required Widget emptyState,
-  }) {
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Text(subtitle, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ],
-            ),
-          ),
-        ),
-        if (beers.isEmpty)
-          SliverFillRemaining(hasScrollBody: false, child: Padding(padding: const EdgeInsets.all(20), child: emptyState))
         else
           _buildShelfList(beers, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth),
       ],
@@ -382,6 +349,20 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
   }
 
+  Widget _buildCard(BeerEntry beer, {required bool dense, ValueNotifier<double>? turn}) {
+    return BeerCard(
+      key: ValueKey(beer.id),
+      beer: beer,
+      dense: dense,
+      heroTag: _heroTagFor(beer),
+      turn: turn,
+      onDrink: () => _drinkBeer(beer),
+      onEdit: () => _openEditor(existing: beer),
+      onToggleFavorite: () => widget.repository.toggleFavorite(beer.id),
+      onPickUp: _picksUpCards ? () => _pickUpCard(beer) : null,
+    );
+  }
+
   Widget _buildShelfList(List<BeerEntry> beers, {required bool dense}) {
     return SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -399,22 +380,18 @@ class _BeerHomePageState extends State<BeerHomePage> {
         final compact = crossAxisCount == 2 && constraints.crossAxisExtent < 600;
         final side = compact ? 0.0 : 20.0;
         final gap = compact ? 8.0 : 18.0;
-        final pickUp = _picksUpCards;
         return SliverPadding(
           // The bottom inset clears the dock on wide windows (0 on phones).
           padding: EdgeInsets.fromLTRB(side, 0, side, 28 + MediaQuery.paddingOf(context).bottom),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate(
-              (context, index) => BeerCard(
-                key: ValueKey(beers[index].id),
-                beer: beers[index],
-                dense: dense || crossAxisCount == 1,
-                onDrink: () => _drinkBeer(beers[index]),
-                onEdit: () => _openEditor(existing: beers[index]),
-                onToggleFavorite: () => widget.repository.toggleFavorite(beers[index].id),
-                onPickUp: pickUp ? () => _pickUpCard(beers[index]) : null,
-              ),
+              (context, index) => _buildCard(beers[index], dense: dense || crossAxisCount == 1),
               childCount: beers.length,
+              // A card keeps its side and its flight when the order changes.
+              findChildIndexCallback: (key) {
+                final index = beers.indexWhere((beer) => ValueKey(beer.id) == key);
+                return index == -1 ? null : index;
+              },
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
@@ -583,6 +560,8 @@ class _BeerHomePageState extends State<BeerHomePage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // A swipe down must not throw away a half-filled card.
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (context) => BeerEditorSheet(repository: widget.repository, settings: widget.settings, initial: existing),
     );
@@ -618,7 +597,13 @@ class _BeerHomePageState extends State<BeerHomePage> {
       return;
     }
 
-    await showFeatureLogDialog(context, version: appVersion);
+    // Never seen any notes and no beers yet: a new install, not an update.
+    final isNewInstall = widget.settings.lastSeenAppVersion == null && widget.repository.entries.isEmpty;
+    if (isNewInstall) {
+      await showWelcomeDialog(context);
+    } else {
+      await showFeatureLogDialog(context, version: appVersion);
+    }
     if (mounted) {
       await widget.settings.markFeatureLogSeen(appVersion);
     }
@@ -628,13 +613,17 @@ class _BeerHomePageState extends State<BeerHomePage> {
     await widget.repository.recordDrink(beer.id);
   }
 
+  /// Differs per page: a card still flying back to one page must not be mixed
+  /// up with the same beer picked up on the next.
+  Object _heroTagFor(BeerEntry beer) => '${_destination.name}-${beer.id}';
+
   Future<void> _pickUpCard(BeerEntry beer) {
     lightHaptic(context);
     return showPickedUpCard(
       context,
       repository: widget.repository,
       beerId: beer.id,
-      heroTag: BeerCard.heroTagFor(beer.id),
+      heroTag: _heroTagFor(beer),
       onDrink: () => widget.repository.recordDrink(beer.id),
       onEdit: () {
         final latest = widget.repository.entries.where((item) => item.id == beer.id).firstOrNull;
@@ -666,14 +655,16 @@ class _BeerHomePageState extends State<BeerHomePage> {
 }
 
 class BeerCard extends StatefulWidget {
-  const BeerCard({super.key, required this.beer, required this.dense, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
-
-  /// Only one shelf (home, favorites or search) is built at a time, so the
-  /// beer id alone keeps the tag unique.
-  static Object heroTagFor(String beerId) => 'beer-card-$beerId';
+  const BeerCard({super.key, required this.beer, required this.dense, required this.heroTag, this.turn, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
 
   final BeerEntry beer;
   final bool dense;
+
+  /// Links the card to its picked-up copy.
+  final Object heroTag;
+
+  /// Set on the Favorites wall, see [BeerLabelCard.turn].
+  final ValueNotifier<double>? turn;
   final Future<void> Function() onDrink;
   final VoidCallback onEdit;
   final VoidCallback? onToggleFavorite;
@@ -690,6 +681,7 @@ class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin
     final card = BeerLabelCard(
       beer: widget.beer,
       compact: widget.dense,
+      turn: widget.turn,
       onPickUp: widget.onPickUp,
       onEdit: widget.onEdit,
       onDrink: widget.onDrink,
@@ -698,7 +690,7 @@ class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin
     if (widget.onPickUp == null) {
       return card;
     }
-    return Hero(tag: BeerCard.heroTagFor(widget.beer.id), child: card);
+    return Hero(tag: widget.heroTag, child: card);
   }
 }
 
@@ -981,96 +973,100 @@ class _HeaderStatFrame extends StatelessWidget {
     final numberSize = (height * 0.27).clamp(12.0, 40.0);
     final backgroundWidth = width * 0.9;
     final backgroundHeight = (height - 20).clamp(0.0, double.infinity);
-    return SizedBox(
-      width: width,
-      height: height,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: SizedBox(
-                width: backgroundWidth,
-                height: backgroundHeight,
-                child: Image.asset(backgroundAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 200),
-              ),
-            ),
-            if (highlighted)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0x33F4D38C),
-                  borderRadius: BorderRadius.circular(10),
+    // Painted signs with a set size, so their words do not grow with the text
+    // size: that would squeeze out the number.
+    return MediaQuery.withNoTextScaling(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: SizedBox(
+                  width: backgroundWidth,
+                  height: backgroundHeight,
+                  child: Image.asset(backgroundAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 200),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 26, 12, 18),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: iconSize,
-                    child: Transform.scale(
-                      scale: iconScale,
-                      child: Image.asset(iconAsset, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 150),
-                    ),
+              if (highlighted)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0x33F4D38C),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(height: 3),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: labelColor,
-                      fontWeight: FontWeight.w900,
-                      fontFamily: 'Special Elite',
-                      fontSize: titleSize,
-                      letterSpacing: 0.3,
-                      shadows: const [
-                        Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
-                      ],
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 26, 12, 18),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: iconSize,
+                      child: Transform.scale(
+                        scale: iconScale,
+                        child: Image.asset(iconAsset, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 150),
+                      ),
                     ),
+                    const SizedBox(height: 3),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: labelColor,
+                        fontWeight: FontWeight.w900,
+                        fontFamily: 'Special Elite',
+                        fontSize: titleSize,
+                        letterSpacing: 0.3,
+                        shadows: const [
+                          Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+                        ],
+                      ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Align(
-                    alignment: Alignment.center,
-                    child: FractionallySizedBox(
-                      widthFactor: 0.92,
-                      child: LightningRule(lineAsset, height: lineHeight),
+                    const SizedBox(height: 3),
+                    Align(
+                      alignment: Alignment.center,
+                      child: FractionallySizedBox(
+                        widthFactor: 0.92,
+                        child: LightningRule(lineAsset, height: lineHeight),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.center,
-                        child: Text(
-                          value,
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: const Color(0xFFFFF2D7),
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'Special Elite',
-                            fontSize: numberSize,
-                            shadows: const [
-                              Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
-                            ],
+                    const SizedBox(height: 3),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.center,
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: const Color(0xFFFFF2D7),
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'Special Elite',
+                              fontSize: numberSize,
+                              shadows: const [
+                                Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1262,7 +1258,10 @@ class _FilterTag extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: const Color(0xFFF0D8AF), fontWeight: FontWeight.w700)),
+              // A long search or many types must not push the button off the screen.
+              Flexible(
+                child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: const Color(0xFFF0D8AF), fontWeight: FontWeight.w700)),
+              ),
               const SizedBox(width: 8),
               InkWell(
                 onTap: onDeleted,

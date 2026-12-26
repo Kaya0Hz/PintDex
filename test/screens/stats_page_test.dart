@@ -78,12 +78,8 @@ Future<AppSettings> _pumpStats(WidgetTester tester, List<BeerEntry> beers, {AppS
   return appSettings;
 }
 
-/// The number shown under a counter label in the "At a glance" panel.
-String _counterValue(WidgetTester tester, String label) {
-  final tile = find.ancestor(of: find.text(label), matching: find.byType(Stack)).first;
-  final texts = tester.widgetList<Text>(find.descendant(of: tile, matching: find.byType(Text))).map((t) => t.data).toList();
-  return texts.last!;
-}
+/// The number beside a label on the scoreboard.
+String _counterValue(WidgetTester tester, String label) => tester.widget<Text>(find.byKey(ValueKey('count-$label'))).data!;
 
 void main() {
   testWidgets('renders seeded stats on a phone without errors', (tester) async {
@@ -92,9 +88,9 @@ void main() {
     expect(find.byType(GrungeBackground), findsOneWidget);
     // 7 drinks in September; "today" is 25 Oct 2026.
     expect(find.text('7 drinks of 3 beers from 2 breweries, none this month.'), findsOneWidget);
-    for (final title in ['STATS', 'CELLAR PULSE', 'AT A GLANCE', 'HIGHLIGHTS', 'DRINKS OVER TIME', 'SPENDING', 'YOUR TASTE', 'TYPES & BREWERIES', 'WHERE YOU BUY', 'TOP BEERS']) {
-      await tester.scrollUntilVisible(find.widgetWithText(SprayHeader, title), 200);
-      expect(find.widgetWithText(SprayHeader, title), findsOneWidget, reason: title);
+    for (final title in ['STATS', 'HIGHLIGHTS', 'DRINKS OVER TIME', 'SPENDING', 'YOUR TASTE', 'TYPES & BREWERIES', 'WHERE YOU BUY', 'TOP BEERS']) {
+      await tester.scrollUntilVisible(find.text(title), 200);
+      expect(find.text(title), findsOneWidget, reason: title);
     }
     expect(tester.takeException(), isNull);
   });
@@ -104,7 +100,7 @@ void main() {
     expect(_counterValue(tester, 'Beers'), '3');
     expect(_counterValue(tester, 'Drinks'), '7');
     expect(_counterValue(tester, 'Favorites'), '2');
-    expect(_counterValue(tester, 'Avg /10'), '6.0');
+    expect(_counterValue(tester, 'Average /10'), '6.0');
     expect(find.text('Low 1'), findsOneWidget);
     expect(find.text('Mid 1'), findsOneWidget);
     expect(find.text('Good 0'), findsOneWidget);
@@ -136,7 +132,7 @@ void main() {
     final lager = tester.getTopLeft(find.text('3/10 · ${BeerType.ipa.label}')).dy;
     expect(stout, lessThan(sour));
     expect(sour, lessThan(lager));
-    expect(find.bySemanticsLabel('Top beer'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Top beer')), findsOneWidget);
     expect(find.text('#2'), findsOneWidget);
     expect(find.text('#3'), findsOneWidget);
     expect(find.text('4 drinks'), findsOneWidget);
@@ -166,7 +162,7 @@ void main() {
       for (var i = 0; i < 3; i++) _beer('l$i', 'Low $i', overall: 2, drinks: 1),
       _beer('g', 'Great', overall: 10, drinks: 1),
     ]);
-    final segments = find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(ColoredBox));
+    final segments = find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(PaintBar));
     expect(segments, findsNWidgets(2));
     final widths = [for (final element in segments.evaluate()) element.size!.width];
     expect(widths[0] / widths[1], closeTo(3, 0.1));
@@ -181,7 +177,7 @@ void main() {
       for (final (i, overall) in [(0, 2), (1, 5), (2, 8), (3, 10)]) _beer('b$i', 'Beer $i', overall: overall, drinks: 1),
     ]);
     final segments = tester
-        .widgetList<ColoredBox>(find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(ColoredBox)))
+        .widgetList<PaintBar>(find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(PaintBar)))
         .map((box) => box.color)
         .toList();
     final dots = tester
@@ -269,9 +265,9 @@ void main() {
       ..statsPlaces = false;
     await _pumpStats(tester, _seed, settings: settings, height: 4000);
     for (final title in ['DRINKS OVER TIME', 'SPENDING', 'YOUR TASTE', 'TYPES & BREWERIES', 'WHERE YOU BUY']) {
-      expect(find.widgetWithText(SprayHeader, title), findsNothing, reason: title);
+      expect(find.text(title), findsNothing, reason: title);
     }
-    expect(find.widgetWithText(SprayHeader, 'TOP BEERS'), findsOneWidget);
+    expect(find.text('TOP BEERS'), findsOneWidget);
   });
 
   testWidgets('tapping a beer picks it up', (tester) async {
@@ -287,7 +283,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('No beers tracked yet. Stats wake up after your first label.'), findsOneWidget);
     expect(_counterValue(tester, 'Beers'), '0');
-    expect(_counterValue(tester, 'Avg /10'), '0.0');
+    expect(_counterValue(tester, 'Average /10'), '0.0');
     expect(find.text('None'), findsOneWidget);
     expect(find.text('None yet'), findsNWidgets(2));
     expect(find.text('This month 0 · Last month 0'), findsOneWidget);
@@ -295,19 +291,41 @@ void main() {
     expect(find.text('Rate a few beers to see your taste.'), findsOneWidget);
   });
 
-  testWidgets('on a wide window the page is centered and the tiles keep their shape', (tester) async {
+  testWidgets('on a wide window the page is centered', (tester) async {
     await _pumpStats(tester, _seed, width: 1600);
-    final panel = tester.getRect(find.byType(GrungePanel).first);
+    final panel = tester.getRect(find.byKey(const ValueKey('section-Highlights')));
     expect(panel.width, closeTo(640, 1));
     expect(panel.center.dx, closeTo(800, 1));
-    final tile = tester.getSize(find.ancestor(of: find.text('Beers'), matching: find.byType(Stack)).first);
-    expect(tile.width, lessThanOrEqualTo(105));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('on a phone the page still fills the width', (tester) async {
     await _pumpStats(tester, _seed);
-    expect(tester.getRect(find.byType(GrungePanel).first).width, closeTo(412 - 24, 1));
+    expect(tester.getRect(find.byKey(const ValueKey('section-Highlights'))).width, closeTo(412 - 24, 1));
+  });
+
+  testWidgets('nothing overflows on a small phone with large text and many drinks', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpStats(tester, [
+      _beer('a', 'Amber', overall: 8, drinks: 1240, brewery: 'Hopline', type: BeerType.sour, flavors: const ['dark_fruit', 'grapefruit', 'passion_fruit'], place: 'Corner Store', price: 4.5),
+      _beer('b', 'Bock', overall: 2, drinks: 1, brewery: 'Wild Yard', type: BeerType.lager, flavors: const ['marshmallow', 'gone_flavor'], place: 'Hop Shop', price: 900),
+      for (var i = 0; i < 60; i++) _beer('c$i', 'Cider $i', overall: 10, drinks: 1),
+    ], width: 320, height: 9000);
+    // Painting is part of the check, so wait for the art.
+    await tester.runAsync(() async {
+      for (final element in find.byType(Container).evaluate()) {
+        final decoration = (element.widget as Container).decoration;
+        if (decoration is BoxDecoration && decoration.image != null) await precacheImage(decoration.image!.image, element);
+      }
+    });
+    await tester.pump();
+    // One low score among 62 beers is a sliver of the bar, too thin for ragged ends.
+    final slices = find.descendant(of: find.byKey(const ValueKey('rating-bar')), matching: find.byType(PaintBar));
+    expect(tester.getSize(slices.first).width, inExclusiveRange(0, PaintBar.minLength));
+    expect(find.text('Marshmallow'), findsOneWidget);
+    expect(_counterValue(tester, 'Drinks'), '1301');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('long beer titles do not overflow', (tester) async {
@@ -324,5 +342,15 @@ void main() {
       if (span is TextSpan && span.toPlainText().trim().isEmpty) continue;
       expect(span.style?.fontFamily, isNotNull, reason: 'No fontFamily for "${span.toPlainText()}"');
     }
+  });
+
+  testWidgets('values keep their room on a small phone with slightly larger text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpStats(tester, _seed, width: 320, height: 3000);
+
+    final value = find.text('Midnight Stout (4)');
+    expect(tester.getTopLeft(value).dy, greaterThan(tester.getTopLeft(find.text('Most drunk')).dy));
+    expect(tester.takeException(), isNull);
   });
 }

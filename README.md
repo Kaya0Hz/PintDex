@@ -5,7 +5,7 @@ A private beer journal for Android and Linux. Snap the label, score the pour, an
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_shelf.jpg" width="260" alt="The shelf of beer cards">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_card_front.jpg" width="260" alt="A beer card picked up to read it">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_stats.jpg" width="260" alt="The Stats page">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_favorites.jpg" width="260" alt="Favorites on the trophy wall">
 </p>
 
 ## Features
@@ -13,16 +13,18 @@ A private beer journal for Android and Linux. Snap the label, score the pour, an
 - **A shelf of beer cards**, one or two across on a phone and up to five on a desktop, newest first, or sorted by rating, name or oldest.
 - **Pick up a card** to read it, flip it for the scorecard, then swipe it back onto the shelf. On Linux, click a card to flip it.
 - **Log every drink** with one tap, or add past drinks on any day.
-- **Add a beer** with a label photo you frame yourself, five ratings, up to three flavors, brewery, style, ABV, IBU, notes, where and when you bought it, and what it cost.
-- **Favorites, search and type filters.**
+- **Add a beer** right on its card, with a label photo you frame yourself, five ratings, up to three of 57 flavors, brewery, style, ABV, IBU, notes, where and when you bought it, and what it cost.
+- **Card colors by beer type:** green for IPA, blue for lager, dark brown for stout and so on, or purple and green for all of them.
+- **A trophy wall** for your favorites, best rated on top.
+- **Search and type filters.**
 - **Stats:** drinks over time, spending, your taste, top flavors, types, breweries, where you buy, and your top beers.
 - **Backups you control:** export every beer with its photos to a file, import it on a new phone, and get a gentle reminder when it's time. You can also export a CSV spreadsheet.
 - **Make it yours:** date style, currency, ml or oz, haptics, reduce motion, new beer defaults, saved places and more.
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_card_back.jpg" width="260" alt="The back of a beer card">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_edit_beer.jpg" width="260" alt="Editing a beer">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_settings.jpg" width="260" alt="Settings">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_edit_beer.jpg" width="260" alt="Editing a beer on its card">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_flavors.jpg" width="260" alt="Picking flavors">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_stats.jpg" width="260" alt="The Stats page">
 </p>
 
 ## Privacy

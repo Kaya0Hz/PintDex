@@ -64,7 +64,6 @@ void main() {
   testWidgets('renders every section on a phone', (tester) async {
     await _pumpSettings(tester);
     const titles = [
-      'Taproom controls',
       'Shelf',
       'Cards & dates',
       'Feel',
@@ -76,27 +75,47 @@ void main() {
       'Danger zone',
     ];
     for (final title in titles) {
-      // Spray headers draw their title in capitals.
+      // Titles are stencilled in capitals.
       await tester.scrollUntilVisible(find.text(title.toUpperCase()), 200, scrollable: find.byType(Scrollable).first);
-      expect(find.widgetWithText(SprayHeader, title.toUpperCase()), findsOneWidget);
+      expect(find.text(title.toUpperCase()), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'while showing $title');
     }
   });
 
-  testWidgets('uses the grunge kit instead of plain Material chrome', (tester) async {
+  testWidgets('nothing overflows on a small phone with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpSettings(tester, width: 320, height: 10000);
+    // Painting is part of the check, so wait for the art.
+    await tester.runAsync(() async {
+      for (final element in find.byType(Container).evaluate()) {
+        final decoration = (element.widget as Container).decoration;
+        if (decoration is BoxDecoration && decoration.image != null) await precacheImage(decoration.image!.image, element);
+      }
+    });
+    await tester.pump();
+    expect(find.text('Erase all data'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sliders show on and off, and only Erase is red', (tester) async {
     // Tall enough that the list builds every section.
     await _pumpSettings(tester, height: 6000);
+    int count(String asset) => find
+        .byWidgetPredicate((w) =>
+            (w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == asset) ||
+            (w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).image?.image == AssetImage(asset)))
+        .evaluate()
+        .length;
     expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(GrungePanel), findsNWidgets(10));
-    expect(find.byType(NeonButton), findsNWidgets(6));
-    expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.tune), findsOneWidget);
-    // Export backup and Export spreadsheet.
-    expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.download), findsNWidgets(2));
-    expect(find.byWidgetPredicate((w) => w is NeonIcon && w.glyph == NeonGlyph.upload), findsOneWidget);
-    expect(find.byType(SegmentedButton<int>), findsNothing);
-    expect(find.byType(ChoiceChip), findsNothing);
-    expect(find.byIcon(Icons.download_rounded), findsNothing);
-    expect(find.byIcon(Icons.upload_rounded), findsNothing);
+    expect(count('assets/settings/switch-on.png') + count('assets/settings/switch-off.png'), 11);
+    expect(count('assets/settings/strip-red.png'), 1);
+
+    final off = count('assets/settings/switch-off.png');
+    await tester.tap(find.text('Reduce motion'));
+    await tester.pump();
+    expect(count('assets/settings/switch-off.png'), off - 1);
+    expect(find.byType(Switch), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -119,6 +138,7 @@ void main() {
   testWidgets('switches flip their settings and persist them', (tester) async {
     final settings = await _pumpSettings(tester);
     final toggles = <String, bool Function()>{
+      'Card colors by type': () => settings.cardColorsByType,
       'Show home tips': () => settings.showHomeTips,
       'Haptic buzz': () => settings.haptics,
       'Reduce motion': () => settings.reduceMotion,
@@ -148,7 +168,7 @@ void main() {
         final raw = file.readAsStringSync();
         if (raw.isNotEmpty) {
           final json = jsonDecode(raw) as Map<String, dynamic>;
-          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder && json['statsPlaces'] == settings.statsPlaces) {
+          if (json['showHomeTips'] == settings.showHomeTips && json['haptics'] == settings.haptics && json['cardColorsByType'] == settings.cardColorsByType && json['reduceMotion'] == settings.reduceMotion && json['backupReminder'] == settings.backupReminder && json['statsPlaces'] == settings.statsPlaces) {
             saved = json;
           }
         }
@@ -336,38 +356,38 @@ void main() {
     await _pumpSettings(tester, height: 8000);
     expect(find.textContaining('PintDex v$appVersion.'), findsOneWidget);
 
-    await _tapVisible(tester, find.text('LICENSES'));
+    await _tapVisible(tester, find.text('Open source licenses'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });
 
   for (final (platform, line) in [
-    (TargetPlatform.android, 'Tap a card to pick it up and read it; tap it again to flip it.'),
-    (TargetPlatform.linux, 'Click a card to flip it.'),
+    (TargetPlatform.android, 'Tap a spot to fill it in'),
+    (TargetPlatform.linux, 'Click a spot to fill it in'),
   ]) {
-    testWidgets('release notes describe the card tap on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
+    testWidgets('release notes use the right word for tapping on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
       await _pumpSettings(tester);
-      await _tapVisible(tester, find.text('VIEW RELEASE NOTES'));
+      await _tapVisible(tester, find.text('View release notes'));
       await tester.pumpAndSettle();
-      expect(find.text(line), findsOneWidget);
+      expect(find.textContaining(line), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
   testWidgets('on a wide window the page is centered, not stretched', (tester) async {
     await _pumpSettings(tester, width: 1600);
-    final panel = tester.getRect(find.byType(GrungePanel).first);
+    final panel = tester.getRect(find.byKey(const ValueKey('section-Shelf')));
     expect(panel.width, closeTo(640, 1));
     expect(panel.center.dx, closeTo(800, 1));
   });
 
   testWidgets('on a phone the page still fills the width', (tester) async {
     await _pumpSettings(tester);
-    expect(tester.getRect(find.byType(GrungePanel).first).width, closeTo(412 - 28, 1));
+    expect(tester.getRect(find.byKey(const ValueKey('section-Shelf'))).width, closeTo(412 - 28, 1));
   });
 
   testWidgets('Cards across shows on a phone, not on a wide window', (tester) async {
-    const label = 'Cards across, when the screen is wide enough';
+    const label = 'Cards across';
     await _pumpSettings(tester);
     expect(find.text(label), findsOneWidget);
 
@@ -378,12 +398,12 @@ void main() {
 
   testWidgets('release notes open the feature log and mark it seen', (tester) async {
     final settings = await _pumpSettings(tester);
-    await tester.scrollUntilVisible(find.text('VIEW RELEASE NOTES'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('View release notes'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('There are new release notes waiting for you.'), findsOneWidget);
 
-    await _tapVisible(tester, find.text('VIEW RELEASE NOTES'));
+    await _tapVisible(tester, find.text('View release notes'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to PintDex $appVersion'), findsOneWidget);
+    expect(find.text('NEW IN $appVersion'), findsOneWidget);
     expect(find.textContaining('Long-press'), findsNothing);
 
     await tester.tap(find.text('Got it'));
@@ -425,7 +445,7 @@ void main() {
     testWidgets('hands a complete backup to the system Save as screen', variant: android, (tester) async {
       mockSaveAs(() async => true);
       await _pumpSettings(tester);
-      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await _tapVisible(tester, find.text('Export backup'));
       await waitFor(tester, () => find.text('Backup exported').evaluate().isNotEmpty);
 
       expect(calls, hasLength(1));
@@ -445,14 +465,14 @@ void main() {
       mockSaveAs(() async => false);
       final settings = await _pumpSettings(tester, height: 4000);
       expect(find.text('Last backup: never'), findsOneWidget);
-      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await _tapVisible(tester, find.text('Export backup'));
       await waitFor(tester, () => calls.isNotEmpty);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
       expect(settings.lastBackupAt, isNull);
 
       mockSaveAs(() async => true);
-      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await _tapVisible(tester, find.text('Export backup'));
       await waitFor(tester, () => find.text('Backup exported').evaluate().isNotEmpty);
       await waitFor(tester, () => settings.lastBackupAt != null);
       expect(settings.lastBackupAt, isNotNull);
@@ -462,7 +482,7 @@ void main() {
     testWidgets('the spreadsheet goes to Save as as a CSV, and is not a backup', variant: android, (tester) async {
       mockSaveAs(() async => true);
       final settings = await _pumpSettings(tester, height: 4000);
-      await _tapVisible(tester, find.text('EXPORT CSV'));
+      await _tapVisible(tester, find.text('Export CSV'));
       await waitFor(tester, () => find.text('Spreadsheet exported').evaluate().isNotEmpty);
 
       final args = calls.single.arguments as Map;
@@ -520,7 +540,7 @@ void main() {
       }
 
       Future<void> startErase(WidgetTester tester) async {
-        await _tapVisible(tester, find.text('ERASE ALL DATA'));
+        await _tapVisible(tester, find.text('Erase all data'));
         await tester.pumpAndSettle();
         expect(find.text('Export a backup first?'), findsOneWidget);
       }
@@ -609,7 +629,7 @@ void main() {
     testWidgets('cancelling the Save as screen says nothing', variant: android, (tester) async {
       mockSaveAs(() async => false);
       await _pumpSettings(tester);
-      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await _tapVisible(tester, find.text('Export backup'));
       await waitFor(tester, () => calls.isNotEmpty);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
@@ -621,7 +641,7 @@ void main() {
     testWidgets('a failed save shows an error instead of failing silently', variant: android, (tester) async {
       mockSaveAs(() async => throw PlatformException(code: 'write_failed', message: 'disk full'));
       await _pumpSettings(tester);
-      await _tapVisible(tester, find.text('EXPORT BACKUP'));
+      await _tapVisible(tester, find.text('Export backup'));
       await waitFor(tester, () => find.textContaining('Could not export the backup').evaluate().isNotEmpty);
       expect(find.textContaining('Could not export the backup'), findsOneWidget);
       expect(find.textContaining('disk full'), findsOneWidget);

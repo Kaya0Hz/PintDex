@@ -140,60 +140,102 @@ extension PurchaseLocationTypeLabel on PurchaseLocationType {
   }
 }
 
-const List<String> availableFlavorProfiles = [
-  'banana',
-  'biscuit',
-  'bready',
-  'caramel',
-  'cherry',
-  'chocolate',
-  'citrus',
-  'coconut',
-  'coffee',
-  'earthy',
-  'floral',
-  'fruity',
-  'herbal',
-  'honey',
-  'hop',
-  'oak',
-  'peanut',
-  'pine',
-  'smokey',
-  'spicy',
-  'tart',
-  'tropical',
-  'vanilla',
-  'wheat',
+/// The flavors a beer can have, in the groups the flavor picker shows them in.
+/// A key names its icon file and is what beers are saved with, so never rename one.
+const List<({String label, List<String> flavors})> flavorGroups = [
+  (
+    label: 'Fruit',
+    flavors: [
+      'apple',
+      'banana',
+      'berry',
+      'cherry',
+      'citrus',
+      'dark_fruit',
+      'fruity',
+      'grapefruit',
+      'lime',
+      'mango',
+      'passion_fruit',
+      'pear',
+      'stone_fruit',
+      'tart',
+      'tropical',
+      'vinous',
+      'watermelon',
+    ],
+  ),
+  (
+    label: 'Sweet',
+    flavors: [
+      'bubblegum',
+      'caramel',
+      'chocolate',
+      'creamy',
+      'honey',
+      'licorice',
+      'maple',
+      'marshmallow',
+      'vanilla',
+    ],
+  ),
+  (
+    label: 'Malt & roast',
+    flavors: [
+      'biscuit',
+      'bready',
+      'coffee',
+      'corn',
+      'oat',
+      'roasty',
+      'wheat',
+    ],
+  ),
+  (
+    label: 'Nuts & wood',
+    flavors: [
+      'bourbon',
+      'coconut',
+      'nutty',
+      'oak',
+      'peanut',
+      'pine',
+      'smokey',
+    ],
+  ),
+  (
+    label: 'Spice',
+    flavors: [
+      'cinnamon',
+      'clove',
+      'coriander',
+      'ginger',
+      'nutmeg',
+      'pepper',
+      'pumpkin',
+      'salt',
+      'spicy',
+    ],
+  ),
+  (
+    label: 'Plants & funk',
+    flavors: [
+      'cucumber',
+      'earthy',
+      'floral',
+      'funky',
+      'herbal',
+      'hibiscus',
+      'hop',
+      'juniper',
+    ],
+  ),
 ];
 
-String flavorProfileLabel(String key) => switch (key) {
-      'banana' => 'Banana',
-      'biscuit' => 'Biscuit',
-      'bready' => 'Bready',
-      'caramel' => 'Caramel',
-      'cherry' => 'Cherry',
-      'chocolate' => 'Chocolate',
-      'citrus' => 'Citrus',
-      'coconut' => 'Coconut',
-      'coffee' => 'Coffee',
-      'earthy' => 'Earthy',
-      'floral' => 'Floral',
-      'fruity' => 'Fruity',
-      'herbal' => 'Herbal',
-      'honey' => 'Honey',
-      'hop' => 'Hop',
-      'oak' => 'Oak',
-      'peanut' => 'Peanut',
-      'pine' => 'Pine',
-      'smokey' => 'Smokey',
-      'spicy' => 'Spicy',
-      'tart' => 'Tart',
-      'tropical' => 'Tropical',
-      'vanilla' => 'Vanilla',
-      'wheat' => 'Wheat',
-      _ => key,
-    };
+final List<String> availableFlavorProfiles = [for (final group in flavorGroups) ...group.flavors];
+
+/// 'stone_fruit' reads as "Stone fruit".
+String flavorProfileLabel(String key) => key.isEmpty ? key : key[0].toUpperCase() + key.substring(1).replaceAll('_', ' ');
 
 class BeerEntry {
   const BeerEntry({

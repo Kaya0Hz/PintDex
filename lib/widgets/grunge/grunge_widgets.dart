@@ -84,7 +84,7 @@ class _NineSlice extends StatelessWidget {
   }
 }
 
-/// Black cracked board with a spray-painted neon frame and optional title.
+/// Black painted board with a spray-painted neon frame and optional title.
 class GrungePanel extends StatelessWidget {
   const GrungePanel({
     super.key,
@@ -108,7 +108,7 @@ class GrungePanel extends StatelessWidget {
   /// Space between the panel edge and the content; includes the frame.
   final EdgeInsetsGeometry padding;
 
-  /// Inset of the cracked fill from the outer edge, so it sits inside the paint.
+  /// Inset of the painted fill from the outer edge, so it sits inside the paint.
   static const EdgeInsets fillInset = EdgeInsets.fromLTRB(9, 9, 9, 14);
 
   /// Where the sprayed frame paint ends, measured from the drawn frame assets

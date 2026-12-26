@@ -1,17 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
-import 'package:beer_tracker/widgets/beer_bottle_rating.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Records the draft instead of writing to the app support directory,
@@ -23,14 +23,19 @@ class _RecordingRepository extends BeerRepository {
   final List<String> deletes = [];
   Object? failSaveWith;
 
+  /// Holds saves and deletes up until it completes.
+  Completer<void>? hold;
+
   @override
   Future<void> upsertBeer({BeerEntry? existing, required BeerDraft draft}) async {
     if (failSaveWith != null) throw failSaveWith!;
+    await hold?.future;
     saves.add((existing: existing, draft: draft));
   }
 
   @override
   Future<void> deleteBeer(String id) async {
+    await hold?.future;
     deletes.add(id);
   }
 }
@@ -106,6 +111,34 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Save on whichever side of the card is up.
+Finder get _saveButton => find.text('SAVE').hitTestable();
+
+Future<void> _save(WidgetTester tester) => _tapVisible(tester, _saveButton);
+
+Future<void> _flip(WidgetTester tester) => _tapVisible(tester, find.text('FLIP').hitTestable());
+
+Future<void> _tapSpot(WidgetTester tester, String name) => _tapVisible(tester, find.byKey(ValueKey('edit-$name')));
+
+Future<void> _closeSlip(WidgetTester tester) => _tapVisible(tester, find.widgetWithText(TextButton, 'Done'));
+
+/// Taps a spot on the card's front, types on the slip and closes it.
+Future<void> _fill(WidgetTester tester, String name, String text) async {
+  await _tapSpot(tester, name);
+  await tester.enterText(find.byType(TextField), text);
+  await _closeSlip(tester);
+}
+
+Future<void> _openPurchase(WidgetTester tester) async {
+  await _flip(tester);
+  await _tapSpot(tester, 'purchase');
+}
+
+Future<void> _openDrinks(WidgetTester tester) async {
+  await _flip(tester);
+  await _tapSpot(tester, 'drinks');
+}
+
 /// Every piece of text under [root] must name a font, or the device falls
 /// back to Roboto and breaks the look.
 void _expectAllTextHasFont(WidgetTester tester, Finder root) {
@@ -131,48 +164,105 @@ void main() {
   setUp(() => WidgetController.hitTestWarningShouldBeFatal = true);
   tearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
 
-  testWidgets('new beer renders the grunge sheet without errors', (tester) async {
+  testWidgets('large text on a small phone stays inside the card, front and back', (tester) async {
+    await _openSheet(tester);
+    tester.view.physicalSize = const Size(320, 640) * tester.view.devicePixelRatio;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final hint = tester.getRect(find.textContaining('anything on the card'));
+    expect(hint.left, greaterThanOrEqualTo(0));
+    expect(hint.right, lessThanOrEqualTo(320));
+    await _fill(tester, 'style', 'Hazy IPA');
+    expect(tester.takeException(), isNull);
+    await _flip(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a new beer starts as a blank card with spots to fill in', (tester) async {
     await _openSheet(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(SprayHeader, 'ADD BEER'), findsOneWidget);
-    // Panel titles are spray headers, drawn in capitals.
-    for (final title in ['BEER', 'LABEL & SPECS', 'RATINGS', 'FLAVORS', 'PURCHASE DETAILS']) {
-      expect(find.widgetWithText(GrungePanel, title), findsOneWidget, reason: title);
+    expect(find.text('NEW BEER'), findsOneWidget);
+    expect(find.byType(BeerLabelCard), findsOneWidget);
+    expect(find.text('NAME YOUR BEER'), findsOneWidget);
+    for (final spot in ['title', 'abv', 'ibu', 'brewery', 'style', 'flavors']) {
+      expect(find.byKey(ValueKey('edit-$spot')), findsOneWidget, reason: spot);
     }
-    expect(find.byType(GrungeBackground), findsOneWidget);
-    expect(find.byType(NeonButton), findsWidgets);
+    await _flip(tester);
+    expect(tester.takeException(), isNull);
+    for (final spot in ['purchase', 'notes', 'drinks']) {
+      expect(find.byKey(ValueKey('edit-$spot')).hitTestable(), findsOneWidget, reason: spot);
+    }
   });
 
-  testWidgets('rating labels show in full inside their slot', (tester) async {
+  testWidgets('a tap on the bare card does not flip it', (tester) async {
     await _openSheet(tester);
-    for (final label in ['SWEETNESS', 'BITTERNESS', 'BODY', 'ACIDITY', 'OVERALL']) {
-      final text = find.text(label);
-      await tester.ensureVisible(text);
-      await tester.pumpAndSettle();
-      final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)));
-      expect(paragraph.didExceedMaxLines, isFalse, reason: '$label is cut off');
-      expect(tester.getRect(text).width, lessThanOrEqualTo(96), reason: '$label spills out of its slot');
+    await tester.tapAt(tester.getTopLeft(find.byType(BeerLabelCard)) + const Offset(8, 200));
+    await tester.pumpAndSettle();
+    expect(find.text('BEER SCORECARD'), findsNothing);
+  });
+
+  testWidgets('Next walks through the lines on the front', (tester) async {
+    final repository = await _openSheet(tester);
+    await _tapSpot(tester, 'title');
+    for (final text in ['Forest Sour', '6.5', '12', 'Moss Works']) {
+      await tester.enterText(find.byType(TextField), text);
+      await _tapVisible(tester, find.widgetWithText(TextButton, 'Next'));
     }
+    await tester.enterText(find.byType(TextField), 'Wild ale');
+    expect(find.widgetWithText(TextButton, 'Next'), findsNothing);
+    await _closeSlip(tester);
+    expect(find.text('FOREST SOUR'), findsOneWidget);
+    await _save(tester);
+    final draft = repository.saves.single.draft;
+    expect((draft.title, draft.abv, draft.ibu, draft.brewery, draft.style), ('Forest Sour', 6.5, 12, 'Moss Works', 'Wild ale'));
+  });
+
+  testWidgets('sliding over the mugs scores, and stays within 1 to 10', (tester) async {
+    final repository = await _openSheet(tester);
+    await _flip(tester);
+    final mugs = find.byKey(const ValueKey('score-bitter'));
+    final rect = tester.getRect(mugs);
+    await tester.dragFrom(rect.centerLeft + const Offset(4, 0), Offset(rect.width + 60, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('10/10'), findsOneWidget);
+    await tester.dragFrom(rect.center, Offset(-rect.width, 0));
+    await tester.pumpAndSettle();
+    await _save(tester);
+    expect(repository.saves.single.draft.bitternessRating, 1);
+  });
+
+  testWidgets('a short window scrolls instead of overflowing', (tester) async {
+    await _openSheet(tester);
+    tester.view.physicalSize = const Size(700, 400) * 2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await _tapVisible(tester, find.text('SAVE'));
+    expect(find.byType(BeerEditorSheet), findsNothing);
   });
 
   testWidgets('notes accept up to the card limit', (tester) async {
     await _openSheet(tester);
-    final notes = tester.widget<TextField>(find.widgetWithText(TextField, 'Notes'));
+    await _flip(tester);
+    await _tapSpot(tester, 'notes');
+    final notes = tester.widget<TextField>(find.byType(TextField));
     expect(notes.maxLength, beerNotesMaxLength);
     expect(beerNotesMaxLength, 70);
   });
 
   group('number fields', () {
     Finder field(String label) => find.widgetWithText(TextField, label);
-    final save = find.widgetWithText(NeonButton, 'SAVE BEER');
 
     testWidgets('a comma works as the decimal mark', (tester) async {
       final repository = await _openSheet(tester);
-      await tester.enterText(field('ABV'), '6,5');
+      await _fill(tester, 'abv', '6,5');
+      await _openPurchase(tester);
       await tester.enterText(field('Price per unit'), '2,50');
       await tester.enterText(field('Total cost'), '12.99');
-      await _tapVisible(tester, save);
+      await _closeSlip(tester);
+      await _save(tester);
       final draft = repository.saves.single.draft;
       expect(draft.abv, 6.5);
       expect(draft.pricePerUnit, 2.5);
@@ -181,7 +271,7 @@ void main() {
 
     testWidgets('empty number fields save as blank', (tester) async {
       final repository = await _openSheet(tester);
-      await _tapVisible(tester, save);
+      await _save(tester);
       expect(repository.saves.single.draft.abv, isNull);
       expect(find.text('Check these numbers'), findsNothing);
     });
@@ -189,29 +279,29 @@ void main() {
     for (final bad in ['1e999', '-5', 'abc']) {
       testWidgets('"$bad" is refused and names the field, and the form stays open', (tester) async {
         final repository = await _openSheet(tester);
-        await tester.enterText(field('IBU'), bad);
-        await _tapVisible(tester, save);
+        await _fill(tester, 'ibu', bad);
+        await _save(tester);
         expect(repository.saves, isEmpty);
         expect(find.text('Check these numbers'), findsOneWidget);
-        expect(find.textContaining('IBU:'), findsOneWidget);
+        expect(find.textContaining('IBU: use a plain number'), findsOneWidget);
         await tester.tap(find.text('OK'));
         await tester.pumpAndSettle();
         expect(find.byType(BeerEditorSheet), findsOneWidget);
-        expect(find.text('Saving...'.toUpperCase()), findsNothing);
+        expect(find.text('SAVING...'), findsNothing);
       });
     }
 
     testWidgets('a failed save says so and lets you try again', (tester) async {
       final repository = await _openSheet(tester);
       repository.failSaveWith = Exception('disk full');
-      await _tapVisible(tester, save);
+      await _save(tester);
       expect(find.text('Could not save this beer'), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.byType(BeerEditorSheet), findsOneWidget);
 
       repository.failSaveWith = null;
-      await _tapVisible(tester, save);
+      await _save(tester);
       expect(repository.saves, hasLength(1));
       expect(find.byType(BeerEditorSheet), findsNothing);
     });
@@ -219,7 +309,8 @@ void main() {
 
   testWidgets('the beer title stops at the limit the card can show', (tester) async {
     await _openSheet(tester);
-    final title = find.widgetWithText(TextField, 'Beer title');
+    await _tapSpot(tester, 'title');
+    final title = find.byType(TextField);
     expect(beerTitleMaxLength, 40);
     expect(tester.widget<TextField>(title).maxLength, beerTitleMaxLength);
     await tester.enterText(title, List.filled(50, 'a').join());
@@ -231,40 +322,40 @@ void main() {
     await _openSheet(tester, initial: _existing);
 
     expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(SprayHeader, 'EDIT BEER'), findsOneWidget);
-    expect(find.text('Sunset Hazy IPA'), findsOneWidget);
+    expect(find.text('EDIT BEER'), findsOneWidget);
+    expect(find.text('SUNSET HAZY IPA'), findsOneWidget);
     expect(find.text('Hopline Brewing'), findsOneWidget);
     expect(find.text('Citrus'), findsOneWidget);
   });
 
-  testWidgets('quick guide expands without ListTile assertions', (tester) async {
+  testWidgets('the back explains what the scores mean', (tester) async {
     await _openSheet(tester);
-
-    await _tapVisible(tester, find.text('QUICK GUIDE'));
+    await _flip(tester);
+    await _tapVisible(tester, find.textContaining('What do they mean?'));
     expect(tester.takeException(), isNull);
     expect(find.text('Body: how thick, heavy, or full it feels.'), findsOneWidget);
   });
 
   testWidgets('every label in the sheet uses an app font', (tester) async {
     await _openSheet(tester, initial: _existing);
-    await _tapVisible(tester, find.text('QUICK GUIDE'));
-
+    _expectAllTextHasFont(tester, find.byType(BeerEditorSheet));
+    await _openPurchase(tester);
+    _expectAllTextHasFont(tester, find.byType(BottomSheet).last);
     _expectAllTextHasFont(tester, find.byType(BeerEditorSheet));
     _expectStencilTextHasFallback(tester, find.byType(BeerEditorSheet));
-    expect(find.widgetWithText(NeonButton, '1 OCT 2026'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '1 Oct 2026'), findsOneWidget);
   });
 
   testWidgets('saving sends the edited draft and closes the sheet', (tester) async {
     final repository = await _openSheet(tester);
 
-    await tester.enterText(find.widgetWithText(TextField, 'Beer title'), 'Forest Sour');
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Sour'));
-    // First bottle of the overall row (the last rating on the sheet).
-    final overall = find.byType(BeerBottleRating).last;
-    await _tapVisible(tester, find.descendant(of: overall, matching: find.byType(InkWell)).first);
-    await tester.enterText(find.widgetWithText(TextField, 'Brewery'), 'Moss Works');
-
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+    await _fill(tester, 'title', 'Forest Sour');
+    await _tapVisible(tester, find.byKey(const ValueKey('type-sour')));
+    await _fill(tester, 'brewery', 'Moss Works');
+    await _flip(tester);
+    await tester.tapAt(tester.getRect(find.byKey(const ValueKey('score-overall'))).centerLeft + const Offset(4, 0));
+    await tester.pumpAndSettle();
+    await _save(tester);
 
     expect(repository.saves, hasLength(1));
     final saved = repository.saves.single;
@@ -280,7 +371,7 @@ void main() {
   testWidgets('saving an existing beer keeps its id and values', (tester) async {
     final repository = await _openSheet(tester, initial: _existing);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+    await _save(tester);
 
     final saved = repository.saves.single;
     expect(saved.existing?.id, 'beer-1');
@@ -295,7 +386,7 @@ void main() {
   });
 
   group('purchase date and time', () {
-    final purchaseButton = find.byWidgetPredicate((widget) => widget is NeonButton && widget.glyph == NeonGlyph.calendar);
+    final purchaseButton = find.byKey(const ValueKey('purchase-date'));
 
     /// Opens the picker from the purchase button and picks the 15th.
     Future<void> pickThe15th(WidgetTester tester) async {
@@ -308,25 +399,28 @@ void main() {
     }
 
     Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      if (find.widgetWithText(TextButton, 'Done').evaluate().isNotEmpty) await _closeSlip(tester);
+      await _save(tester);
       return repository.saves.single.draft;
     }
 
     testWidgets('skipping the time keeps just the day', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
+      await _openPurchase(tester);
 
       await pickThe15th(tester);
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<NeonButton>(purchaseButton).label, '15 Oct 2026');
+      expect(find.descendant(of: purchaseButton, matching: find.text('15 Oct 2026')), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Add time'), findsOneWidget);
       expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15));
     });
 
     testWidgets('a picked time is saved and shown on the button', (tester) async {
       final repository = await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
-      expect(tester.widget<NeonButton>(purchaseButton).label, '1 Oct 2026');
+      await _openPurchase(tester);
+      expect(find.descendant(of: purchaseButton, matching: find.text('1 Oct 2026')), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'At 6:30 PM'), findsOneWidget);
 
       await pickThe15th(tester);
@@ -334,13 +428,29 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<NeonButton>(purchaseButton).label, '15 Oct 2026');
+      expect(find.descendant(of: purchaseButton, matching: find.text('15 Oct 2026')), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'At 6:30 PM'), findsOneWidget);
       expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15, 18, 30));
     });
 
+    testWidgets('typing a time fits its window with large text', (tester) async {
+      await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
+      await _openPurchase(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await pickThe15th(tester);
+
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Minute'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('changing the day and skipping the time keeps the old time', (tester) async {
       final repository = await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
+      await _openPurchase(tester);
 
       await pickThe15th(tester);
       await tester.tap(find.text('Skip'));
@@ -351,6 +461,7 @@ void main() {
 
     testWidgets('the time can be changed on its own, without picking the day again', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
+      await _openPurchase(tester);
 
       await _tapVisible(tester, find.widgetWithText(TextButton, 'Add time'));
       expect(find.text('Purchase time (optional)'), findsOneWidget);
@@ -374,9 +485,10 @@ void main() {
 
     testWidgets('cancelling the day changes nothing', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
+      await _openPurchase(tester);
 
       await _tapVisible(tester, purchaseButton);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.descendant(of: find.byType(DatePickerDialog), matching: find.text('Cancel')));
       await tester.pumpAndSettle();
 
       expect(find.text('Purchase time (optional)'), findsNothing);
@@ -390,10 +502,11 @@ void main() {
     setUp(() => editorClock = () => now);
     tearDown(() => editorClock = DateTime.now);
 
-    final purchaseButton = find.byWidgetPredicate((widget) => widget is NeonButton && widget.glyph == NeonGlyph.calendar);
+    final purchaseButton = find.byKey(const ValueKey('purchase-date'));
 
     Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      if (find.widgetWithText(TextButton, 'Done').evaluate().isNotEmpty) await _closeSlip(tester);
+      await _save(tester);
       return repository.saves.single.draft;
     }
 
@@ -407,12 +520,14 @@ void main() {
 
     testWidgets('the purchase date picker stops at today', (tester) async {
       await _openSheet(tester);
+      await _openPurchase(tester);
       await _tapVisible(tester, purchaseButton);
       expect(tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).lastDate, DateTime(2026, 11, 10));
     });
 
     testWidgets('a beer that already has a future date still opens the picker, on today', (tester) async {
       await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2028, 1, 1)));
+      await _openPurchase(tester);
       await _tapVisible(tester, purchaseButton);
       expect(tester.takeException(), isNull);
       expect(tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).initialDate, DateTime(2026, 11, 10));
@@ -420,6 +535,7 @@ void main() {
 
     testWidgets('a purchase time later today is refused and the day stays', (tester) async {
       final repository = await _openSheet(tester);
+      await _openPurchase(tester);
       await _tapVisible(tester, purchaseButton);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
@@ -433,8 +549,9 @@ void main() {
 
     testWidgets('a past drink later today is refused', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
+      await _openDrinks(tester);
       final before = _existing.drinkHistory;
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'ADD A PAST DRINK'));
+      await _tapVisible(tester, find.widgetWithText(OutlinedButton, 'Add a past drink'));
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       await pickLaterToday(tester);
@@ -447,7 +564,8 @@ void main() {
 
     testWidgets('a past drink earlier today is fine', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'ADD A PAST DRINK'));
+      await _openDrinks(tester);
+      await _tapVisible(tester, find.widgetWithText(OutlinedButton, 'Add a past drink'));
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -463,13 +581,14 @@ void main() {
     final removeButtons = find.byTooltip('Remove drink');
 
     Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      if (find.widgetWithText(TextButton, 'Done').evaluate().isNotEmpty) await _closeSlip(tester);
+      await _save(tester);
       return repository.saves.single.draft;
     }
 
     /// Adds a drink on the 1st of this month, skipping the time.
     Future<DateTime> addDrinkOnThe1st(WidgetTester tester) async {
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'ADD A PAST DRINK'));
+      await _tapVisible(tester, find.widgetWithText(OutlinedButton, 'Add a past drink'));
       expect(find.text('When did you have it?'), findsOneWidget);
       await tester.tap(inDatePicker('1'));
       await tester.pumpAndSettle();
@@ -484,6 +603,7 @@ void main() {
 
     testWidgets('a new beer without a purchase date gets one drink now', (tester) async {
       final repository = await _openSheet(tester);
+      await _openDrinks(tester);
       expect(find.text('1 drink'), findsOneWidget);
       expect(find.text('Today, when you save'), findsOneWidget);
 
@@ -498,8 +618,9 @@ void main() {
 
     testWidgets("a new beer's first drink follows the purchase date", (tester) async {
       final repository = await _openSheet(tester);
+      await _openPurchase(tester);
 
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SET PURCHASE DATE'));
+      await _tapVisible(tester, find.byKey(const ValueKey('purchase-date')));
       // The 1st: the picker stops at today, so a later day may be greyed out.
       await tester.tap(inDatePicker('1'));
       await tester.pumpAndSettle();
@@ -510,12 +631,15 @@ void main() {
 
       final now = DateTime.now();
       final purchase = DateTime(now.year, now.month, 1);
+      await _closeSlip(tester);
+      await _tapSpot(tester, 'drinks');
       expect(find.textContaining('(purchase date)'), findsOneWidget);
       expect((await save(tester, repository)).drinkHistory, [purchase]);
     });
 
     testWidgets('an existing beer keeps its drinks when they are not touched', (tester) async {
       final repository = await _openSheet(tester, initial: _existing);
+      await _openDrinks(tester);
       expect(find.text('1 drink'), findsOneWidget);
       expect(find.text('1 Oct 2026'), findsOneWidget);
 
@@ -524,6 +648,7 @@ void main() {
 
     testWidgets('a past drink can be added, with only a day', (tester) async {
       final repository = await _openSheet(tester, initial: _existing.copyWith(drinkHistory: [DateTime(2025, 1, 5, 20, 15)]));
+      await _openDrinks(tester);
 
       final added = await addDrinkOnThe1st(tester);
 
@@ -533,6 +658,7 @@ void main() {
 
     testWidgets('adding a drink to a new beer keeps its first drink', (tester) async {
       final repository = await _openSheet(tester);
+      await _openDrinks(tester);
 
       final added = await addDrinkOnThe1st(tester);
 
@@ -548,6 +674,7 @@ void main() {
       final newer = DateTime(2025, 6, 1);
       // Two drinks with only a day share the same time on that day.
       final repository = await _openSheet(tester, initial: _existing.copyWith(drinkHistory: [older, newer, newer]));
+      await _openDrinks(tester);
       expect(find.text('3 drinks'), findsOneWidget);
 
       await _tapVisible(tester, removeButtons.first);
@@ -558,6 +685,7 @@ void main() {
 
     testWidgets('removing the only drink of a new beer leaves none', (tester) async {
       final repository = await _openSheet(tester);
+      await _openDrinks(tester);
 
       await _tapVisible(tester, removeButtons);
 
@@ -567,6 +695,7 @@ void main() {
 
     testWidgets('long histories fold to the newest five', (tester) async {
       await _openSheet(tester, initial: _existing.copyWith(drinkHistory: [for (var d = 1; d <= 8; d++) DateTime(2025, 5, d)]));
+      await _openDrinks(tester);
       expect(find.text('8 drinks'), findsOneWidget);
       expect(removeButtons, findsNWidgets(5));
       expect(find.text('8 May 2025'), findsOneWidget);
@@ -581,7 +710,8 @@ void main() {
 
   group('new beer defaults', () {
     Future<BeerDraft> save(WidgetTester tester, _RecordingRepository repository) async {
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      if (find.widgetWithText(TextButton, 'Done').evaluate().isNotEmpty) await _closeSlip(tester);
+      await _save(tester);
       return repository.saves.single.draft;
     }
 
@@ -639,17 +769,17 @@ void main() {
   testWidgets('a new beer has no delete button', (tester) async {
     await _openSheet(tester);
 
-    expect(find.widgetWithText(NeonButton, 'DELETE BEER'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Delete beer'), findsNothing);
   });
 
   testWidgets('delete asks first, and cancel keeps the beer', (tester) async {
     final repository = await _openSheet(tester, initial: _existing);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DELETE BEER'));
+    await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
     expect(find.text('Delete beer?'), findsOneWidget);
     expect(find.textContaining('Sunset Hazy IPA'), findsWidgets);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Cancel')));
     await tester.pumpAndSettle();
 
     expect(repository.deletes, isEmpty);
@@ -659,7 +789,7 @@ void main() {
   testWidgets('confirming delete removes the beer and closes the sheet', (tester) async {
     final repository = await _openSheet(tester, initial: _existing);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DELETE BEER'));
+    await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
@@ -669,32 +799,89 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final deleting in [true, false]) {
+    final action = deleting ? 'delete' : 'save';
+
+    testWidgets('nothing opens over the sheet while a $action is running', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+      repository.hold = Completer<void>();
+      if (deleting) {
+        await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      } else {
+        await tester.tap(_saveButton);
+      }
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('edit-flavors'))));
+      await tester.pumpAndSettle();
+      expect(find.byType(FlavorPickerSheet), findsNothing);
+
+      repository.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(BeerEditorSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('going back while a $action is running closes only the sheet', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+      repository.hold = Completer<void>();
+      if (deleting) {
+        await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.pumpAndSettle();
+      } else {
+        await tester.tap(_saveButton);
+        await tester.pump();
+      }
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      // Finishes while the sheet is still sliding away.
+      repository.hold!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BeerEditorSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a beer whose photo file is gone shows the empty photo', (tester) async {
+    await _openSheet(tester, initial: _existing.copyWith(imagePath: '/gone/photo.jpg'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: find.byType(FramedPhoto), matching: find.byType(Image)), findsNWidgets(2));
+  });
+
   testWidgets('flavor picker opens, picks a flavor, and feeds the draft', (tester) async {
     final repository = await _openSheet(tester);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CHOOSE'));
-    expect(find.widgetWithText(SprayHeader, 'FLAVOR PROFILES'), findsOneWidget);
+    await _tapSpot(tester, 'flavors');
+    expect(find.byType(FlavorPickerSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
-    final picker = find.ancestor(of: find.text('Pick up to 3 flavors for the front card.'), matching: find.byType(SafeArea)).first;
-    _expectAllTextHasFont(tester, picker);
+    _expectAllTextHasFont(tester, find.byType(FlavorPickerSheet));
 
-    await _tapVisible(tester, find.text(flavorProfileLabel('citrus')));
-    expect(find.widgetWithText(NeonButton, 'DONE 1 OF 3'), findsOneWidget);
-    _expectStencilTextHasFallback(tester, picker);
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'DONE 1 OF 3'));
+    await _tapVisible(tester, find.byKey(const ValueKey('flavor-citrus')));
+    await _tapVisible(tester, find.byKey(const ValueKey('flavors-done')));
 
-    expect(find.widgetWithText(SprayHeader, 'FLAVOR PROFILES'), findsNothing);
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+    expect(find.byType(FlavorPickerSheet), findsNothing);
+    await _save(tester);
     expect(repository.saves.single.draft.flavorProfiles, ['citrus']);
   });
 
   testWidgets('flavor picker cancel leaves the selection unchanged', (tester) async {
     final repository = await _openSheet(tester, initial: _existing);
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CHOOSE'));
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'CANCEL'));
+    await _tapSpot(tester, 'flavors');
+    await _tapVisible(tester, find.byKey(const ValueKey('flavor-apple')));
+    await _tapVisible(tester, find.descendant(of: find.byType(FlavorPickerSheet), matching: find.text('Cancel')));
 
-    await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+    await _save(tester);
     expect(repository.saves.single.draft.flavorProfiles, ['citrus', 'hop']);
   });
 
@@ -741,7 +928,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(scroll.pixels, scrolledBefore, reason: 'the drag scrolled the sheet instead of moving the photo');
 
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      await _save(tester);
       final draft = repository.saves.single.draft;
       // Dragging up reveals the lower part: alignment moves towards +1, never past it.
       expect(draft.imageOffsetY, greaterThan(0));
@@ -795,7 +982,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(scroll.pixels, scrolledBefore, reason: 'the wheel scrolled the sheet instead of zooming');
 
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      await _save(tester);
       expect(repository.saves.single.draft.imageScale, greaterThan(1));
     });
 
@@ -810,11 +997,11 @@ void main() {
       await tester.sendEventToBinding(mouse.scroll(const Offset(0, -5000)));
       await tester.pumpAndSettle();
 
-      await _tapVisible(tester, find.widgetWithText(NeonButton, 'SAVE BEER'));
+      await _save(tester);
       expect(repository.saves.single.draft.imageScale, framedPhotoMaxScale);
     });
 
-    for (final (platform, hint) in [(TargetPlatform.android, 'Drag / pinch to frame'), (TargetPlatform.linux, 'Drag / scroll to frame')]) {
+    for (final (platform, hint) in [(TargetPlatform.android, 'Photo: drag / pinch to frame'), (TargetPlatform.linux, 'Photo: drag / scroll to frame')]) {
       testWidgets('the framing hint suits ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
         final path = await writePhoto(tester, const Size(300, 300));
         await cachePhoto(tester, path);

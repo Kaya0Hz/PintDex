@@ -15,9 +15,11 @@ import 'package:beer_tracker/screens/stats_page.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -84,7 +86,7 @@ Future<void> _loadFonts() async {
   await load('MaterialIcons', ['$materialFonts/MaterialIcons-Regular.otf']);
 }
 
-Future<void> _capture(WidgetTester tester, Widget screen, String name) async {
+Future<void> _capture(WidgetTester tester, Widget screen, String name, {Future<void> Function(WidgetTester)? prepare}) async {
   final boundaryKey = GlobalKey();
   await tester.pumpWidget(
     RepaintBoundary(
@@ -97,6 +99,7 @@ Future<void> _capture(WidgetTester tester, Widget screen, String name) async {
     ),
   );
   await tester.pump(const Duration(milliseconds: 400));
+  await prepare?.call(tester);
 
   // Decode every asset image on screen before capturing.
   await tester.runAsync(() async {
@@ -132,31 +135,161 @@ void main() {
     }
   });
 
-  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build, {Size size = _phoneSize}) async {
+  Future<void> run(WidgetTester tester, String name, Widget Function(BeerRepository, AppSettings) build, {Size size = _phoneSize, Future<void> Function(WidgetTester)? prepare}) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final repository = BeerRepository(seedEntries: _seed);
     final settings = AppSettings();
-    await _capture(tester, build(repository, settings), name);
+    await _capture(tester, build(repository, settings), name, prepare: prepare);
+  }
+
+  testWidgets('favorites', skip: skip != null, (tester) async {
+    final wall = [
+      for (final (i, (title, type, overall, flavors)) in const [
+        ('Midnight Stout', BeerType.stout, 9, ['coffee', 'chocolate', 'oak']),
+        ('Sunset Hazy IPA', BeerType.ipa, 8, ['citrus', 'tropical', 'hop']),
+        ('Forest Sour', BeerType.sour, 8, ['cherry', 'tart']),
+        ('Harbor Lager', BeerType.lager, 7, ['bready', 'honey']),
+        ('Red Fox Ale', BeerType.ale, 7, ['caramel', 'biscuit', 'pine']),
+      ].indexed)
+        _beer(i, title, type, overall, flavors, favorite: true),
+    ];
+    Future<void> shoot(String name, List<BeerEntry> beers, Size size, {int columns = 2}) => run(
+          tester,
+          name,
+          size: size,
+          (_, s) => BeerHomePage(
+            key: ValueKey(name),
+            repository: BeerRepository(seedEntries: beers),
+            settings: s
+              ..lastSeenAppVersion = appVersion
+              ..homeShelfColumns = columns,
+          ),
+          prepare: (tester) async {
+            await tester.tap(find.byTooltip('Favorites'));
+            await tester.pumpAndSettle();
+          },
+        );
+    await shoot('favorites', wall, const Size(412, 1560));
+    await shoot('favorites-empty', const [], _phoneSize);
+    await shoot('favorites-one-column', wall, const Size(412, 1560), columns: 1);
+    await shoot('favorites-wide', wall, const Size(1400, 1300));
+  });
+
+  // Frozen partway through a flip: the wall must show beside the card, and
+  // the chains and string turn along.
+  for (final (name, title, at) in [
+    ('favorites-flip-early', 'MIDNIGHT STOUT', 0.32),
+    ('favorites-flip', 'MIDNIGHT STOUT', 0.42),
+    ('favorites-flip-late', 'MIDNIGHT STOUT', 0.62),
+    ('favorites-flip-string', 'FOREST SOUR', 0.36),
+  ]) {
+    testWidgets(name, skip: skip != null, variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
+      await run(
+        tester,
+        name,
+        size: const Size(412, 1100),
+        (_, s) => BeerHomePage(
+          repository: BeerRepository(seedEntries: [
+            _beer(0, 'Midnight Stout', BeerType.stout, 9, ['coffee', 'chocolate'], favorite: true),
+            _beer(1, 'Forest Sour', BeerType.sour, 8, ['cherry', 'tart'], favorite: true),
+            _beer(2, 'Harbor Lager', BeerType.lager, 7, ['honey'], favorite: true),
+          ]),
+          settings: s..lastSeenAppVersion = appVersion,
+        ),
+        prepare: (tester) async {
+          await tester.tap(find.byTooltip('Favorites'));
+          await tester.pumpAndSettle();
+          // Slow enough that the capture's own waits (550 ms) end [at] this
+          // far into the 560 ms flip.
+          timeDilation = 550 / (at * 560);
+          await tester.tapAt(tester.getCenter(find.text(title)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 150));
+        },
+      );
+      timeDilation = 1;
+    });
   }
 
   testWidgets('home', skip: skip != null, (tester) async {
     await run(tester, 'home', (r, s) => BeerHomePage(repository: r, settings: s..lastSeenAppVersion = appVersion));
   });
 
+  for (final back in [false, true]) {
+    testWidgets('card colors by type, ${back ? 'back' : 'front'}', skip: skip != null, (tester) async {
+      final types = BeerType.values.where((type) => type != BeerType.all).toList();
+      await run(
+        tester,
+        'card-colors-${back ? 'back' : 'front'}',
+        size: const Size(1500, 1010),
+        (r, s) => Scaffold(
+          body: GrungeBackground(
+            child: Wrap(
+              children: [
+                for (final (i, type) in types.indexed)
+                  SizedBox(
+                    width: 300,
+                    height: 500,
+                    child: BeerLabelCard(
+                      key: ValueKey(type),
+                      beer: _beer(i, '${type.label} beer', type, 8, ['citrus', 'tropical', 'hop'], favorite: i.isEven),
+                      onDrink: () async {},
+                      onEdit: () {},
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        prepare: back ? (tester) async {
+          for (final type in types) {
+            await tester.tap(find.byKey(ValueKey(type)));
+          }
+          await tester.pumpAndSettle();
+        } : null,
+      );
+    });
+  }
+
   testWidgets('stats', skip: skip != null, (tester) async {
     await run(tester, 'stats', (r, s) => StatsPage(repository: r, settings: s));
+    // The whole page, longer than any phone.
+    await run(tester, 'stats-all', (r, s) => StatsPage(repository: r, settings: s), size: const Size(412, 2900));
   });
 
   testWidgets('settings', skip: skip != null, (tester) async {
     await run(tester, 'settings', (r, s) => SettingsPage(repository: r, settings: s));
+    // The whole page, longer than any phone.
+    await run(tester, 'settings-all', (r, s) => SettingsPage(repository: r, settings: s), size: const Size(412, 3500));
   });
 
   testWidgets('editor-new', skip: skip != null, (tester) async {
     await run(
       tester,
       'editor-new',
+      (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s)),
+    );
+  });
+
+  testWidgets('editor-small', skip: skip != null, (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await run(
+      tester,
+      'editor-small',
+      size: const Size(320, 640),
+      (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('editor-wide', skip: skip != null, (tester) async {
+    await run(
+      tester,
+      'editor-wide',
+      size: const Size(1400, 900),
       (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s)),
     );
   });
@@ -168,6 +301,39 @@ void main() {
       (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
     );
   });
+
+  for (final (name, taps) in [
+    ('editor-back', ['flip']),
+    ('picker', ['edit-flavors']),
+    ('picker-spice', ['edit-flavors', 'flavor-hop', 'tab-Spice']),
+    ('picker-sweet', ['edit-flavors', 'tab-Sweet']),
+    ('picker-mix', ['edit-flavors', 'flavor-citrus', 'flavor-tropical', 'flavor-hop', 'flavor-watermelon', 'flavor-creamy', 'flavor-marshmallow', 'tab-Fruit']),
+    ('picker-mix2', ['edit-flavors', 'flavor-citrus', 'flavor-tropical', 'flavor-hop', 'flavor-banana', 'flavor-pear', 'flavor-pepper', 'tab-Fruit']),
+    ('editor-name', ['edit-title']),
+    ('editor-abv', ['edit-abv']),
+    ('editor-brewery', ['edit-brewery']),
+    ('editor-notes', ['flip', 'edit-notes']),
+    ('editor-purchase', ['flip', 'edit-purchase']),
+    ('editor-drinks', ['flip', 'edit-drinks']),
+  ]) {
+    testWidgets(name, skip: skip != null, (tester) async {
+      await run(
+        tester,
+        name,
+        (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
+        prepare: (tester) async {
+          for (final tap in taps) {
+            final target = tap == 'flip' ? find.text('FLIP').hitTestable() : find.byKey(ValueKey(tap));
+            await tester.ensureVisible(target);
+            await tester.pump(const Duration(milliseconds: 500));
+            await tester.tap(target);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+        },
+      );
+    });
+  }
 
   testWidgets('kit', skip: skip != null, (tester) async {
     await run(tester, 'kit', (r, s) => const _KitGallery());

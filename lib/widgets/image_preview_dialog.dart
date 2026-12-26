@@ -23,7 +23,11 @@ Future<void> showImagePreview(BuildContext context, String imagePath, {String? t
                 maxScale: 4,
                 child: Hero(
                   tag: imagePath,
-                  child: Image.file(File(imagePath), fit: BoxFit.contain),
+                  child: Image.file(
+                    File(imagePath),
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => const Text('This photo can no longer be found.', style: TextStyle(color: Colors.white)),
+                  ),
                 ),
               ),
             ),
