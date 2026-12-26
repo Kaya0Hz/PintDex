@@ -61,6 +61,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 0,
+                  tone: NeonTone.green,
                   title: 'Shelf',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -100,6 +101,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 1,
+                  tone: NeonTone.purple,
                   title: 'Cards & dates',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,6 +138,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 2,
+                  tone: NeonTone.green,
                   title: 'Feel',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,6 +180,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 3,
+                  tone: NeonTone.purple,
                   title: 'Stats',
                   subtitle: 'Extra sections on the Stats page. The rest always show.',
                   child: Column(
@@ -195,7 +199,8 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 4,
-                  title: 'New beers',
+                  tone: NeonTone.green,
+                  title: 'New beer defaults',
                   subtitle: 'What Add beer starts with, so you type less. Editing a beer is not affected.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,12 +227,14 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 0,
+                  tone: NeonTone.purple,
                   title: 'Saved places',
                   subtitle: 'Places you saved under "Bought at". Renaming one also renames it on your beers; deleting only takes it off this list.',
                   child: _SavedPlaces(repository: repository, settings: settings),
                 ),
                 _Section(
                   board: 1,
+                  tone: NeonTone.green,
                   title: 'Backup',
                   subtitle: 'A backup holds every beer with its photos and drinks, so a new phone gets it all back.',
                   child: Column(
@@ -264,6 +271,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 2,
+                  tone: NeonTone.purple,
                   title: 'About',
                   subtitle: 'PintDex v$appVersion. No account, no ads, no tracking: your beers and photos stay on this device.',
                   child: Column(
@@ -303,6 +311,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _Section(
                   board: 3,
+                  tone: NeonTone.green,
                   title: 'Danger zone',
                   danger: true,
                   subtitle: 'Erase every beer, photo, drink and saved place from this phone. Your settings stay.',
@@ -418,11 +427,12 @@ const List<(String, double)> _boards = [
   ('assets/settings/board-5.webp', 1123 / 776),
 ];
 
-/// One group of settings: a card board with its name on torn tape.
+/// One group of settings: a card board with its name stencilled on it.
 class _Section extends StatelessWidget {
-  const _Section({required this.board, required this.title, required this.child, this.subtitle, this.danger = false});
+  const _Section({required this.board, required this.tone, required this.title, required this.child, this.subtitle, this.danger = false});
 
   final int board;
+  final NeonTone tone;
   final String title;
   final String? subtitle;
   final Widget child;
@@ -431,23 +441,23 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 34),
+      padding: const EdgeInsets.only(bottom: 18),
       child: Stack(
         key: ValueKey('section-$title'),
-        clipBehavior: Clip.none,
         children: [
           Positioned.fill(child: _Board(board: board)),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 46, 24, 26),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _StencilTitle(title, color: danger ? const Color(0xFFF0503F) : (tone == NeonTone.green ? tone.color : const Color(0xFFB879FF))),
+                const SizedBox(height: 10),
                 if (subtitle != null) ...[Text(subtitle!, style: _bodyStyle()), const SizedBox(height: 12)],
                 child,
               ],
             ),
           ),
-          Positioned(left: 6, top: -20, child: _TapeTitle(title, danger: danger)),
         ],
       ),
     );
@@ -508,33 +518,29 @@ class _Board extends StatelessWidget {
   }
 }
 
-class _TapeTitle extends StatelessWidget {
-  const _TapeTitle(this.title, {required this.danger});
+class _StencilTitle extends StatelessWidget {
+  const _StencilTitle(this.title, {required this.color});
 
   final String title;
-  final bool danger;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       header: true,
-      child: Transform.rotate(
-        angle: -0.026,
-        child: Container(
-          width: 156,
-          height: 61,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 23),
-          decoration: BoxDecoration(
-            image: DecorationImage(image: AssetImage(danger ? 'assets/settings/tape-red.png' : 'assets/settings/tape.png'), fit: BoxFit.contain),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              title.toUpperCase(),
-              maxLines: 1,
-              style: const TextStyle(fontFamily: stencilFontFamily, fontFamilyFallback: stencilFontFallback, fontSize: 14, color: Color(0xFF12100C)),
-            ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          title.toUpperCase(),
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: stencilFontFamily,
+            fontFamilyFallback: stencilFontFallback,
+            fontSize: 22,
+            letterSpacing: 1.5,
+            color: color,
+            shadows: const [Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 2))],
           ),
         ),
       ),

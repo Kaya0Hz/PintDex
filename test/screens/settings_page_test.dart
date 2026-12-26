@@ -68,14 +68,14 @@ void main() {
       'Cards & dates',
       'Feel',
       'Stats',
-      'New beers',
+      'New beer defaults',
       'Saved places',
       'Backup',
       'About',
       'Danger zone',
     ];
     for (final title in titles) {
-      // The tape shows its title in capitals.
+      // Titles are stencilled in capitals.
       await tester.scrollUntilVisible(find.text(title.toUpperCase()), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(title.toUpperCase()), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'while showing $title');
@@ -110,7 +110,6 @@ void main() {
     expect(find.byType(GrungeBackground), findsOneWidget);
     expect(count('assets/settings/switch-on.png') + count('assets/settings/switch-off.png'), 11);
     expect(count('assets/settings/strip-red.png'), 1);
-    expect(count('assets/settings/tape-red.png'), 1);
 
     final off = count('assets/settings/switch-off.png');
     await tester.tap(find.text('Reduce motion'));
