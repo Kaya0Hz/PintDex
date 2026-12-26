@@ -118,14 +118,14 @@ void main() {
     });
   }
 
-  for (final (width, scale) in const [(320.0, 1.0), (360.0, 1.0), (360.0, 1.3), (412.0, 1.3), (320.0, 2.0)]) {
+  for (final (width, scale) in const [(320.0, 1.0), (360.0, 1.0), (384.0, 1.0), (400.0, 1.0), (412.0, 1.0), (360.0, 1.3), (412.0, 1.3), (320.0, 2.0)]) {
     testWidgets('the full paddle message can be read on ${width.toInt()} wide with text x$scale', (tester) async {
       final font = FontLoader('Special Elite')..addFont(Future.value(ByteData.sublistView(File('assets/fonts/Special_Elite/SpecialElite-Regular.ttf').readAsBytesSync())));
       await font.load();
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await _open(tester, initial: ['hop', 'citrus', 'pine'], size: Size(width, 740));
-      expect(find.text('Flavors'), findsOneWidget);
+      expect(find.text('FLAVORS'), findsOneWidget);
 
       await _tap(tester, _flavor('apple'));
 

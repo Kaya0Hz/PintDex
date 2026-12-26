@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- The flavor picker matches the other pages: dark planks with sprayed hops, stencilled names, painted strips and dark shelves. A picked flavor glows green
+
 ## [1.1.0] — 2026-12-26
 
 A new look for every page, 33 new flavors and card colors by beer type.

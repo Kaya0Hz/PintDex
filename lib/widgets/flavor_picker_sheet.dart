@@ -1,13 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:beer_tracker/models/beer_entry.dart';
+import 'package:beer_tracker/widgets/grunge/board.dart';
+import 'package:beer_tracker/widgets/grunge/grunge_assets.dart';
 import 'package:flutter/material.dart';
 
 const int _maxFlavors = 3;
 const String _typewriter = 'Special Elite';
 const Color _cream = Color(0xFFEBE3CF);
-const Color _ink = Color(0xFF24150A);
-const Color _picked = Color(0xFFFFC46B);
+const Color _picked = Color(0xFFBCF40E);
 
 /// Picks a beer's flavors off pantry shelves. The picks sit in a tasting paddle
 /// that stays on top. Pops the new list, or null when cancelled.
@@ -53,34 +54,39 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         child: DecoratedBox(
           decoration: const BoxDecoration(
-            color: Color(0xFF140B07),
+            color: Color(0xFF111111),
             image: DecorationImage(
-              image: AssetImage('assets/flavor-picker/wall.jpg'),
-              fit: BoxFit.fitHeight,
-              repeat: ImageRepeat.repeatX,
-              colorFilter: ColorFilter.mode(Color(0xC40A0605), BlendMode.srcOver),
+              image: AssetImage('assets/editor/bench.webp'),
+              fit: BoxFit.cover,
+              colorFilter: ColorFilter.mode(Color(0x66000000), BlendMode.srcOver),
             ),
           ),
           child: Material(
             type: MaterialType.transparency,
             child: LayoutBuilder(
-              builder: (context, constraints) => Column(
+              builder: (context, constraints) => Stack(
                 children: [
-                  _buildHeader(context),
-                  _Paddle(
-                    picks: _picks,
-                    // Smaller in a short window, so the shelves keep some room.
-                    height: (constraints.maxHeight * 0.13).clamp(56.0, 110.0),
-                    onRemove: _toggle,
-                  ),
-                  _buildTabs(),
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: _buildShelves()),
-                        Positioned(left: 0, right: 0, bottom: 0, child: _DoneBar(onDone: () => Navigator.of(context).pop(_picks))),
-                      ],
-                    ),
+                  Positioned(right: -70, top: constraints.maxHeight * 0.3, child: const _SprayedHops('purple')),
+                  Positioned(left: -80, bottom: constraints.maxHeight * 0.08, child: const _SprayedHops('green')),
+                  Column(
+                    children: [
+                      _buildHeader(context),
+                      _Paddle(
+                        picks: _picks,
+                        // Smaller in a short window, so the shelves keep some room.
+                        height: (constraints.maxHeight * 0.13).clamp(56.0, 110.0),
+                        onRemove: _toggle,
+                      ),
+                      _buildTabs(),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(child: _buildShelves()),
+                            Positioned(left: 0, right: 0, bottom: 0, child: _DoneBar(onDone: () => Navigator.of(context).pop(_picks))),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -92,10 +98,10 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    const title = Text('Flavors', maxLines: 1, style: TextStyle(fontFamily: _typewriter, fontSize: 24, color: _cream));
+    const title = PageTitle('Flavors');
     // Small phones and large text have no room for both: the message then
     // takes the title's place for a moment.
-    final cramped = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(12) * 30;
+    final cramped = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(12) * 38;
     final message = Semantics(
       liveRegion: true,
       child: Text(
@@ -132,19 +138,14 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
           child: Row(
             children: [
               for (final (index, group) in flavorGroups.indexed)
-                Semantics(
-                  button: true,
-                  label: 'Go to ${group.label}',
-                  excludeSemantics: true,
-                  onTap: () => _jumpTo(index),
-                  child: InkWell(
-                    key: ValueKey('tab-${group.label}'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Semantics(
+                    button: true,
+                    label: 'Go to ${group.label}',
+                    excludeSemantics: true,
                     onTap: () => _jumpTo(index),
-                    // Easier to hit than the paper is tall.
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
-                      child: _Tab(group.label),
-                    ),
+                    child: PaintStrip(key: ValueKey('tab-${group.label}'), label: group.label, paint: StripPaint.purple, onTap: () => _jumpTo(index)),
                   ),
                 ),
             ],
@@ -157,7 +158,7 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
           final width = math.min(constraints.maxWidth, 560.0);
           final perShelf = (width / 88).floor().clamp(2, 6);
           return SingleChildScrollView(
-            // Clear of the Done plate.
+            // Clear of the Done button.
             padding: const EdgeInsets.only(bottom: 70),
             child: Center(
               child: SizedBox(
@@ -166,7 +167,7 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (index, group) in flavorGroups.indexed) ...[
-                      _GroupTag(key: _groupKeys[index], label: group.label),
+                      _GroupTag(key: _groupKeys[index], label: group.label, tone: index.isEven ? NeonTone.green : NeonTone.purple),
                       for (var start = 0; start < group.flavors.length; start += perShelf)
                         _Shelf(
                           flavors: group.flavors.sublist(start, math.min(start + perShelf, group.flavors.length)),
@@ -244,88 +245,34 @@ class _Paddle extends StatelessWidget {
   }
 }
 
-/// A strip of tag paper as long as its word: the middle repeats, so the paper
-/// and its torn edge never stretch.
-class _Tab extends StatelessWidget {
-  const _Tab(this.label);
+/// Hops sprayed on the wall, faint enough to read over.
+class _SprayedHops extends StatelessWidget {
+  const _SprayedHops(this.color);
 
-  final String label;
-
-  static const _end = Image(image: AssetImage('assets/flavor-picker/tab-end.png'), width: _endWidth, height: 32, fit: BoxFit.fill);
-  static const _endWidth = 34 / 3;
+  final String color;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 32,
-      child: Stack(
-        children: [
-          // Reaches a little under both ends, so no gap shows at the joins.
-          const Positioned.fill(
-            left: _endWidth - 3,
-            right: _endWidth - 3,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage('assets/flavor-picker/tab-middle.png'),
-                  fit: BoxFit.none,
-                  scale: 3,
-                  alignment: Alignment.centerLeft,
-                  repeat: ImageRepeat.repeatX,
-                ),
-              ),
-            ),
-          ),
-          Positioned(left: 0, child: Transform.flip(flipX: true, child: _end)),
-          const Positioned(right: 0, child: _end),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(_endWidth, 3, _endWidth, 0),
-            child: Center(
-              widthFactor: 1,
-              child: Text(label, maxLines: 1, style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _ink)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Image.asset(
+        'assets/editor/hops-$color.webp',
+        width: 235,
+        opacity: const AlwaysStoppedAnimation(0.32),
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+      );
 }
 
-/// A paper tag naming the shelves below it.
+/// The name of the shelves below it, in stencil letters.
 class _GroupTag extends StatelessWidget {
-  const _GroupTag({super.key, required this.label});
+  const _GroupTag({super.key, required this.label, required this.tone});
 
   final String label;
+  final NeonTone tone;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 9, 4, 3),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: SizedBox(
-          height: 36,
-          child: AspectRatio(
-            aspectRatio: 519 / 144,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: Image(image: AssetImage('assets/flavor-picker/tag.png'), fit: BoxFit.fill)),
-                Positioned.fill(
-                  left: 28,
-                  right: 8,
-                  top: 3,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Semantics(header: true, child: Text(label, style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _ink))),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Align(alignment: Alignment.centerLeft, child: StencilTitle(label, color: tone == NeonTone.green ? tone.color : boardPurple)),
+      );
 }
 
 /// A bar top seen from a little above, with the flavors standing on it and
@@ -407,11 +354,15 @@ class _Shelf extends StatelessWidget {
                       child: Container(
                         width: 82,
                         height: 82,
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(11.5),
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
                           image: DecorationImage(image: AssetImage('assets/flavor-picker/lid.png'), fit: BoxFit.cover),
-                          boxShadow: [BoxShadow(color: Color(0xAAFFB84D), blurRadius: 16)],
+                          border: Border.fromBorderSide(BorderSide(color: _picked, width: 2.5)),
+                          boxShadow: [
+                            BoxShadow(color: Color(0xCCBCF40E), blurRadius: 10, spreadRadius: 1),
+                            BoxShadow(color: Color(0x80BCF40E), blurRadius: 26, spreadRadius: 5),
+                          ],
                         ),
                         child: _FlavorIcon(flavor),
                       ),
@@ -452,7 +403,7 @@ class _FlavorIcon extends StatelessWidget {
       );
 }
 
-/// A small dark plate over the end of the shelves.
+/// The Done button over the end of the shelves, which fade out behind it.
 class _DoneBar extends StatelessWidget {
   const _DoneBar({required this.onDone});
 
@@ -477,25 +428,11 @@ class _DoneBar extends StatelessWidget {
             ),
           ),
         ),
-        Semantics(
-          button: true,
-          child: InkWell(
-            key: const ValueKey('flavors-done'),
-            onTap: onDone,
-            // The touch area reaches past the plate.
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-              child: Container(
-                width: 110,
-                height: 36,
-                padding: const EdgeInsets.only(top: 3),
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  image: DecorationImage(image: AssetImage('assets/flavor-picker/done.png'), fit: BoxFit.fill),
-                ),
-                child: const Text('Done', maxLines: 1, style: TextStyle(fontFamily: _typewriter, fontSize: 17, color: _cream)),
-              ),
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: SizedBox(
+            width: 170,
+            child: PaintStrip(key: const ValueKey('flavors-done'), label: 'Done', paint: StripPaint.green, onTap: onDone),
           ),
         ),
       ],
