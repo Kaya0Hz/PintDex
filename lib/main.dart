@@ -387,6 +387,11 @@ class _BeerHomePageState extends State<BeerHomePage> {
             delegate: SliverChildBuilderDelegate(
               (context, index) => _buildCard(beers[index], dense: dense || crossAxisCount == 1),
               childCount: beers.length,
+              // A card keeps its side and its flight when the order changes.
+              findChildIndexCallback: (key) {
+                final index = beers.indexWhere((beer) => ValueKey(beer.id) == key);
+                return index == -1 ? null : index;
+              },
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,

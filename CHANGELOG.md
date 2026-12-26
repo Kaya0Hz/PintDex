@@ -18,6 +18,7 @@
 - Beer cards and the backup reminder have a plain painted black board in place of the leather grain
 
 ### Fixed
+- On a computer, a flipped card no longer turns back by itself when the shelf's order changes
 - Tapping around while a beer is being saved or deleted can no longer close the wrong window
 - Large text no longer squeezes the numbers at the top of the shelf
 - A beer whose photo file is gone shows the empty photo while editing, instead of an empty frame

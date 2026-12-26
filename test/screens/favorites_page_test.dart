@@ -6,6 +6,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/widgets/trophy_wall.dart';
+import 'package:beer_tracker/widgets/beer_label_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +127,28 @@ void main() {
     expect(find.text('4 beers made the wall, best rated first.'), findsOneWidget);
     expect(tester.getCenter(_card(3)).dx, closeTo(206, 1));
     expect(find.text('#5'), findsNothing);
+  });
+
+  testWidgets('a flipped card stays flipped when the ranks change', variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
+    final folder = Directory.systemTemp.createTempSync('favorites_page_test');
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => folder.path);
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+      folder.deleteSync(recursive: true);
+    });
+    final repository = await _open(tester, _five);
+    final ranked = [for (final hung in tester.widgetList<BeerLabelCard>(find.byType(BeerLabelCard))) hung.beer.id];
+    final third = find.byWidgetPredicate((widget) => widget is BeerLabelCard && widget.beer.id == ranked[2]);
+    final back = find.descendant(of: third, matching: find.text('BEER SCORECARD'));
+    await tester.tapAt(tester.getCenter(third));
+    await tester.pumpAndSettle();
+    expect(back, findsOneWidget);
+
+    await tester.runAsync(() => repository.toggleFavorite(ranked[1]));
+    await tester.pumpAndSettle();
+
+    expect(back, findsOneWidget);
   });
 
   testWidgets('one favorite', (tester) async {

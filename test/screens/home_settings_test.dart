@@ -270,6 +270,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a flipped card stays flipped when the shelf order changes', (tester) async {
+    final settings = await pumpHome(tester, AppSettings()..shelfSortMode = BeerSortMode.title);
+    final amber = find.byWidgetPredicate((widget) => widget is BeerCard && widget.beer.id == 'a');
+    final amberBack = find.descendant(of: amber, matching: find.text('BEER SCORECARD'));
+    await tester.tapAt(tester.getTopLeft(amber) + const Offset(90, 150));
+    await tester.pumpAndSettle();
+    expect(amberBack, findsOneWidget);
+
+    await tester.runAsync(() => settings.setShelfSortMode(BeerSortMode.best));
+    await tester.pumpAndSettle();
+
+    expect(shelfTitles(tester), ['Cherry', 'Amber', 'Bock']);
+    expect(amberBack, findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('a sort picked in Filters is remembered', (tester) async {
     final settings = await pumpHome(tester, AppSettings());
 

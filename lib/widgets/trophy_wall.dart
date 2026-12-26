@@ -91,6 +91,11 @@ class TrophyWall extends StatelessWidget {
                         builder: (turn) => _HungCard(rank: index + 2, width: width, height: width / _cardAspect, turn: turn, child: cardBuilder(beers[index + 1], turn)),
                       ),
                       childCount: beers.length - 1,
+                      // A card keeps its side and its flight when the ranks change.
+                      findChildIndexCallback: (key) {
+                        final index = beers.indexWhere((beer) => ValueKey('hanging-${beer.id}') == key);
+                        return index < 1 ? null : index - 1;
+                      },
                     ),
                   ),
                 ),
