@@ -13,7 +13,7 @@ import 'package:beer_tracker/widgets/grunge/grunge.dart';
 
 /// Cream ink used for body copy on the dark boards, matching the home header.
 const Color _ink = Color(0xFFF4E2BF);
-const Color _inkMuted = Color(0xFFBFB29A);
+const Color _inkMuted = Color(0xFFDCD0B8);
 
 TextStyle _bodyStyle({Color color = _inkMuted, double size = 14}) =>
     TextStyle(fontFamily: 'Special Elite', fontSize: size, height: 1.35, color: color);
