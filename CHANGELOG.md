@@ -5,6 +5,9 @@
 ### Added
 - Card colors by type: each beer type has its own colors on the front and back of its card (green for IPA, blue for lager, dark brown for stout and so on; sour keeps the original purple and green). Turn it off in Settings > Cards & dates to make every card purple and green
 
+### Fixed
+- The lines around a card's Drink and Edit buttons fade smoothly from one color to the other instead of going dark in the middle
+
 ## [1.0.0] — 2026-11-11
 
 The first official release. Earlier 0.1.x builds were never used outside development; their history is in git.

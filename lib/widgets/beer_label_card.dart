@@ -533,14 +533,14 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 top: y(_LabelLayout.drinkButton.top + _LabelLayout.drinkLineTop.top - _LabelLayout.ratingStrip.top),
                 width: x(_LabelLayout.drinkLineTop.width),
                 height: y(_LabelLayout.drinkLineTop.height),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
               Positioned(
                 left: x(_LabelLayout.drinkButton.left + _LabelLayout.drinkLineBottom.left),
                 top: y(_LabelLayout.drinkButton.top + _LabelLayout.drinkLineBottom.top - _LabelLayout.ratingStrip.top),
                 width: x(_LabelLayout.drinkLineBottom.width),
                 height: y(_LabelLayout.drinkLineBottom.height),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
               Positioned(
                 left: x(_LabelLayout.editButton.left + _LabelLayout.editLineTop.left),
@@ -550,7 +550,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 child: Transform(
                   alignment: Alignment.center,
                   transform: Matrix4.diagonal3Values(-1, 1, 1),
-                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
                 ),
               ),
               Positioned(
@@ -561,7 +561,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                 child: Transform(
                   alignment: Alignment.center,
                   transform: Matrix4.diagonal3Values(-1, 1, 1),
-                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                  child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
                 ),
               ),
             ],
@@ -628,14 +628,14 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               top: y(_LabelLayout.drinkButton.top + _LabelLayout.backDrinkLineTop.top - _LabelLayout.ratingStrip.top),
               width: x(_LabelLayout.backDrinkLineTop.width),
               height: y(_LabelLayout.backDrinkLineTop.height),
-              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
             ),
             Positioned(
               left: x(_LabelLayout.drinkButton.left + _LabelLayout.backDrinkLineBottom.left - _LabelLayout.ratingStrip.left),
               top: y(_LabelLayout.drinkButton.top + _LabelLayout.backDrinkLineBottom.top - _LabelLayout.ratingStrip.top),
               width: x(_LabelLayout.backDrinkLineBottom.width),
               height: y(_LabelLayout.backDrinkLineBottom.height),
-              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+              child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
             ),
             Positioned(
               left: x(_LabelLayout.editButton.left + _LabelLayout.backEditLineTop.left - _LabelLayout.ratingStrip.left),
@@ -645,7 +645,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               child: Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.diagonal3Values(-1, 1, 1),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
             ),
             Positioned(
@@ -656,7 +656,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
               child: Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.diagonal3Values(-1, 1, 1),
-                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v2.png', cacheWidth: 400)),
+                child: Transform.scale(scale: 0.82, child: const _DecorativeAssetLayer('assets/lines-purple-green-v3.png', cacheWidth: 400)),
               ),
             ),
           ],
@@ -703,7 +703,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
                 bottom: 0,
                 child: Transform.scale(
                   scale: 0.82,
-                  child: const _TintedAsset('assets/lines-purple-green-v2.png', cacheWidth: 400),
+                  child: const _TintedAsset('assets/lines-purple-green-v3.png', cacheWidth: 400),
                 ),
               ),
             ],

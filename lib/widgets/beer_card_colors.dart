@@ -55,7 +55,7 @@ class BeerCardColors {
     BeerType.porter: BeerCardColors._from(banner: const Color(0xFF6A2230), accent: const Color(0xFFD29A72), paint: const Color(0xFF8E2F42), lightTitle: true),
     BeerType.ale: BeerCardColors._from(banner: const Color(0xFFB03A28), accent: const Color(0xFFD9A441)),
     BeerType.amber: BeerCardColors._from(banner: const Color(0xFFD8841F), accent: const Color(0xFFDD6A30)),
-    BeerType.lager: BeerCardColors._from(banner: const Color(0xFF3D80C8), accent: const Color(0xFF93C4EA)),
+    BeerType.lager: BeerCardColors._from(banner: const Color(0xFF42617F), accent: const Color(0xFF93A9BB)),
     BeerType.pilsner: BeerCardColors._from(banner: const Color(0xFFD6B52C), accent: const Color(0xFF8FB552)),
     BeerType.wheat: BeerCardColors._from(banner: const Color(0xFFD8BF8C), accent: const Color(0xFFD8A94A)),
     BeerType.other: BeerCardColors._from(banner: const Color(0xFF7C858F), accent: const Color(0xFFB9C0C6)),
