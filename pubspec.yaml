@@ -64,6 +64,8 @@ flutter:
     - assets/back-card/title-banner-green1.png
     - assets/back-card/paper-background1.png
     - assets/back-card/paper-background-lined1.png
+    - assets/back-card/notes-splash-cover.png
+    - assets/back-card/notes-splash.png
     - assets/back-card/last-drank-background.png
     - assets/back-card/beer-mug-purple-filled.png
     - assets/back-card/beer-mug-grey-empty.png

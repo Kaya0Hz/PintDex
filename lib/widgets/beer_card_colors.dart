@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 ///
 /// The card art is painted in purple and green. Other types reuse the same
 /// files through a colour filter that turns the purple into one colour and the
-/// green into another while black, grey and white stay as they are. The paper
-/// on the back keeps its own colours on every card.
+/// green into another while black, grey and white stay as they are. On the
+/// back's paper only the paint splash follows the type.
 @immutable
 class BeerCardColors {
   const BeerCardColors._({
@@ -19,6 +19,8 @@ class BeerCardColors {
     this.bannerFilter,
     this.paintFilter,
     this.mugFilter,
+    this.backBannerFilter,
+    this.splashFilter,
   });
 
   /// [banner] is the title strip, [accent] the text, tickets and hop. [paint]
@@ -35,6 +37,8 @@ class BeerCardColors {
       backText: accent,
       bannerFilter: ColorFilter.matrix(cardArtMatrix(banner, accent)),
       paintFilter: ColorFilter.matrix(cardArtMatrix(splash, accent)),
+      backBannerFilter: ColorFilter.matrix(lightTitle ? cardArtMatrix(banner, accent) : cardArtMatrix(banner, accent, purple: _backPurple)),
+      splashFilter: ColorFilter.matrix(cardArtMatrix(_inkFor(splash), accent)),
       mugFilter: ColorFilter.matrix(cardArtMatrix(_vivid(splash), accent, purple: _mugPurple)),
     );
   }
@@ -85,7 +89,7 @@ class BeerCardColors {
   /// "Drink history", on its own cloth strip.
   final Color historyTitle;
 
-  /// For the title strips. Null leaves the art as painted.
+  /// For the front's title strip. Null leaves the art as painted.
   final ColorFilter? bannerFilter;
 
   /// For everything else that is painted purple and green.
@@ -94,7 +98,21 @@ class BeerCardColors {
   /// The filled score mugs, a stronger purple than the rest.
   final ColorFilter? mugFilter;
 
+  /// The back's title strips. Their art is darker than the front's, so they are
+  /// brightened to keep the dark titles readable.
+  final ColorFilter? backBannerFilter;
+
+  /// The paint splash on the notes paper.
+  final ColorFilter? splashFilter;
+
+  static const _backPurple = Color(0xFF5C2478);
   static const _mugPurple = Color(0xFF6600F0);
+
+  /// Dark enough to show up as paint on pale paper.
+  static Color _inkFor(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withLightness(hsl.lightness.clamp(0.0, 0.4)).toColor();
+  }
 
   /// Bright enough for a small icon on the black board.
   static Color _vivid(Color color) {

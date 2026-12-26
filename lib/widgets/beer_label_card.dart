@@ -881,6 +881,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
               final fontSize = _fitNotesFontSize(notes, constraints.maxWidth - leftInset - rightInset, notesStyle, notesStrut);
               return _BackPaperPanel(
                 backgroundAsset: 'assets/back-card/paper-background-lined1.png',
+                hasSplash: true,
                 // Just right of the paper's red margin line, and wrapping
                 // before the paper's torn right edge.
                 padding: EdgeInsets.fromLTRB(leftInset, notesPaddingTop, rightInset, 0),
@@ -902,7 +903,7 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
           top: y(_LabelLayout.backHistoryBackground.top),
           width: x(_LabelLayout.backHistoryBackground.width),
           height: y(_LabelLayout.backHistoryBackground.height),
-          child: const _DecorativeAssetLayer('assets/back-card/last-drank-background.png', cacheWidth: 700, tint: _Tint.banner),
+          child: const _DecorativeAssetLayer('assets/back-card/last-drank-background.png', cacheWidth: 700, tint: _Tint.backBanner),
         ),
         Positioned(
           left: x(_LabelLayout.backHistoryPanel.left),
@@ -1155,7 +1156,7 @@ class _FlavorSlot extends StatelessWidget {
 }
 
 class _BackBanner extends StatelessWidget {
-  const _BackBanner({required this.assetPath, required this.title, required this.titleColor, this.tint = _Tint.banner, this.titleOffsetY = 0, this.titleFontSize, this.titleFontWeight = FontWeight.w900});
+  const _BackBanner({required this.assetPath, required this.title, required this.titleColor, this.tint = _Tint.backBanner, this.titleOffsetY = 0, this.titleFontSize, this.titleFontWeight = FontWeight.w900});
 
   final String assetPath;
   final String title;
@@ -1195,9 +1196,12 @@ class _BackBanner extends StatelessWidget {
 }
 
 class _BackPaperPanel extends StatelessWidget {
-  const _BackPaperPanel({required this.backgroundAsset, required this.child, this.padding = const EdgeInsets.all(14)});
+  const _BackPaperPanel({required this.backgroundAsset, required this.child, this.hasSplash = false, this.padding = const EdgeInsets.all(14)});
 
   final String backgroundAsset;
+
+  /// Whether the paper has the paint splash, which follows the beer's type.
+  final bool hasSplash;
   final Widget child;
   final EdgeInsets padding;
 
@@ -1207,6 +1211,11 @@ class _BackPaperPanel extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         _TintedAsset(backgroundAsset, cacheWidth: 400, tint: _Tint.none),
+        // The splash is painted into the paper, so other colours first cover it.
+        if (hasSplash && _CardColorsScope.of(context).splashFilter != null) ...const [
+          _TintedAsset('assets/back-card/notes-splash-cover.png', cacheWidth: 400, tint: _Tint.none),
+          _TintedAsset('assets/back-card/notes-splash.png', cacheWidth: 400, tint: _Tint.splash),
+        ],
         Padding(padding: padding, child: child),
       ],
     );
@@ -1556,7 +1565,7 @@ class _CardColorsScope extends InheritedWidget {
 }
 
 /// Which of the card's colour filters a piece of art takes.
-enum _Tint { none, banner, paint, mug }
+enum _Tint { none, banner, backBanner, paint, mug, splash }
 
 /// Card art in the colours of the beer's type, filling its box.
 class _TintedAsset extends StatelessWidget {
@@ -1576,6 +1585,8 @@ class _TintedAsset extends StatelessWidget {
       _Tint.banner => colors.bannerFilter,
       _Tint.paint => colors.paintFilter,
       _Tint.mug => colors.mugFilter,
+      _Tint.backBanner => colors.backBannerFilter,
+      _Tint.splash => colors.splashFilter,
     };
     if (filter == null) {
       return Image.asset(assetPath, fit: fit, filterQuality: filterQuality, cacheWidth: cacheWidth);

@@ -98,4 +98,25 @@ void main() {
     expect(await brewery(AppSettings()), BeerCardColors.forType(BeerType.lager).value);
     expect(await brewery(AppSettings()..cardColorsByType = false), BeerCardColors.original.value);
   });
+
+  testWidgets('only the splash on the notes paper follows the type', (tester) async {
+    Future<Set<String>> tintedArt(BeerType type) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: Center(child: SizedBox(width: 300, child: BeerLabelCard(key: ValueKey(type), beer: _beer(type))))),
+      ));
+      await tester.tap(find.byType(BeerLabelCard));
+      await tester.pumpAndSettle();
+      expect(find.text('BEER SCORECARD'), findsOneWidget);
+      return {
+        for (final box in tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)))
+          if (box.decoration case BoxDecoration(image: DecorationImage(:final ResizeImage image, colorFilter: _?)))
+            (image.imageProvider as AssetImage).assetName,
+      };
+    }
+
+    final lager = await tintedArt(BeerType.lager);
+    expect(lager, contains('assets/back-card/notes-splash.png'));
+    expect(lager.where((asset) => asset.contains('paper')), isEmpty);
+    expect(await tintedArt(BeerType.sour), isEmpty);
+  });
 }
