@@ -362,14 +362,14 @@ void main() {
   });
 
   for (final (platform, line) in [
-    (TargetPlatform.android, 'Tap a card to pick it up and read it; tap it again to flip it.'),
-    (TargetPlatform.linux, 'Click a card to flip it.'),
+    (TargetPlatform.android, 'tap a spot to fill it in'),
+    (TargetPlatform.linux, 'click a spot to fill it in'),
   ]) {
-    testWidgets('release notes describe the card tap on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
+    testWidgets('release notes use the right word for tapping on ${platform.name}', variant: TargetPlatformVariant.only(platform), (tester) async {
       await _pumpSettings(tester);
       await _tapVisible(tester, find.text('View release notes'));
       await tester.pumpAndSettle();
-      expect(find.text(line), findsOneWidget);
+      expect(find.textContaining(line), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -403,7 +403,7 @@ void main() {
 
     await _tapVisible(tester, find.text('View release notes'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to PintDex $appVersion'), findsOneWidget);
+    expect(find.text('New in PintDex $appVersion'), findsOneWidget);
     expect(find.textContaining('Long-press'), findsNothing);
 
     await tester.tap(find.text('Got it'));

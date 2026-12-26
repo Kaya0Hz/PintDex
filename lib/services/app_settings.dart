@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-const String appVersion = '1.0.0';
+const String appVersion = '1.1.0';
 
 /// From this window width the app lays out for a desktop: a wall of cards.
 const double wideLayoutWidth = 980;

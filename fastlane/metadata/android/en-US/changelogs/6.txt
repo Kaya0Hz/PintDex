@@ -1,0 +1,8 @@
+PintDex 1.1, a new look for every page:
+- Card colors by beer type (can be turned off)
+- 33 new flavors in a new pantry
+- Add and edit beers right on the card
+- Favorites is a trophy wall, best rated on top
+- Stats opens with a pub chalkboard
+- New Settings boards and sliders
+- Fixes for large text, small phones, and saving or deleting a beer
