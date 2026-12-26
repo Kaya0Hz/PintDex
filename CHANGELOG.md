@@ -12,6 +12,7 @@
 - Settings has its own look: dark boards with stencilled titles, light switches and paint strips to choose from
 - Stats opens with a pub chalkboard that counts drinks, beers and favorites in tally marks. Your top flavors show their icons, and beer types their card colors
 - Favorites is a trophy wall: your best rated favorite hangs on chains under a crown, the rest on string below it, ranked. It no longer follows the shelf's sort
+- Beer cards have a plain painted black board in place of the leather grain
 
 ### Fixed
 - The lines around a card's Drink and Edit buttons fade smoothly from one color to the other instead of going dark in the middle
