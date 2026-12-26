@@ -343,4 +343,14 @@ void main() {
       expect(span.style?.fontFamily, isNotNull, reason: 'No fontFamily for "${span.toPlainText()}"');
     }
   });
+
+  testWidgets('values keep their room on a small phone with slightly larger text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpStats(tester, _seed, width: 320, height: 3000);
+
+    final value = find.text('Midnight Stout (4)');
+    expect(tester.getTopLeft(value).dy, greaterThan(tester.getTopLeft(find.text('Most drunk')).dy));
+    expect(tester.takeException(), isNull);
+  });
 }

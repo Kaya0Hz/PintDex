@@ -231,7 +231,10 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
     return Semantics(
       container: true,
       label: '${widget.beer.title} beer label card',
-      child: _CardColorsScope(
+      // The card is a picture with set places for its words, so they grow with
+      // the card and not with the phone's text size.
+      child: MediaQuery.withNoTextScaling(
+        child: _CardColorsScope(
         colors: _colors,
         child: AspectRatio(
         aspectRatio: _cardAspectRatio,
@@ -308,6 +311,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
             ),
           ),
         ),
+      ),
       ),
       ),
     );

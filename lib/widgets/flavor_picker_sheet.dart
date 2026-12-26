@@ -91,34 +91,40 @@ class _FlavorPickerSheetState extends State<FlavorPickerSheet> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 8, 0),
-        child: Row(
-          children: [
-            const Text('Flavors', maxLines: 1, style: TextStyle(fontFamily: _typewriter, fontSize: 24, color: _cream)),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _showFull ? 'Paddle is full. Tap a pick to take it out.' : '',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontFamily: _typewriter, fontSize: 12, color: _picked),
-                ),
-              ),
+  Widget _buildHeader(BuildContext context) {
+    const title = Text('Flavors', maxLines: 1, style: TextStyle(fontFamily: _typewriter, fontSize: 24, color: _cream));
+    // Small phones and large text have no room for both: the message then
+    // takes the title's place for a moment.
+    final cramped = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(12) * 30;
+    final message = Semantics(
+      liveRegion: true,
+      child: Text(
+        _showFull ? 'Paddle is full. Tap a pick to take it out.' : '',
+        maxLines: cramped ? 4 : 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontFamily: _typewriter, fontSize: 12, color: _picked),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 8, 0),
+      child: Row(
+        children: [
+          if (!cramped) ...[title, const SizedBox(width: 14)],
+          Expanded(
+            child: cramped && !_showFull ? const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: title) : message,
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(
+              foregroundColor: _cream,
+              textStyle: const TextStyle(fontFamily: _typewriter, fontSize: 14),
             ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(
-                foregroundColor: _cream,
-                textStyle: const TextStyle(fontFamily: _typewriter, fontSize: 14),
-              ),
-              child: const Text('Cancel'),
-            ),
-          ],
-        ),
-      );
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildTabs() => SingleChildScrollView(
           scrollDirection: Axis.horizontal,

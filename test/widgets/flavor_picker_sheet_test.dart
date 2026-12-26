@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/widgets/flavor_picker_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Opens the picker the way the editor does; [result] is read after it closes.
@@ -113,6 +115,24 @@ void main() {
       await _open(tester, initial: ['passion_fruit', 'marshmallow', 'grapefruit'], size: size);
       expect(tester.takeException(), isNull);
       expect(_done.hitTestable(), findsOneWidget);
+    });
+  }
+
+  for (final (width, scale) in const [(320.0, 1.0), (360.0, 1.0), (360.0, 1.3), (412.0, 1.3), (320.0, 2.0)]) {
+    testWidgets('the full paddle message can be read on ${width.toInt()} wide with text x$scale', (tester) async {
+      final font = FontLoader('Special Elite')..addFont(Future.value(ByteData.sublistView(File('assets/fonts/Special_Elite/SpecialElite-Regular.ttf').readAsBytesSync())));
+      await font.load();
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(tester, initial: ['hop', 'citrus', 'pine'], size: Size(width, 740));
+      expect(find.text('Flavors'), findsOneWidget);
+
+      await _tap(tester, _flavor('apple'));
+
+      final message = tester.renderObject<RenderParagraph>(find.textContaining('Paddle is full'));
+      expect(message.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
     });
   }
 }

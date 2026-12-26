@@ -644,9 +644,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       child: Theme(
         data: _editorTheme(Theme.of(context)),
         child: _GrungeSheetFrame(
-          // The card is a picture with set places for its words, so its text
-          // keeps one size, and the rows around it grow only a little. The
-          // slips you type on follow the phone's text size.
+          // The card keeps one text size, and the rows around it grow only a
+          // little. The slips you type on follow the phone's text size.
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.15,
             child: Column(
@@ -683,40 +682,38 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                           child: Center(
-                            child: MediaQuery.withNoTextScaling(
-                              child: BeerLabelCard(
-                                beer: _preview,
-                                edits: BeerCardEdits(
-                                  saving: _saving,
-                                  onTitle: () => _openTextSlip(0),
-                                  onAbv: () => _openTextSlip(1),
-                                  onIbu: () => _openTextSlip(2),
-                                  onBrewery: () => _openTextSlip(3),
-                                  onStyle: () => _openTextSlip(4),
-                                  onNotes: _openNotesSlip,
-                                  onFlavors: _openFlavorPicker,
-                                  onScore: _setScore,
-                                  onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
-                                  onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
-                                  onSave: _save,
-                                  onSideChanged: (back) => _update(() => _onBack = back),
-                                  photo: _ImagePickerTile(
-                                    image: image,
-                                    colors: BeerCardColors.of(context, _type),
-                                    onTap: _pickImage,
-                                    imageScale: _imageScale,
-                                    imageOffsetX: _imageOffsetX,
-                                    imageOffsetY: _imageOffsetY,
-                                    onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
-                                      _imageScale = scale;
-                                      _imageOffsetX = offsetX;
-                                      _imageOffsetY = offsetY;
-                                    }),
-                                    onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
-                                    onPreview: image == null
-                                        ? null
-                                        : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
-                                  ),
+                            child: BeerLabelCard(
+                              beer: _preview,
+                              edits: BeerCardEdits(
+                                saving: _saving,
+                                onTitle: () => _openTextSlip(0),
+                                onAbv: () => _openTextSlip(1),
+                                onIbu: () => _openTextSlip(2),
+                                onBrewery: () => _openTextSlip(3),
+                                onStyle: () => _openTextSlip(4),
+                                onNotes: _openNotesSlip,
+                                onFlavors: _openFlavorPicker,
+                                onScore: _setScore,
+                                onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
+                                onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
+                                onSave: _save,
+                                onSideChanged: (back) => _update(() => _onBack = back),
+                                photo: _ImagePickerTile(
+                                  image: image,
+                                  colors: BeerCardColors.of(context, _type),
+                                  onTap: _pickImage,
+                                  imageScale: _imageScale,
+                                  imageOffsetX: _imageOffsetX,
+                                  imageOffsetY: _imageOffsetY,
+                                  onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
+                                    _imageScale = scale;
+                                    _imageOffsetX = offsetX;
+                                    _imageOffsetY = offsetY;
+                                  }),
+                                  onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
+                                  onPreview: image == null
+                                      ? null
+                                      : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
                                 ),
                               ),
                             ),

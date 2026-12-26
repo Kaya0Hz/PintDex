@@ -398,6 +398,23 @@ void main() {
       expect(text.right - card.left, closeTo(395 - 12, 0.5));
     });
 
+    testWidgets('large phone text keeps the words inside their spots, front and back', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPintDexTheme(),
+          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer(full: true))))),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(BeerLabelCard));
+      await tester.pumpAndSettle();
+      expect(find.text('BEER SCORECARD'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the card draws no live blur behind flavor icons', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

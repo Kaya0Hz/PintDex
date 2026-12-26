@@ -368,8 +368,12 @@ class _AssetIcon extends StatelessWidget {
   }
 }
 
-/// With large text a label and its value no longer fit side by side.
-bool _hasLargeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(16) > 21;
+/// With large text, or slightly larger text on a small phone, a label and its
+/// value no longer fit side by side.
+bool _isCramped(BuildContext context) {
+  final textSize = MediaQuery.textScalerOf(context).scale(16);
+  return textSize > 21 || MediaQuery.sizeOf(context).width < textSize * 18.75;
+}
 
 class _StatRow extends StatelessWidget {
   const _StatRow({required this.icon, required this.label, required this.value, this.onTap});
@@ -383,7 +387,7 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stacked = _hasLargeText(context);
+    final stacked = _isCramped(context);
     final name = Text(label, style: boardText(size: 16));
     final result = Text(
       value,
@@ -742,7 +746,7 @@ class _BreweryRow extends StatelessWidget {
     final summary = Text('$beers ${beers == 1 ? 'beer' : 'beers'} · ${averageRating.toStringAsFixed(1)}/10', style: boardText(size: 15));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: _hasLargeText(context)
+      child: _isCramped(context)
           ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, summary])
           : Row(children: [Expanded(child: title), const SizedBox(width: 8), summary]),
     );

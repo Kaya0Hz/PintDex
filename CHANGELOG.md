@@ -18,7 +18,7 @@
 - Beer cards and the backup reminder have a plain painted black board in place of the leather grain
 
 ### Fixed
-- With large text on a small phone, the words on the card in Add/Edit beer no longer run over their spots
+- With large text, the words on a beer card no longer run over their spots, and on small phones the values on Stats are no longer squeezed out of their rows
 - The lines around a card's Drink and Edit buttons fade smoothly from one color to the other instead of going dark in the middle
 
 ## [1.0.0] — 2026-11-11
