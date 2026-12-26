@@ -74,6 +74,7 @@ flutter:
     - assets/flavor-picker/
     - assets/settings/
     - assets/stats/
+    - assets/favorites/
     - assets/flavor-profiles/apple.png
     - assets/flavor-profiles/banana.png
     - assets/flavor-profiles/berry.png

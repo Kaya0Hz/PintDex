@@ -6,6 +6,7 @@ import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/slogans.dart';
+import 'package:beer_tracker/widgets/trophy_wall.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,12 +215,12 @@ void main() {
     expect(box.center.dx, closeTo(800, 1));
   });
 
-  testWidgets('Favorites describes its sort correctly', (tester) async {
+  testWidgets('Favorites opens on the trophy wall', (tester) async {
     await pumpHome(tester, AppSettings());
     await tester.tap(bottomIcon('assets/purple-heart-icon-v1.png'));
     await tester.pumpAndSettle();
-    expect(find.text('Sorted the same way as your shelf.'), findsOneWidget);
-    expect(find.textContaining('shelf rating'), findsNothing);
+    expect(find.byType(TrophyWall), findsOneWidget);
+    expect(find.text('FAVORITES'), findsOneWidget);
   });
 
   testWidgets('a sort picked in Filters is remembered', (tester) async {

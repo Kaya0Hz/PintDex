@@ -143,6 +143,39 @@ void main() {
     await _capture(tester, build(repository, settings), name, prepare: prepare);
   }
 
+  testWidgets('favorites', skip: skip != null, (tester) async {
+    final wall = [
+      for (final (i, (title, type, overall, flavors)) in const [
+        ('Midnight Stout', BeerType.stout, 9, ['coffee', 'chocolate', 'oak']),
+        ('Sunset Hazy IPA', BeerType.ipa, 8, ['citrus', 'tropical', 'hop']),
+        ('Forest Sour', BeerType.sour, 8, ['cherry', 'tart']),
+        ('Harbor Lager', BeerType.lager, 7, ['bready', 'honey']),
+        ('Red Fox Ale', BeerType.ale, 7, ['caramel', 'biscuit', 'pine']),
+      ].indexed)
+        _beer(i, title, type, overall, flavors, favorite: true),
+    ];
+    Future<void> shoot(String name, List<BeerEntry> beers, Size size, {int columns = 2}) => run(
+          tester,
+          name,
+          size: size,
+          (_, s) => BeerHomePage(
+            key: ValueKey(name),
+            repository: BeerRepository(seedEntries: beers),
+            settings: s
+              ..lastSeenAppVersion = appVersion
+              ..homeShelfColumns = columns,
+          ),
+          prepare: (tester) async {
+            await tester.tap(find.byTooltip('Favorites'));
+            await tester.pumpAndSettle();
+          },
+        );
+    await shoot('favorites', wall, const Size(412, 1560));
+    await shoot('favorites-empty', const [], _phoneSize);
+    await shoot('favorites-one-column', wall, const Size(412, 1560), columns: 1);
+    await shoot('favorites-wide', wall, const Size(1400, 1300));
+  });
+
   testWidgets('home', skip: skip != null, (tester) async {
     await run(tester, 'home', (r, s) => BeerHomePage(repository: r, settings: s..lastSeenAppVersion = appVersion));
   });

@@ -15,6 +15,8 @@ import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/utils/licenses.dart';
 import 'package:beer_tracker/utils/slogans.dart';
 import 'package:flutter/foundation.dart';
+import 'package:beer_tracker/services/shelf_stats.dart';
+import 'package:beer_tracker/widgets/trophy_wall.dart';
 import 'package:flutter/material.dart';
 
 // Phones pick a shelf card up to read it; the desktop flips it in place.
@@ -135,7 +137,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
         final favorites = widget.repository.entries.where((beer) => beer.favorite).length;
         final drinks = beers.fold<int>(0, (sum, beer) => sum + beer.timesDrunk);
 
-        final favoriteBeers = _sortedBeers(widget.repository.entries.where((beer) => beer.favorite).toList());
+        final favoriteBeers = ShelfStats(widget.repository.entries.where((beer) => beer.favorite).toList(), now: DateTime.now()).ranked;
 
         // On a wide window the bottom menu is a dock floating over the cards;
         // on a phone it is a full-width bar with the shelf above it.
@@ -212,15 +214,10 @@ class _BeerHomePageState extends State<BeerHomePage> {
           drinks: drinks,
         );
       case _HomeDestination.favorites:
-        return _buildCollectionPage(
-          context,
-          title: 'Favorites',
-          subtitle: favoriteBeers.isEmpty ? 'Mark beers with the favorite heart to keep them here.' : 'Sorted the same way as your shelf.',
+        return TrophyWall(
           beers: favoriteBeers,
-          emptyState: _SimpleEmptyState(
-            title: 'No favorites yet',
-            subtitle: '$tapWordCapitalized the favorite heart on a label to pin it here.',
-          ),
+          columns: widget.settings.homeShelfColumns,
+          cardBuilder: (beer) => _buildCard(beer, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth),
         );
       case _HomeDestination.search:
         return _buildSearchPage(context);
@@ -267,36 +264,6 @@ class _BeerHomePageState extends State<BeerHomePage> {
                 ),
               ),
             )
-        else
-          _buildShelfList(beers, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth),
-      ],
-    );
-  }
-
-  Widget _buildCollectionPage(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required List<BeerEntry> beers,
-    required Widget emptyState,
-  }) {
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Text(subtitle, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ],
-            ),
-          ),
-        ),
-        if (beers.isEmpty)
-          SliverFillRemaining(hasScrollBody: false, child: Padding(padding: const EdgeInsets.all(20), child: emptyState))
         else
           _buildShelfList(beers, dense: MediaQuery.sizeOf(context).width < wideLayoutWidth),
       ],
@@ -382,6 +349,18 @@ class _BeerHomePageState extends State<BeerHomePage> {
     );
   }
 
+  Widget _buildCard(BeerEntry beer, {required bool dense}) {
+    return BeerCard(
+      key: ValueKey(beer.id),
+      beer: beer,
+      dense: dense,
+      onDrink: () => _drinkBeer(beer),
+      onEdit: () => _openEditor(existing: beer),
+      onToggleFavorite: () => widget.repository.toggleFavorite(beer.id),
+      onPickUp: _picksUpCards ? () => _pickUpCard(beer) : null,
+    );
+  }
+
   Widget _buildShelfList(List<BeerEntry> beers, {required bool dense}) {
     return SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -399,21 +378,12 @@ class _BeerHomePageState extends State<BeerHomePage> {
         final compact = crossAxisCount == 2 && constraints.crossAxisExtent < 600;
         final side = compact ? 0.0 : 20.0;
         final gap = compact ? 8.0 : 18.0;
-        final pickUp = _picksUpCards;
         return SliverPadding(
           // The bottom inset clears the dock on wide windows (0 on phones).
           padding: EdgeInsets.fromLTRB(side, 0, side, 28 + MediaQuery.paddingOf(context).bottom),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate(
-              (context, index) => BeerCard(
-                key: ValueKey(beers[index].id),
-                beer: beers[index],
-                dense: dense || crossAxisCount == 1,
-                onDrink: () => _drinkBeer(beers[index]),
-                onEdit: () => _openEditor(existing: beers[index]),
-                onToggleFavorite: () => widget.repository.toggleFavorite(beers[index].id),
-                onPickUp: pickUp ? () => _pickUpCard(beers[index]) : null,
-              ),
+              (context, index) => _buildCard(beers[index], dense: dense || crossAxisCount == 1),
               childCount: beers.length,
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
