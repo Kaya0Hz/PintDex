@@ -17,9 +17,9 @@ class TrophyWall extends StatelessWidget {
   /// Cards side by side on a phone, 1 or 2, from Settings.
   final int columns;
 
-  /// Builds a card that brings its own shadow, so the shadow flips and lifts
-  /// with it.
-  final Widget Function(BeerEntry beer) cardBuilder;
+  /// Builds a card that brings its own shadow and reports its flip to `turn`,
+  /// see BeerLabelCard.turn.
+  final Widget Function(BeerEntry beer, ValueNotifier<double> turn) cardBuilder;
 
   /// A card's width for a height of 1.
   static const double _cardAspect = 420 / 700;
@@ -68,7 +68,10 @@ class TrophyWall extends StatelessWidget {
             return SliverMainAxisGroup(
               slivers: [
                 SliverToBoxAdapter(
-                  child: _TopSpot(room: room, width: topWidth, cardAspect: _cardAspect, card: cardBuilder(beers.first)),
+                  child: _Hanging(
+                    key: ValueKey('hanging-${beers.first.id}'),
+                    builder: (turn) => _TopSpot(room: room, width: topWidth, cardAspect: _cardAspect, turn: turn, card: cardBuilder(beers.first, turn)),
+                  ),
                 ),
                 SliverPadding(
                   // The bottom inset clears the dock on wide windows (0 on phones).
@@ -81,7 +84,10 @@ class TrophyWall extends StatelessWidget {
                       mainAxisExtent: _HungCard.stringHeight + width / _cardAspect,
                     ),
                     delegate: SliverChildBuilderDelegate(
-                      (context, index) => _HungCard(rank: index + 2, child: cardBuilder(beers[index + 1])),
+                      (context, index) => _Hanging(
+                        key: ValueKey('hanging-${beers[index + 1].id}'),
+                        builder: (turn) => _HungCard(rank: index + 2, width: width, height: width / _cardAspect, turn: turn, child: cardBuilder(beers[index + 1], turn)),
+                      ),
                       childCount: beers.length - 1,
                     ),
                   ),
@@ -98,11 +104,14 @@ class TrophyWall extends StatelessWidget {
 /// The crown and laurel sprayed on the wall, with the best beer in front of
 /// them, or a hint while there is none.
 class _TopSpot extends StatelessWidget {
-  const _TopSpot({required this.room, required this.width, this.card, this.cardAspect = 1});
+  const _TopSpot({required this.room, required this.width, this.card, this.turn, this.cardAspect = 1});
 
   final double room;
   final double width;
   final Widget? card;
+
+  /// The [card]'s flip; set together with it.
+  final ValueNotifier<double>? turn;
   final double cardAspect;
 
   @override
@@ -117,19 +126,36 @@ class _TopSpot extends StatelessWidget {
     // Closed into a wreath when empty; otherwise as far out as there is room.
     final laurelLeft = empty ? room / 2 - laurelWidth + 1 : math.max(4.0, left - 78 * k);
     final cardTop = 106 * k;
-    Widget chain(double center) => Positioned(
-          left: center - 13 * k,
-          top: 0,
+    final cardCenter = Offset(room / 2, cardTop + width / cardAspect / 2);
+    // From its wall pin down to the pin in the card's corner. While the card
+    // flips, the corner moves: the wall pin follows sideways, and the chain
+    // shows more or fewer links.
+    List<Widget> chain(double turn, double side) {
+      final corner = cardCenter + MatrixUtils.transformPoint(_flipOf(turn, width), Offset(side * (width / 2 - 15 * k), 113 * k - cardCenter.dy));
+      final top = 13 * k;
+      return [
+        Positioned(
+          left: corner.dx - 13 * k,
+          top: top,
           width: 26 * k,
-          height: 124 * k,
-          child: Stack(
-            children: [
-              Positioned(top: 12 * k, left: 0, width: 26 * k, height: 100 * k, child: const _Art('chain')),
-              Positioned(top: 0, left: 0, width: 26 * k, height: 26 * k, child: const _Pin()),
-              Positioned(top: 104 * k, left: 4 * k, width: 18 * k, height: 18 * k, child: const _Pin()),
-            ],
+          height: math.max(0, corner.dy - top),
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage('assets/favorites/chain.webp'),
+                fit: BoxFit.fitWidth,
+                alignment: Alignment.bottomCenter,
+                repeat: ImageRepeat.repeatY,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
           ),
-        );
+        ),
+        Positioned(left: corner.dx - 13 * k, top: 0, width: 26 * k, height: 26 * k, child: const _Pin()),
+        Positioned(left: corner.dx - 9 * k, top: corner.dy - 9 * k, width: 18 * k, height: 18 * k, child: const _Pin()),
+      ];
+    }
+
     return SizedBox(
       height: empty ? 480 * k : cardTop + width / cardAspect + 22,
       child: Stack(
@@ -146,7 +172,14 @@ class _TopSpot extends StatelessWidget {
           if (card != null) ...[
             Positioned(left: left, top: cardTop, width: width, height: width / cardAspect, child: card!),
             // Only art: taps go to the card under it.
-            Positioned.fill(child: IgnorePointer(child: Stack(children: [chain(left + 15 * k), chain(left + width - 15 * k)]))),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ValueListenableBuilder(
+                  valueListenable: turn!,
+                  builder: (context, turn, _) => Stack(clipBehavior: Clip.none, children: [...chain(turn, -1), ...chain(turn, 1)]),
+                ),
+              ),
+            ),
           ] else
             Positioned(
               left: room / 2 - 78 * k,
@@ -177,9 +210,14 @@ class _TopSpot extends StatelessWidget {
 
 /// A card on a string over a pin, a little crooked, with its rank.
 class _HungCard extends StatelessWidget {
-  const _HungCard({required this.rank, required this.child});
+  const _HungCard({required this.rank, required this.width, required this.height, required this.turn, required this.child});
 
   final int rank;
+
+  /// The card's size.
+  final double width;
+  final double height;
+  final ValueNotifier<double> turn;
   final Widget child;
 
   static const double stringHeight = 48;
@@ -196,7 +234,18 @@ class _HungCard extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               // Reaches behind the card, so no tilt opens a gap.
-              const Positioned(left: 0, right: 0, top: 0, bottom: -5, child: CustomPaint(painter: _StringPainter())),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: -5,
+                child: _TurnsWithCard(
+                  turn: turn,
+                  cardWidth: width,
+                  cardCenter: Offset(width / 2, stringHeight + height / 2),
+                  child: const CustomPaint(painter: _StringPainter(), child: SizedBox.expand()),
+                ),
+              ),
               const Align(alignment: Alignment.topCenter, child: Padding(padding: EdgeInsets.only(top: 2), child: SizedBox(width: 23, height: 23, child: _Pin()))),
               Positioned(
                 left: 8,
@@ -225,6 +274,55 @@ class _HungCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Keeps one card's flip for the card and for what it hangs on.
+class _Hanging extends StatefulWidget {
+  const _Hanging({super.key, required this.builder});
+
+  final Widget Function(ValueNotifier<double> turn) builder;
+
+  @override
+  State<_Hanging> createState() => _HangingState();
+}
+
+class _HangingState extends State<_Hanging> {
+  final ValueNotifier<double> _turn = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_turn);
+}
+
+/// The turn of a flipping card [cardWidth] wide, [value] from 0 (front) to 1
+/// (back), around its middle. The same as the card's own flip, which is drawn
+/// 420 wide and scaled down.
+Matrix4 _flipOf(double value, double cardWidth) => Matrix4.identity()
+  ..setEntry(3, 2, value > 0 ? 0.0012 * 420 / cardWidth : 0)
+  ..rotateY((value > 0.5 ? value + 1 : value) * math.pi);
+
+/// Turns [child] along with the card.
+class _TurnsWithCard extends StatelessWidget {
+  const _TurnsWithCard({required this.turn, required this.cardWidth, required this.cardCenter, required this.child});
+
+  final ValueNotifier<double> turn;
+  final double cardWidth;
+
+  /// Measured from the top left of [child].
+  final Offset cardCenter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: turn,
+        child: child,
+        builder: (context, value, child) => Transform(origin: cardCenter, transform: _flipOf(value, cardWidth), child: child),
+      );
 }
 
 class _StringPainter extends CustomPainter {

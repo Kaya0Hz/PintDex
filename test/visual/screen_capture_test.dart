@@ -177,31 +177,41 @@ void main() {
     await shoot('favorites-wide', wall, const Size(1400, 1300));
   });
 
-  // Frozen halfway through a flip: the wall must show beside the card.
-  testWidgets('favorites-flip', skip: skip != null, variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
-    await run(
-      tester,
-      'favorites-flip',
-      (_, s) => BeerHomePage(
-        repository: BeerRepository(seedEntries: [
-          _beer(0, 'Midnight Stout', BeerType.stout, 9, ['coffee', 'chocolate'], favorite: true),
-          _beer(1, 'Forest Sour', BeerType.sour, 8, ['cherry', 'tart'], favorite: true),
-          _beer(2, 'Harbor Lager', BeerType.lager, 7, ['honey'], favorite: true),
-        ]),
-        settings: s..lastSeenAppVersion = appVersion,
-      ),
-      prepare: (tester) async {
-        await tester.tap(find.byTooltip('Favorites'));
-        await tester.pumpAndSettle();
-        // Slow enough that the capture's own waits stop about a third in.
-        timeDilation = 3.64;
-        await tester.tapAt(tester.getCenter(find.text('MIDNIGHT STOUT')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 150));
-      },
-    );
-    timeDilation = 1;
-  });
+  // Frozen partway through a flip: the wall must show beside the card, and
+  // the chains and string turn along.
+  for (final (name, title, at) in [
+    ('favorites-flip-early', 'MIDNIGHT STOUT', 0.2),
+    ('favorites-flip', 'MIDNIGHT STOUT', 0.36),
+    ('favorites-flip-late', 'MIDNIGHT STOUT', 0.7),
+    ('favorites-flip-string', 'FOREST SOUR', 0.36),
+  ]) {
+    testWidgets(name, skip: skip != null, variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
+      await run(
+        tester,
+        name,
+        size: const Size(412, 1100),
+        (_, s) => BeerHomePage(
+          repository: BeerRepository(seedEntries: [
+            _beer(0, 'Midnight Stout', BeerType.stout, 9, ['coffee', 'chocolate'], favorite: true),
+            _beer(1, 'Forest Sour', BeerType.sour, 8, ['cherry', 'tart'], favorite: true),
+            _beer(2, 'Harbor Lager', BeerType.lager, 7, ['honey'], favorite: true),
+          ]),
+          settings: s..lastSeenAppVersion = appVersion,
+        ),
+        prepare: (tester) async {
+          await tester.tap(find.byTooltip('Favorites'));
+          await tester.pumpAndSettle();
+          // Slow enough that the capture's own waits (550 ms) end [at] this
+          // far into the 420 ms flip.
+          timeDilation = 550 / (at * 420);
+          await tester.tapAt(tester.getCenter(find.text(title)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 150));
+        },
+      );
+      timeDilation = 1;
+    });
+  }
 
   testWidgets('home', skip: skip != null, (tester) async {
     await run(tester, 'home', (r, s) => BeerHomePage(repository: r, settings: s..lastSeenAppVersion = appVersion));

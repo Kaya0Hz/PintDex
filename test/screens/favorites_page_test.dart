@@ -89,6 +89,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('chains and string follow a flipping card and settle back', variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
+    await _open(tester, _five);
+    final pins = find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.endsWith('/pin.webp'));
+    List<Rect> spots() => [for (final e in pins.evaluate()) tester.getRect(find.byElementPredicate((x) => x == e))];
+    final before = spots();
+    await tester.tapAt(tester.getCenter(_card(1)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final during = spots();
+    expect(during[0].left, greaterThan(before[0].left + 20));
+    expect(during[0].top, before[0].top, reason: 'the wall pin keeps its height');
+    expect(during.last, before.last, reason: 'other cards stay put');
+    await tester.pumpAndSettle();
+    final after = spots();
+    for (var i = 0; i < before.length; i++) {
+      expect((after[i].topLeft - before[i].topLeft).distance, lessThan(0.5));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('losing the top beer moves the next one up', (tester) async {
     // Un-favoriting saves, so give the app a folder.
     final folder = Directory.systemTemp.createTempSync('favorites_page_test');

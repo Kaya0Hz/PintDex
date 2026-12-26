@@ -147,7 +147,7 @@ class BeerLabelCard extends StatefulWidget {
     this.onEdit,
     this.onDrink,
     this.compact = false,
-    this.hung = false,
+    this.turn,
     this.edits,
   });
 
@@ -163,8 +163,9 @@ class BeerLabelCard extends StatefulWidget {
   final Future<void> Function()? onDrink;
   final bool compact;
 
-  /// Hangs off the wall: drops a shadow, which turns with the card.
-  final bool hung;
+  /// Set for a card hanging on a wall. It drops a shadow and reports how far
+  /// it has turned, 0 (front) to 1 (back), so what holds it can turn along.
+  final ValueNotifier<double>? turn;
 
   @override
   State<BeerLabelCard> createState() => _BeerLabelCardState();
@@ -184,7 +185,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
     _flipController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
-    );
+    )..addListener(() => widget.turn?.value = _flipController.value);
     _drinkFxController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
@@ -309,7 +310,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
 
   Widget _buildFaceShell(BuildContext context, _ScaleXFn x, _ScaleYFn y, {required bool frontFace, required Widget child, List<Widget>? overlay}) {
     final face = _buildFace(context, x, y, frontFace: frontFace, overlay: overlay, child: child);
-    if (!widget.hung) {
+    if (widget.turn == null) {
       return face;
     }
     return DecoratedBox(
