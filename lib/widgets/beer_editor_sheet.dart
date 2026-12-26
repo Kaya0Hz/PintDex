@@ -644,69 +644,80 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       child: Theme(
         data: _editorTheme(Theme.of(context)),
         child: _GrungeSheetFrame(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(isNew ? 'New beer' : 'Edit beer', maxLines: 1, style: const TextStyle(fontFamily: _typewriter, fontSize: 24, color: _paper))),
-                    if (!isNew)
-                      TextButton(
-                        onPressed: _saving ? null : _confirmDelete,
-                        style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
-                        child: const Text('Delete beer'),
+          // The card is a picture with set places for its words, so its text
+          // keeps one size, and the rows around it grow only a little. The
+          // slips you type on follow the phone's text size.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        // Shrinks beside the buttons on small phones and with large text.
+                        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PageTitle(isNew ? 'New beer' : 'Edit beer')),
                       ),
-                    TextButton(
-                      onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                      style: TextButton.styleFrom(foregroundColor: _paper),
-                      child: const Text('Cancel'),
-                    ),
-                  ],
+                      if (!isNew)
+                        TextButton(
+                          onPressed: _saving ? null : _confirmDelete,
+                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
+                          child: const Text('Delete beer'),
+                        ),
+                      TextButton(
+                        onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                        style: TextButton.styleFrom(foregroundColor: _paper),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => SingleChildScrollView(
-                    // Short windows scroll instead of shrinking the card too far to use.
-                    child: SizedBox(
-                      height: math.max(constraints.maxHeight, 480),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                        child: Center(
-                          child: BeerLabelCard(
-                            beer: _preview,
-                            edits: BeerCardEdits(
-                              saving: _saving,
-                              onTitle: () => _openTextSlip(0),
-                              onAbv: () => _openTextSlip(1),
-                              onIbu: () => _openTextSlip(2),
-                              onBrewery: () => _openTextSlip(3),
-                              onStyle: () => _openTextSlip(4),
-                              onNotes: _openNotesSlip,
-                              onFlavors: _openFlavorPicker,
-                              onScore: _setScore,
-                              onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
-                              onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
-                              onSave: _save,
-                              onSideChanged: (back) => _update(() => _onBack = back),
-                              photo: _ImagePickerTile(
-                                image: image,
-                                colors: BeerCardColors.of(context, _type),
-                                onTap: _pickImage,
-                                imageScale: _imageScale,
-                                imageOffsetX: _imageOffsetX,
-                                imageOffsetY: _imageOffsetY,
-                                onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
-                                  _imageScale = scale;
-                                  _imageOffsetX = offsetX;
-                                  _imageOffsetY = offsetY;
-                                }),
-                                onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
-                                onPreview: image == null
-                                    ? null
-                                    : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      // Short windows scroll instead of shrinking the card too far to use.
+                      child: SizedBox(
+                        height: math.max(constraints.maxHeight, 480),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                          child: Center(
+                            child: MediaQuery.withNoTextScaling(
+                              child: BeerLabelCard(
+                                beer: _preview,
+                                edits: BeerCardEdits(
+                                  saving: _saving,
+                                  onTitle: () => _openTextSlip(0),
+                                  onAbv: () => _openTextSlip(1),
+                                  onIbu: () => _openTextSlip(2),
+                                  onBrewery: () => _openTextSlip(3),
+                                  onStyle: () => _openTextSlip(4),
+                                  onNotes: _openNotesSlip,
+                                  onFlavors: _openFlavorPicker,
+                                  onScore: _setScore,
+                                  onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
+                                  onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
+                                  onSave: _save,
+                                  onSideChanged: (back) => _update(() => _onBack = back),
+                                  photo: _ImagePickerTile(
+                                    image: image,
+                                    colors: BeerCardColors.of(context, _type),
+                                    onTap: _pickImage,
+                                    imageScale: _imageScale,
+                                    imageOffsetX: _imageOffsetX,
+                                    imageOffsetY: _imageOffsetY,
+                                    onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
+                                      _imageScale = scale;
+                                      _imageOffsetX = offsetX;
+                                      _imageOffsetY = offsetY;
+                                    }),
+                                    onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
+                                    onPreview: image == null
+                                        ? null
+                                        : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -715,26 +726,29 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                     ),
                   ),
                 ),
-              ),
-              SizedBox(
-                height: 48,
-                child: Center(
-                  child: _onBack
-                      ? TextButton(
-                          onPressed: _openGuide,
-                          style: TextButton.styleFrom(foregroundColor: _paper),
-                          child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
-                        )
-                      : Text(
-                          image == null
-                              ? '$tap anything on the card to fill it in'
-                              : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
-                          maxLines: 1,
-                          style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
-                        ),
+                Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  // Shrinks to one line on narrow phones.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _onBack
+                        ? TextButton(
+                            onPressed: _openGuide,
+                            style: TextButton.styleFrom(foregroundColor: _paper),
+                            child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
+                          )
+                        : Text(
+                            image == null
+                                ? '$tap anything on the card to fill it in'
+                                : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
+                            maxLines: 1,
+                            style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
+                          ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -981,7 +995,8 @@ ThemeData _editorTheme(ThemeData base) {
   );
 }
 
-/// Cement wall behind the sheet with a neon top edge, like the home shelf.
+/// The workbench: dark planks with hops sprayed on them behind the card's
+/// corners, and a neon top edge.
 class _GrungeSheetFrame extends StatelessWidget {
   const _GrungeSheetFrame({required this.child});
 
@@ -998,15 +1013,43 @@ class _GrungeSheetFrame extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: GrungeBackground(
-          dim: 0.35,
-          // Transparent Material so ink, ListTiles and ExpansionTiles paint
-          // above the cement instead of behind it.
-          child: Material(type: MaterialType.transparency, child: child),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Color(0xFF1C1B1A),
+            image: DecorationImage(image: AssetImage('assets/editor/bench.webp'), fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+          ),
+          child: Stack(
+            children: [
+              const Positioned(right: -22, top: 112, child: _SprayedHops('purple', angle: 0.2)),
+              const Positioned(left: -30, bottom: 46, child: _SprayedHops('green', angle: -0.2)),
+              // Transparent Material so ink, ListTiles and ExpansionTiles paint
+              // above the planks instead of behind them.
+              Positioned.fill(child: Material(type: MaterialType.transparency, child: child)),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _SprayedHops extends StatelessWidget {
+  const _SprayedHops(this.color, {required this.angle});
+
+  final String color;
+  final double angle;
+
+  @override
+  Widget build(BuildContext context) => Transform.rotate(
+        angle: angle,
+        child: Image.asset(
+          'assets/editor/hops-$color.webp',
+          width: 150,
+          opacity: const AlwaysStoppedAnimation(0.6),
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
+        ),
+      );
 }
 
 /// The beer types as painted strips in the colours their cards take.

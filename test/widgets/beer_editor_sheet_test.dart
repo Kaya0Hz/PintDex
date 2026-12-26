@@ -158,11 +158,27 @@ void main() {
   setUp(() => WidgetController.hitTestWarningShouldBeFatal = true);
   tearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
 
+  testWidgets('large text on a small phone stays inside the card, front and back', (tester) async {
+    await _openSheet(tester);
+    tester.view.physicalSize = const Size(320, 640) * tester.view.devicePixelRatio;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final hint = tester.getRect(find.textContaining('anything on the card'));
+    expect(hint.left, greaterThanOrEqualTo(0));
+    expect(hint.right, lessThanOrEqualTo(320));
+    await _fill(tester, 'style', 'Hazy IPA');
+    expect(tester.takeException(), isNull);
+    await _flip(tester);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a new beer starts as a blank card with spots to fill in', (tester) async {
     await _openSheet(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('New beer'), findsOneWidget);
+    expect(find.text('NEW BEER'), findsOneWidget);
     expect(find.byType(BeerLabelCard), findsOneWidget);
     expect(find.text('NAME YOUR BEER'), findsOneWidget);
     for (final spot in ['title', 'abv', 'ibu', 'brewery', 'style', 'flavors']) {
@@ -300,7 +316,7 @@ void main() {
     await _openSheet(tester, initial: _existing);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Edit beer'), findsOneWidget);
+    expect(find.text('EDIT BEER'), findsOneWidget);
     expect(find.text('SUNSET HAZY IPA'), findsOneWidget);
     expect(find.text('Hopline Brewing'), findsOneWidget);
     expect(find.text('Citrus'), findsOneWidget);

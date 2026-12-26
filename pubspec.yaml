@@ -133,7 +133,7 @@ flutter:
     - assets/flavor-profiles/watermelon.png
     - assets/flavor-profiles/wheat.png
     - assets/flavor-profiles/glow/
-    - assets/editor/slip-paper.png
+    - assets/editor/
     - assets/ui/banner-green.png
     - assets/ui/banner-purple.png
     - assets/ui/divider.png

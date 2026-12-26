@@ -236,6 +236,27 @@ void main() {
     );
   });
 
+  testWidgets('editor-small', skip: skip != null, (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await run(
+      tester,
+      'editor-small',
+      size: const Size(320, 640),
+      (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('editor-wide', skip: skip != null, (tester) async {
+    await run(
+      tester,
+      'editor-wide',
+      size: const Size(1400, 900),
+      (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s)),
+    );
+  });
+
   testWidgets('editor-existing', skip: skip != null, (tester) async {
     await run(
       tester,
