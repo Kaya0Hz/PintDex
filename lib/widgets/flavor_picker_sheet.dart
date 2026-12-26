@@ -181,8 +181,8 @@ class _Paddle extends StatelessWidget {
 
   // Measured on paddle.png.
   static const _artSize = Size(833, 240);
-  static const _holes = [Offset(232, 100), Offset(447, 100), Offset(676, 100)];
-  static const _holeRadius = 76.0;
+  /// The inside of each bowl, within its pale rim.
+  static const _bowls = [Rect.fromLTRB(165, 45, 302, 161), Rect.fromLTRB(369, 28, 528, 163), Rect.fromLTRB(592, 28, 752, 166)];
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +196,7 @@ class _Paddle extends StatelessWidget {
               const Positioned.fill(child: Image(image: AssetImage('assets/flavor-picker/paddle.png'), fit: BoxFit.fill)),
               for (final (index, flavor) in picks.indexed)
                 Positioned.fromRect(
-                  rect: Rect.fromCircle(center: _holes[index], radius: _holeRadius),
+                  rect: _bowls[index],
                   child: Semantics(
                     button: true,
                     label: 'Remove ${flavorProfileLabel(flavor)}',
@@ -204,7 +204,21 @@ class _Paddle extends StatelessWidget {
                       key: ValueKey('paddle-$flavor'),
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onRemove(flavor),
-                      child: _FlavorIcon(flavor),
+                      child: DecoratedBox(
+                        // The shade the pick throws on the bottom of the bowl.
+                        decoration: const BoxDecoration(
+                          gradient: RadialGradient(
+                            center: Alignment(0, 0.2),
+                            radius: 0.56,
+                            colors: [Color(0xD9000000), Color(0x99000000), Color(0x00000000)],
+                            stops: [0, 0.65, 1],
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 11, 16, 9),
+                          child: _FlavorIcon(flavor),
+                        ),
+                      ),
                     ),
                   ),
                 ),

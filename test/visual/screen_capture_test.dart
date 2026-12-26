@@ -212,6 +212,8 @@ void main() {
     ('picker', ['edit-flavors']),
     ('picker-spice', ['edit-flavors', 'flavor-hop', 'tab-Spice']),
     ('picker-sweet', ['edit-flavors', 'tab-Sweet']),
+    ('picker-mix', ['edit-flavors', 'flavor-citrus', 'flavor-tropical', 'flavor-hop', 'flavor-watermelon', 'flavor-creamy', 'flavor-marshmallow', 'tab-Fruit']),
+    ('picker-mix2', ['edit-flavors', 'flavor-citrus', 'flavor-tropical', 'flavor-hop', 'flavor-banana', 'flavor-pear', 'flavor-pepper', 'tab-Fruit']),
     ('editor-name', ['edit-title']),
     ('editor-abv', ['edit-abv']),
     ('editor-brewery', ['edit-brewery']),
