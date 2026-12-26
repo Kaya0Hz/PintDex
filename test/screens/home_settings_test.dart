@@ -6,6 +6,7 @@ import 'package:beer_tracker/services/android_file_saver.dart';
 import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/utils/slogans.dart';
+import 'package:beer_tracker/widgets/picked_up_card.dart';
 import 'package:beer_tracker/widgets/trophy_wall.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -237,6 +238,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TrophyWall), findsOneWidget);
     expect(find.text('FAVORITES'), findsOneWidget);
+  });
+
+  testWidgets('the same beer can be picked up on the next page while it still flies back', variant: TargetPlatformVariant.only(TargetPlatform.android), (tester) async {
+    await pumpHome(tester, AppSettings());
+    final bock = find.byWidgetPredicate((widget) => widget is BeerCard && widget.beer.id == 'b');
+    await tester.tapAt(tester.getTopLeft(bock) + const Offset(90, 150));
+    await tester.pumpAndSettle();
+    expect(find.byType(PickedUpCardPage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(bottomIcon('assets/purple-heart-icon-v1.png'));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(tester.getTopLeft(bock) + const Offset(90, 150));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PickedUpCardPage), findsOneWidget);
   });
 
   testWidgets('a sort picked in Filters is remembered', (tester) async {

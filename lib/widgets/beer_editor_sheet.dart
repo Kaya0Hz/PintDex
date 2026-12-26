@@ -835,6 +835,15 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     });
   }
 
+  Future<TimeOfDay?> _askTime(String helpText, DateTime initial) => showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(initial),
+        helpText: helpText,
+        cancelText: 'Skip',
+        // Flutter's typed-time view runs out of room with larger text.
+        builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
+      );
+
   /// Picks the day, then the time (Skip keeps just the day). A time still to
   /// come today is refused.
   Future<void> _addPastDrink() async {
@@ -849,12 +858,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     if (day == null || !mounted) {
       return;
     }
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now),
-      helpText: 'Drink time (optional)',
-      cancelText: 'Skip',
-    );
+    final time = await _askTime('Drink time (optional)', now);
     if (!mounted) {
       return;
     }
@@ -899,12 +903,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       return;
     }
     final now = editorClock();
-    final time = await showTimePicker(
-      context: context,
-      initialTime: hasTimeOfDay(current) ? TimeOfDay.fromDateTime(current) : TimeOfDay.fromDateTime(now),
-      helpText: 'Purchase time (optional)',
-      cancelText: 'Skip',
-    );
+    final time = await _askTime('Purchase time (optional)', hasTimeOfDay(current) ? current : now);
     if (time == null || !mounted) {
       return;
     }

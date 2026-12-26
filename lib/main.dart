@@ -354,6 +354,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
       key: ValueKey(beer.id),
       beer: beer,
       dense: dense,
+      heroTag: _heroTagFor(beer),
       turn: turn,
       onDrink: () => _drinkBeer(beer),
       onEdit: () => _openEditor(existing: beer),
@@ -601,13 +602,17 @@ class _BeerHomePageState extends State<BeerHomePage> {
     await widget.repository.recordDrink(beer.id);
   }
 
+  /// Differs per page: a card still flying back to one page must not be mixed
+  /// up with the same beer picked up on the next.
+  Object _heroTagFor(BeerEntry beer) => '${_destination.name}-${beer.id}';
+
   Future<void> _pickUpCard(BeerEntry beer) {
     lightHaptic(context);
     return showPickedUpCard(
       context,
       repository: widget.repository,
       beerId: beer.id,
-      heroTag: BeerCard.heroTagFor(beer.id),
+      heroTag: _heroTagFor(beer),
       onDrink: () => widget.repository.recordDrink(beer.id),
       onEdit: () {
         final latest = widget.repository.entries.where((item) => item.id == beer.id).firstOrNull;
@@ -639,14 +644,13 @@ class _BeerHomePageState extends State<BeerHomePage> {
 }
 
 class BeerCard extends StatefulWidget {
-  const BeerCard({super.key, required this.beer, required this.dense, this.turn, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
-
-  /// Only one shelf (home, favorites or search) is built at a time, so the
-  /// beer id alone keeps the tag unique.
-  static Object heroTagFor(String beerId) => 'beer-card-$beerId';
+  const BeerCard({super.key, required this.beer, required this.dense, required this.heroTag, this.turn, required this.onDrink, required this.onEdit, this.onToggleFavorite, this.onPickUp});
 
   final BeerEntry beer;
   final bool dense;
+
+  /// Links the card to its picked-up copy.
+  final Object heroTag;
 
   /// Set on the Favorites wall, see [BeerLabelCard.turn].
   final ValueNotifier<double>? turn;
@@ -675,7 +679,7 @@ class _BeerCardState extends State<BeerCard> with SingleTickerProviderStateMixin
     if (widget.onPickUp == null) {
       return card;
     }
-    return Hero(tag: BeerCard.heroTagFor(widget.beer.id), child: card);
+    return Hero(tag: widget.heroTag, child: card);
   }
 }
 

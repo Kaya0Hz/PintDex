@@ -427,6 +427,21 @@ void main() {
       expect((await save(tester, repository)).purchaseDate, DateTime(2026, 10, 15, 18, 30));
     });
 
+    testWidgets('typing a time fits its window with large text', (tester) async {
+      await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
+      await _openPurchase(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await pickThe15th(tester);
+
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Minute'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('changing the day and skipping the time keeps the old time', (tester) async {
       final repository = await _openSheet(tester, initial: _existing.copyWith(purchaseDate: DateTime(2026, 10, 1, 18, 30)));
       await _openPurchase(tester);
