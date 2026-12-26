@@ -962,96 +962,100 @@ class _HeaderStatFrame extends StatelessWidget {
     final numberSize = (height * 0.27).clamp(12.0, 40.0);
     final backgroundWidth = width * 0.9;
     final backgroundHeight = (height - 20).clamp(0.0, double.infinity);
-    return SizedBox(
-      width: width,
-      height: height,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: SizedBox(
-                width: backgroundWidth,
-                height: backgroundHeight,
-                child: Image.asset(backgroundAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 200),
-              ),
-            ),
-            if (highlighted)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0x33F4D38C),
-                  borderRadius: BorderRadius.circular(10),
+    // Painted signs with a set size, so their words do not grow with the text
+    // size: that would squeeze out the number.
+    return MediaQuery.withNoTextScaling(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: SizedBox(
+                  width: backgroundWidth,
+                  height: backgroundHeight,
+                  child: Image.asset(backgroundAsset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, cacheWidth: 200),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 26, 12, 18),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: iconSize,
-                    child: Transform.scale(
-                      scale: iconScale,
-                      child: Image.asset(iconAsset, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 150),
-                    ),
+              if (highlighted)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0x33F4D38C),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(height: 3),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: labelColor,
-                      fontWeight: FontWeight.w900,
-                      fontFamily: 'Special Elite',
-                      fontSize: titleSize,
-                      letterSpacing: 0.3,
-                      shadows: const [
-                        Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
-                      ],
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 26, 12, 18),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: iconSize,
+                      child: Transform.scale(
+                        scale: iconScale,
+                        child: Image.asset(iconAsset, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 150),
+                      ),
                     ),
+                    const SizedBox(height: 3),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: labelColor,
+                        fontWeight: FontWeight.w900,
+                        fontFamily: 'Special Elite',
+                        fontSize: titleSize,
+                        letterSpacing: 0.3,
+                        shadows: const [
+                          Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+                        ],
+                      ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Align(
-                    alignment: Alignment.center,
-                    child: FractionallySizedBox(
-                      widthFactor: 0.92,
-                      child: LightningRule(lineAsset, height: lineHeight),
+                    const SizedBox(height: 3),
+                    Align(
+                      alignment: Alignment.center,
+                      child: FractionallySizedBox(
+                        widthFactor: 0.92,
+                        child: LightningRule(lineAsset, height: lineHeight),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.center,
-                        child: Text(
-                          value,
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: const Color(0xFFFFF2D7),
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'Special Elite',
-                            fontSize: numberSize,
-                            shadows: const [
-                              Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
-                            ],
+                    const SizedBox(height: 3),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.center,
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: const Color(0xFFFFF2D7),
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'Special Elite',
+                              fontSize: numberSize,
+                              shadows: const [
+                                Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

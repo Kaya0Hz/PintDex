@@ -259,6 +259,17 @@ void main() {
     expect(find.byType(PickedUpCardPage), findsOneWidget);
   });
 
+  testWidgets('large text does not squeeze the numbers at the top of the shelf', (tester) async {
+    await pumpHome(tester, AppSettings());
+    final number = find.text('3').first;
+    final before = tester.getRect(number);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    expect(tester.getRect(number).height, closeTo(before.height, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a sort picked in Filters is remembered', (tester) async {
     final settings = await pumpHome(tester, AppSettings());
 

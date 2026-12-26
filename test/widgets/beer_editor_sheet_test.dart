@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -22,14 +23,19 @@ class _RecordingRepository extends BeerRepository {
   final List<String> deletes = [];
   Object? failSaveWith;
 
+  /// Holds saves and deletes up until it completes.
+  Completer<void>? hold;
+
   @override
   Future<void> upsertBeer({BeerEntry? existing, required BeerDraft draft}) async {
     if (failSaveWith != null) throw failSaveWith!;
+    await hold?.future;
     saves.add((existing: existing, draft: draft));
   }
 
   @override
   Future<void> deleteBeer(String id) async {
+    await hold?.future;
     deletes.add(id);
   }
 }
@@ -791,6 +797,65 @@ void main() {
     expect(repository.saves, isEmpty);
     expect(find.byType(BeerEditorSheet), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final deleting in [true, false]) {
+    final action = deleting ? 'delete' : 'save';
+
+    testWidgets('nothing opens over the sheet while a $action is running', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+      repository.hold = Completer<void>();
+      if (deleting) {
+        await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      } else {
+        await tester.tap(_saveButton);
+      }
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('edit-flavors'))));
+      await tester.pumpAndSettle();
+      expect(find.byType(FlavorPickerSheet), findsNothing);
+
+      repository.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(BeerEditorSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('going back while a $action is running closes only the sheet', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing);
+      repository.hold = Completer<void>();
+      if (deleting) {
+        await _tapVisible(tester, find.widgetWithText(TextButton, 'Delete beer'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.pumpAndSettle();
+      } else {
+        await tester.tap(_saveButton);
+        await tester.pump();
+      }
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      // Finishes while the sheet is still sliding away.
+      repository.hold!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BeerEditorSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a beer whose photo file is gone shows the empty photo', (tester) async {
+    await _openSheet(tester, initial: _existing.copyWith(imagePath: '/gone/photo.jpg'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: find.byType(FramedPhoto), matching: find.byType(Image)), findsNWidgets(2));
   });
 
   testWidgets('flavor picker opens, picks a flavor, and feeds the draft', (tester) async {

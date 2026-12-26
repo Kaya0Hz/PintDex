@@ -18,6 +18,9 @@
 - Beer cards and the backup reminder have a plain painted black board in place of the leather grain
 
 ### Fixed
+- Tapping around while a beer is being saved or deleted can no longer close the wrong window
+- Large text no longer squeezes the numbers at the top of the shelf
+- A beer whose photo file is gone shows the empty photo while editing, instead of an empty frame
 - With large text, typing a purchase or drink time no longer runs out of its window
 - On the shelf, a long search or many picked types no longer pushes the button that clears it off the screen
 - With large text, the words on a beer card no longer run over their spots, and on small phones the values on Stats are no longer squeezed out of their rows

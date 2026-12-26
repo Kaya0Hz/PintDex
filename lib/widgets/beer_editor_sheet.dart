@@ -271,9 +271,18 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       await _showProblem('Could not save this beer', 'Nothing was changed. $error');
       return;
     }
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    _close();
+  }
+
+  /// Closes the sheet after a wait, with anything opened over it meanwhile.
+  /// Does nothing if the sheet was closed in the meantime.
+  void _close([bool? result]) {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    Navigator.of(context)
+      ..popUntil((other) => other == route)
+      ..pop(result);
   }
 
   /// Pops the sheet with `true` once the beer is deleted.
@@ -302,9 +311,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       await _showProblem('Could not delete this beer', '$error');
       return;
     }
-    if (mounted) {
-      Navigator.of(context).pop(true);
-    }
+    _close(true);
   }
 
   bool get _usesCustomPurchaseLocation =>
@@ -648,72 +655,76 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
           // little. The slips you type on follow the phone's text size.
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.15,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        // Shrinks beside the buttons on small phones and with large text.
-                        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PageTitle(isNew ? 'New beer' : 'Edit beer')),
-                      ),
-                      if (!isNew)
-                        TextButton(
-                          onPressed: _saving ? null : _confirmDelete,
-                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
-                          child: const Text('Delete beer'),
+            child: AbsorbPointer(
+              // Nothing may open over the sheet while it is about to close.
+              absorbing: _saving,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          // Shrinks beside the buttons on small phones and with large text.
+                          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PageTitle(isNew ? 'New beer' : 'Edit beer')),
                         ),
-                      TextButton(
-                        onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(foregroundColor: _paper),
-                        child: const Text('Cancel'),
-                      ),
-                    ],
+                        if (!isNew)
+                          TextButton(
+                            onPressed: _saving ? null : _confirmDelete,
+                            style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
+                            child: const Text('Delete beer'),
+                          ),
+                        TextButton(
+                          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                          style: TextButton.styleFrom(foregroundColor: _paper),
+                          child: const Text('Cancel'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      // Short windows scroll instead of shrinking the card too far to use.
-                      child: SizedBox(
-                        height: math.max(constraints.maxHeight, 480),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                          child: Center(
-                            child: BeerLabelCard(
-                              beer: _preview,
-                              edits: BeerCardEdits(
-                                saving: _saving,
-                                onTitle: () => _openTextSlip(0),
-                                onAbv: () => _openTextSlip(1),
-                                onIbu: () => _openTextSlip(2),
-                                onBrewery: () => _openTextSlip(3),
-                                onStyle: () => _openTextSlip(4),
-                                onNotes: _openNotesSlip,
-                                onFlavors: _openFlavorPicker,
-                                onScore: _setScore,
-                                onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
-                                onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
-                                onSave: _save,
-                                onSideChanged: (back) => _update(() => _onBack = back),
-                                photo: _ImagePickerTile(
-                                  image: image,
-                                  colors: BeerCardColors.of(context, _type),
-                                  onTap: _pickImage,
-                                  imageScale: _imageScale,
-                                  imageOffsetX: _imageOffsetX,
-                                  imageOffsetY: _imageOffsetY,
-                                  onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
-                                    _imageScale = scale;
-                                    _imageOffsetX = offsetX;
-                                    _imageOffsetY = offsetY;
-                                  }),
-                                  onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
-                                  onPreview: image == null
-                                      ? null
-                                      : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                  _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        // Short windows scroll instead of shrinking the card too far to use.
+                        child: SizedBox(
+                          height: math.max(constraints.maxHeight, 480),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                            child: Center(
+                              child: BeerLabelCard(
+                                beer: _preview,
+                                edits: BeerCardEdits(
+                                  saving: _saving,
+                                  onTitle: () => _openTextSlip(0),
+                                  onAbv: () => _openTextSlip(1),
+                                  onIbu: () => _openTextSlip(2),
+                                  onBrewery: () => _openTextSlip(3),
+                                  onStyle: () => _openTextSlip(4),
+                                  onNotes: _openNotesSlip,
+                                  onFlavors: _openFlavorPicker,
+                                  onScore: _setScore,
+                                  onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
+                                  onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
+                                  onSave: _save,
+                                  onSideChanged: (back) => _update(() => _onBack = back),
+                                  photo: _ImagePickerTile(
+                                    image: image,
+                                    colors: BeerCardColors.of(context, _type),
+                                    onTap: _pickImage,
+                                    imageScale: _imageScale,
+                                    imageOffsetX: _imageOffsetX,
+                                    imageOffsetY: _imageOffsetY,
+                                    onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
+                                      _imageScale = scale;
+                                      _imageOffsetX = offsetX;
+                                      _imageOffsetY = offsetY;
+                                    }),
+                                    onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
+                                    onPreview: image == null
+                                        ? null
+                                        : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                                  ),
                                 ),
                               ),
                             ),
@@ -722,29 +733,29 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                       ),
                     ),
                   ),
-                ),
-                Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  // Shrinks to one line on narrow phones.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _onBack
-                        ? TextButton(
-                            onPressed: _openGuide,
-                            style: TextButton.styleFrom(foregroundColor: _paper),
-                            child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
-                          )
-                        : Text(
-                            image == null
-                                ? '$tap anything on the card to fill it in'
-                                : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
-                            maxLines: 1,
-                            style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
-                          ),
+                  Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    // Shrinks to one line on narrow phones.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _onBack
+                          ? TextButton(
+                              onPressed: _openGuide,
+                              style: TextButton.styleFrom(foregroundColor: _paper),
+                              child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
+                            )
+                          : Text(
+                              image == null
+                                  ? '$tap anything on the card to fill it in'
+                                  : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
+                              maxLines: 1,
+                              style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
+                            ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1690,7 +1701,13 @@ class _AdjustableImagePreviewState extends State<_AdjustableImagePreview> {
               ..onEnd = _onScaleEnd,
           ),
         },
-        child: FramedPhoto(image: _provider, scale: _scale, alignX: _alignment.dx, alignY: _alignment.dy),
+        child: FramedPhoto(
+          image: _provider,
+          scale: _scale,
+          alignX: _alignment.dx,
+          alignY: _alignment.dy,
+          errorBuilder: (context, error, stackTrace) => Image.asset('assets/cards/shared/default-photo-v1.png', fit: BoxFit.cover, cacheWidth: 400),
+        ),
       ),
     );
   }
