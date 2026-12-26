@@ -180,9 +180,9 @@ void main() {
   // Frozen partway through a flip: the wall must show beside the card, and
   // the chains and string turn along.
   for (final (name, title, at) in [
-    ('favorites-flip-early', 'MIDNIGHT STOUT', 0.2),
-    ('favorites-flip', 'MIDNIGHT STOUT', 0.36),
-    ('favorites-flip-late', 'MIDNIGHT STOUT', 0.7),
+    ('favorites-flip-early', 'MIDNIGHT STOUT', 0.32),
+    ('favorites-flip', 'MIDNIGHT STOUT', 0.42),
+    ('favorites-flip-late', 'MIDNIGHT STOUT', 0.62),
     ('favorites-flip-string', 'FOREST SOUR', 0.36),
   ]) {
     testWidgets(name, skip: skip != null, variant: TargetPlatformVariant.only(TargetPlatform.linux), (tester) async {
@@ -202,8 +202,8 @@ void main() {
           await tester.tap(find.byTooltip('Favorites'));
           await tester.pumpAndSettle();
           // Slow enough that the capture's own waits (550 ms) end [at] this
-          // far into the 420 ms flip.
-          timeDilation = 550 / (at * 420);
+          // far into the 560 ms flip.
+          timeDilation = 550 / (at * 560);
           await tester.tapAt(tester.getCenter(find.text(title)));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 150));

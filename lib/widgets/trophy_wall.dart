@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/app_settings.dart';
+import 'package:beer_tracker/utils/card_flip.dart';
 import 'package:beer_tracker/utils/layout.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
@@ -322,10 +323,7 @@ class _TurnsWithCard extends StatelessWidget {
         child: child,
         builder: (context, value, child) => Transform(
           origin: cardCenter,
-          // The card's own flip, which is drawn 420 wide and scaled down.
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, value > 0 ? 0.0012 * 420 / cardWidth : 0)
-            ..rotateY((value > 0.5 ? value + 1 : value) * math.pi),
+          transform: cardFlipTransform(value, cardWidth: cardWidth),
           child: child,
         ),
       );

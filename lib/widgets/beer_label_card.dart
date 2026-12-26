@@ -5,6 +5,7 @@ import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/shelf_stats.dart';
 import 'package:beer_tracker/utils/formatting.dart';
 import 'package:beer_tracker/utils/haptics.dart';
+import 'package:beer_tracker/utils/card_flip.dart';
 import 'package:beer_tracker/widgets/beer_card_colors.dart';
 import 'package:beer_tracker/widgets/framed_photo.dart';
 import 'package:beer_tracker/widgets/grunge/grunge_widgets.dart';
@@ -179,13 +180,16 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
 
   bool get _showBack => _flipController.value >= 0.5;
 
+  /// How far the card has turned; starts and stops gently.
+  double get _turn => Curves.easeInOut.transform(_flipController.value);
+
   @override
   void initState() {
     super.initState();
     _flipController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
-    )..addListener(() => widget.turn?.value = _flipController.value);
+      duration: const Duration(milliseconds: 560),
+    )..addListener(() => widget.turn?.value = _turn);
     _drinkFxController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
@@ -245,20 +249,22 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                   return AnimatedBuilder(
                     animation: _flipController,
                     builder: (context, _) {
-                      final angle = _flipController.value * math.pi;
+                      final turn = _turn;
+                      final flipping = turn > 0 && turn < 1;
+                      final flip = cardFlipTransform(turn);
                       return Stack(
                         fit: StackFit.expand,
                         clipBehavior: Clip.none,
                         children: [
+                          // Always a child, so the front keeps its place and state.
+                          flipping ? _BoardEdge(turn: turn) : const SizedBox.shrink(),
                           IgnorePointer(
                             ignoring: _showBack,
                             child: Opacity(
-                              opacity: angle > math.pi / 2 ? 0 : 1,
+                              opacity: turn > 0.5 ? 0 : 1,
                               child: Transform(
                                 alignment: Alignment.center,
-                                transform: Matrix4.identity()
-                                  ..setEntry(3, 2, angle > 0 ? 0.0012 : 0)
-                                  ..rotateY(angle),
+                                transform: flip,
                                 child: _buildFaceShell(
                                   context,
                                   x,
@@ -277,12 +283,10 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                             IgnorePointer(
                               ignoring: !_showBack,
                               child: Opacity(
-                                opacity: angle <= math.pi / 2 ? 0 : 1,
+                                opacity: turn <= 0.5 ? 0 : 1,
                                 child: Transform(
                                   alignment: Alignment.center,
-                                  transform: Matrix4.identity()
-                                    ..setEntry(3, 2, 0.0012)
-                                    ..rotateY(angle + math.pi),
+                                  transform: flip,
                                   child: _buildFaceShell(
                                     context,
                                     x,
@@ -294,6 +298,7 @@ class _BeerLabelCardState extends State<BeerLabelCard> with TickerProviderStateM
                                 ),
                               ),
                             ),
+                          if (flipping) _FlipShade(turn: turn),
                         ],
                       );
                     },
@@ -1790,6 +1795,67 @@ class _DottedLine extends StatelessWidget {
           children: List.generate(dotCount, (_) => SizedBox(width: 3, height: 3, child: DecoratedBox(decoration: BoxDecoration(color: color, shape: BoxShape.circle)))),
         );
       },
+    );
+  }
+}
+
+/// The wooden side of the board, seen while the card turns.
+class _BoardEdge extends StatelessWidget {
+  const _BoardEdge({required this.turn});
+
+  final double turn;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Transform(
+          alignment: Alignment.center,
+          transform: cardEdgeTransform(turn),
+          child: Container(
+            width: cardHalfDepth * 2,
+            // Ends where the board's round corners begin.
+            height: _designHeight - 12,
+            foregroundDecoration: BoxDecoration(color: const Color(0xFFC9AE7C).withValues(alpha: 0.16 * math.sin(turn * math.pi))),
+            decoration: const BoxDecoration(
+              color: Color(0xFF14110E),
+              image: DecorationImage(
+                image: AssetImage('assets/cards/shared/base-board-v12.png'),
+                // Only the frame's left edge fits.
+                fit: BoxFit.fitHeight,
+                alignment: Alignment.centerLeft,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Light falling off a turning card, darkest on the side that swings away.
+class _FlipShade extends StatelessWidget {
+  const _FlipShade({required this.turn});
+
+  final double turn;
+
+  @override
+  Widget build(BuildContext context) {
+    final strength = math.sin(turn * math.pi);
+    // The right side comes forward first; on the back, the left side leads.
+    final far = turn > 0.5 ? Alignment.centerRight : Alignment.centerLeft;
+    return IgnorePointer(
+      child: Transform(
+        alignment: Alignment.center,
+        transform: cardFlipTransform(turn),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            gradient: LinearGradient(
+              begin: far,
+              end: -far,
+              colors: [Colors.black.withValues(alpha: 0.72 * strength), Colors.black.withValues(alpha: 0.12 * strength)],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

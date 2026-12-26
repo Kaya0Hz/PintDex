@@ -13,6 +13,7 @@
 - Stats opens with a pub chalkboard that counts drinks, beers and favorites in tally marks. Your top flavors show their icons, and beer types their card colors
 - Favorites is a trophy wall: your best rated favorite hangs on chains under a crown, the rest on string below it, ranked. It no longer follows the shelf's sort
 - Add/Edit beer lies on a dark workbench with hops sprayed on the wood
+- Cards flip like solid wooden boards, with a visible side and shading as they turn
 - Beer cards and the backup reminder have a plain painted black board in place of the leather grain
 
 ### Fixed

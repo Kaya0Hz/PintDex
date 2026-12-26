@@ -96,7 +96,7 @@ void main() {
     final before = spots();
     await tester.tapAt(tester.getCenter(_card(1)));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 230));
     final during = spots();
     // The top card's two corner pins, then its wall pin.
     expect(during[0].center.dx, greaterThan(before[0].center.dx + 20));
