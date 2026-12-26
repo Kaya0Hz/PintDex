@@ -215,6 +215,22 @@ void main() {
     expect(box.center.dx, closeTo(800, 1));
   });
 
+  testWidgets('a very long search can still be cleared with its button', (tester) async {
+    await pumpHome(tester, AppSettings());
+    await tester.tap(bottomIcon('assets/search-beer-icon-v2.png'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'x' * 200);
+    await tester.pumpAndSettle();
+    await tester.tap(bottomIcon('assets/main-page-icon-v2.png'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(shelfTitles(tester), isEmpty);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(shelfTitles(tester), hasLength(3));
+  });
+
   testWidgets('Favorites opens on the trophy wall', (tester) async {
     await pumpHome(tester, AppSettings());
     await tester.tap(bottomIcon('assets/purple-heart-icon-v1.png'));

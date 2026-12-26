@@ -1239,7 +1239,10 @@ class _FilterTag extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: const Color(0xFFF0D8AF), fontWeight: FontWeight.w700)),
+              // A long search or many types must not push the button off the screen.
+              Flexible(
+                child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: const Color(0xFFF0D8AF), fontWeight: FontWeight.w700)),
+              ),
               const SizedBox(width: 8),
               InkWell(
                 onTap: onDeleted,
