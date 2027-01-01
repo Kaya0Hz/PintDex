@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.1.2] — unreleased
+## [1.1.2] — 2027-01-01
 
 ### Changed
 - Android's own backup to Google is off for PintDex, so your beers and photos aren't copied there. Export a backup before you change phones
