@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.2] — unreleased
+
+### Changed
+- Android's own backup to Google is off for PintDex, so your beers and photos aren't copied there. Export a backup before you change phones
+- Back, Cancel or a tap beside a half-filled beer asks before throwing it away
+- A price that can mean two amounts, like 1,200, asks which one you mean instead of saving 1.20
+
+### Fixed
+- If Android closes the app while the camera is open or the app is in the background, the half-filled beer and the photo come back
+- If Android closes the app on the "Save as" screen, the backup is still saved. A save that fails no longer leaves an empty file
+- Erase all data also removes the copies of photos and imported backups in the app's cache. They are now cleared after each save and import too
+- The Settings gear and the Search, New beer, Edit beer and Flavors titles are clear of the clock and battery. On phones with a tall status bar the gear was hard to tap
+- Notes on the back of the card start after the paper's red line, not on it
+
+### Build
+- Releases also have a smaller APK for each processor type, numbered the way F-Droid needs
+- The release APK can be rebuilt byte for byte (apart from the signature) with the same source folder path, for F-Droid's reproducible builds
+
 ## [1.1.1] — 2026-12-26
 
 ### Changed

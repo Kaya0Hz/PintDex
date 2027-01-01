@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,6 +14,7 @@ import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/gestures.dart';
 import 'package:beer_tracker/widgets/grunge/board_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Records the draft instead of writing to the app support directory,
@@ -22,6 +24,13 @@ class _RecordingRepository extends BeerRepository {
 
   final List<({BeerEntry? existing, BeerDraft draft})> saves = [];
   final List<String> deletes = [];
+  Map<String, dynamic>? draft;
+
+  @override
+  Future<void> saveEditorDraft(Map<String, dynamic> draft) async => this.draft = jsonDecode(jsonEncode(draft)) as Map<String, dynamic>;
+
+  @override
+  Future<void> clearEditorDraft() async => draft = null;
   Object? failSaveWith;
 
   /// Holds saves and deletes up until it completes.
@@ -72,7 +81,7 @@ final BeerEntry _existing = BeerEntry(
 );
 
 /// Opens the sheet the way the home page does and returns the repository.
-Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial, AppSettings? settings}) async {
+Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial, AppSettings? settings, Map<String, dynamic>? draft}) async {
   tester.view.physicalSize = const Size(412, 915) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
@@ -89,7 +98,7 @@ Future<_RecordingRepository> _openSheet(WidgetTester tester, {BeerEntry? initial
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,
-              builder: (context) => BeerEditorSheet(repository: repository, settings: appSettings, initial: initial),
+              builder: (context) => BeerEditorSheet(repository: repository, settings: appSettings, initial: initial, draft: draft),
             ),
             child: const Text('open'),
           ),
@@ -1020,6 +1029,186 @@ void main() {
       await tester.tap(find.byType(FramedPhoto));
       await tester.pumpAndSettle();
       expect(find.text('Choose photo'), findsOneWidget);
+    });
+  });
+
+  group('leaving a half-filled card', () {
+    final sheet = find.byType(BeerEditorSheet);
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    for (final initial in [null, _existing]) {
+      final kind = initial == null ? 'new' : 'saved';
+
+      testWidgets('an untouched $kind beer closes at once', (tester) async {
+        await _openSheet(tester, initial: initial);
+        await back(tester);
+        expect(sheet, findsNothing);
+        expect(find.byType(BoardDialog), findsNothing);
+      });
+
+      testWidgets('a changed $kind beer asks first', (tester) async {
+        final repository = await _openSheet(tester, initial: initial);
+        await _fill(tester, 'title', 'Red Fox');
+
+        await back(tester);
+        expect(find.byType(BoardDialog), findsOneWidget);
+        await tester.tap(find.text('Keep editing'));
+        await tester.pumpAndSettle();
+        expect(sheet, findsOneWidget);
+
+        // Cancel and the space beside the sheet ask too.
+        await _tapVisible(tester, find.text('Cancel').hitTestable());
+        expect(find.byType(BoardDialog), findsOneWidget);
+        await back(tester);
+        expect(sheet, findsOneWidget, reason: 'back on the question keeps the card');
+
+        await back(tester);
+        await tester.tap(find.text(initial == null ? 'Throw away' : 'Undo'));
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        expect(repository.saves, isEmpty);
+      });
+    }
+
+    testWidgets('a change typed back again closes at once', (tester) async {
+      await _openSheet(tester, initial: _existing);
+      await _fill(tester, 'title', 'Other');
+      await _fill(tester, 'title', _existing.title);
+      await back(tester);
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets('saving never asks', (tester) async {
+      final repository = await _openSheet(tester);
+      await _fill(tester, 'title', 'Red Fox');
+      await _save(tester);
+      expect(sheet, findsNothing);
+      expect(find.byType(BoardDialog), findsNothing);
+      expect(repository.saves, hasLength(1));
+    });
+  });
+
+  group('when Android ends the app', () {
+    /// Sends the app to the background and back, and returns the draft kept.
+    Map<String, dynamic>? hide(WidgetTester tester, _RecordingRepository repository) {
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      final kept = repository.draft;
+      for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      return kept;
+    }
+
+    testWidgets('an untouched card leaves no draft', (tester) async {
+      final repository = await _openSheet(tester);
+      expect(hide(tester, repository), isNull);
+    });
+
+    testWidgets('everything filled in comes back and saves the same', (tester) async {
+      final repository = await _openSheet(tester);
+      await _tapVisible(tester, find.byKey(const ValueKey('type-stout')));
+      await _fill(tester, 'title', 'Midnight');
+      await _fill(tester, 'abv', '6,5');
+      await _openPurchase(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Price per unit'), '4.50');
+      await _closeSlip(tester);
+      final draft = hide(tester, repository)!;
+      await _save(tester);
+      expect(repository.draft, isNull, reason: 'a saved beer needs no draft');
+      final wanted = repository.saves.single.draft;
+
+      await tester.pumpWidget(const SizedBox());
+      final again = await _openSheet(tester, draft: draft);
+      await _save(tester);
+      final got = again.saves.single.draft;
+      expect(
+        [got.title, got.type, got.abv, got.pricePerUnit, got.overallRating, got.productFormat],
+        [wanted.title, wanted.type, wanted.abv, wanted.pricePerUnit, wanted.overallRating, wanted.productFormat],
+      );
+      expect((got.title, got.type, got.abv, got.pricePerUnit), ('Midnight', BeerType.stout, 6.5, 4.5));
+    });
+
+    testWidgets('a restored card counts as changed', (tester) async {
+      final first = await _openSheet(tester);
+      await _fill(tester, 'title', 'Midnight');
+      final draft = hide(tester, first)!;
+      await tester.pumpWidget(const SizedBox());
+      await _openSheet(tester, draft: draft);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(BoardDialog), findsOneWidget);
+    });
+
+    testWidgets('the draft says a photo is on its way only while the camera is open', (tester) async {
+      const picker = MethodChannel('plugins.flutter.io/image_picker');
+      final camera = Completer<String?>();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(picker, (call) => camera.future);
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(picker, null));
+      final repository = await _openSheet(tester);
+      await _tapVisible(tester, find.text('Add photo'));
+      await tester.tap(find.text('Take photo'));
+      await tester.pumpAndSettle();
+      expect(repository.draft!['awaitingPhoto'], isTrue);
+
+      camera.complete(null);
+      await tester.pumpAndSettle();
+      expect(hide(tester, repository)!['awaitingPhoto'], isFalse);
+    });
+
+    testWidgets('a new photo that is gone leaves the old photo framed as it was', (tester) async {
+      final framed = _existing.copyWith(imageScale: 1.5, imageOffsetX: 0.2, imageOffsetY: 0.1);
+      final repository = await _openSheet(tester, initial: framed, draft: {'photo': '/gone.jpg', 'photoFrame': [3.0, 0.9, 0.9], 'type': 'stout'});
+      await _save(tester);
+      final draft = repository.saves.single.draft;
+      expect((draft.type, draft.image, draft.imageScale, draft.imageOffsetX, draft.imageOffsetY), (BeerType.stout, null, 1.5, 0.2, 0.1));
+    });
+
+    testWidgets('a broken draft still opens', (tester) async {
+      await _openSheet(tester, draft: {'text': 5, 'type': 'cider', 'scores': ['a'], 'drinks': [1], 'photo': '/gone.jpg', 'photoFrame': [1], 'purchaseSelection': 'x', 'flavors': [3]});
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BeerEditorSheet), findsOneWidget);
+    });
+  });
+
+  group('a price that can mean two amounts', () {
+    testWidgets('asks instead of guessing', (tester) async {
+      final repository = await _openSheet(tester);
+      await _openPurchase(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Price per unit'), '1,200');
+      await _closeSlip(tester);
+      await _save(tester);
+      expect(find.textContaining('Write 1200, or 1.20'), findsOneWidget);
+      expect(repository.saves, isEmpty);
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await _tapSpot(tester, 'purchase');
+      await tester.enterText(find.widgetWithText(TextField, 'Price per unit'), '1200');
+      await _closeSlip(tester);
+      await _save(tester);
+      expect(repository.saves.single.draft.pricePerUnit, 1200);
+    });
+
+    testWidgets('asks about the total cost too', (tester) async {
+      final repository = await _openSheet(tester);
+      await _openPurchase(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Total cost'), '12.500');
+      await _closeSlip(tester);
+      await _save(tester);
+      expect(find.textContaining('Total cost: 12.500 can mean two amounts. Write 12500, or 12.50.'), findsOneWidget);
+      expect(repository.saves, isEmpty);
+    });
+
+    testWidgets('a saved price like 4.333 does not get in the way', (tester) async {
+      final repository = await _openSheet(tester, initial: _existing.copyWith(pricePerUnit: 4.333));
+      await _fill(tester, 'title', 'Red Fox');
+      await _save(tester);
+      expect(repository.saves.single.draft.pricePerUnit, 4.333);
     });
   });
 }

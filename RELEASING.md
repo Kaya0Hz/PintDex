@@ -16,4 +16,4 @@ git tag -a v1.0.0 -m "v1.0.0"
 git push origin v1.0.0
 ```
 
-This runs the checks and tests, builds the release APK and AAB (named like `PintDex-1.0.0.apk`), attaches them to a GitHub Release, and publishes the Linux Docker image.
+This runs the checks and tests, builds the release APK and AAB (named like `PintDex-1.0.0.apk`, plus one per processor type like `PintDex-1.0.0-arm64-v8a.apk` for F-Droid), attaches them to a GitHub Release, and publishes the Linux Docker image.

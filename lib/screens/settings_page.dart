@@ -375,11 +375,17 @@ class SettingsPage extends StatelessWidget {
     if (file == null) {
       return;
     }
-
     if (!context.mounted) {
       return;
     }
+    try {
+      await _confirmAndImport(context, file);
+    } finally {
+      await repository.clearPickedCopies();
+    }
+  }
 
+  Future<void> _confirmAndImport(BuildContext context, XFile file) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => BoardDialog(

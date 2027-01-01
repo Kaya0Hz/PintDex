@@ -381,21 +381,26 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       const notes = 'Juicy, soft, dangerously easy to drink.';
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildPintDexTheme(),
-          home: Scaffold(body: Center(child: SizedBox(width: 420, child: BeerLabelCard(beer: _beer().copyWith(notes: notes))))),
-        ),
-      );
-      await tester.pump();
-      await tester.tap(find.byType(BeerLabelCard));
-      await tester.pumpAndSettle();
-      final card = tester.getRect(find.byType(BeerLabelCard));
-      final text = tester.getRect(find.text(notes));
-      // The notes panel spans 200 to 395 of the card's 420 units. The red line
-      // is 27 units into it, and the paper ends about 5 units before its edge.
-      expect(text.left - card.left, closeTo(200 + 27, 0.5));
-      expect(text.right - card.left, closeTo(395 - 12, 0.5));
+      for (final width in [300.0, 380.0, 420.0, 560.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildPintDexTheme(),
+            home: Scaffold(body: Center(child: SizedBox(width: width, child: BeerLabelCard(key: ValueKey(width), beer: _beer().copyWith(notes: notes))))),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(BeerLabelCard));
+        await tester.pumpAndSettle();
+        final card = tester.getRect(find.byType(BeerLabelCard));
+        final text = tester.getRect(find.text(notes));
+        final unit = card.width / 420;
+        // The notes panel spans 200 to 395 of the card's 420 units, and the
+        // red line is 14% across it (column 84 of the 600 in the image).
+        final redLine = (200 + 195 * 0.14) * unit;
+        expect(text.left - card.left, greaterThan(redLine + 2), reason: 'card $width wide');
+        expect(text.left - card.left, lessThan(redLine + 9), reason: 'card $width wide');
+        expect(text.right - card.left, closeTo((395 - 12) * unit, 0.5), reason: 'card $width wide');
+      }
     });
 
     testWidgets('large phone text keeps the words inside their spots, front and back', (tester) async {

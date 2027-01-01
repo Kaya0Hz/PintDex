@@ -44,7 +44,8 @@ Future<void> showFeatureLogDialog(BuildContext context, {required String version
     heading: StencilTitle('New in $version', color: NeonTone.green.color),
     board: BoardArt.boards[4],
     lines: [
-      _LogLine(GrungeAssets.icon(NeonGlyph.add, NeonTone.green), 'New flavors page', 'Dark planks and paint like the other pages, and your picks glow green.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.edit, NeonTone.green), 'No more lost beers', 'Going back asks first, and a half-filled card is still there if your phone closes the app.'),
+      _LogLine(GrungeAssets.icon(NeonGlyph.save, NeonTone.purple), 'Safer backups', 'A backup is saved even if the app closes meanwhile. Android no longer copies your beers to its own backup, so export one before you change phones.'),
       const _LogDivider('Also new since 1.0'),
       _LogLine(GrungeAssets.icon(NeonGlyph.gallery, NeonTone.purple), 'Card colors', 'Green for IPA, blue for lager and so on. You can turn it off in Settings.'),
       _LogLine(GrungeAssets.icon(NeonGlyph.add, NeonTone.green), '33 new flavors', 'From apple to watermelon, 57 in all.'),

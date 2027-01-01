@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:beer_tracker/models/beer_entry.dart';
 import 'package:beer_tracker/services/safe_file_writer.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// The chosen file is not a usable PintDex backup; nothing was changed.
@@ -180,6 +181,85 @@ class BeerRepository extends ChangeNotifier {
       if (item is File && name.startsWith('beers.damaged-') && name.endsWith('.json')) {
         await item.delete();
       }
+    }
+    await clearEditorDraft();
+    await _emptyCache();
+  }
+
+  /// Removes the copies Android's photo and file pickers leave in the app's
+  /// cache, once a photo is saved with its beer or a backup is imported.
+  Future<void> clearPickedCopies() async {
+    try {
+      await _emptyCache();
+    } on FileSystemException {
+      // Only leftovers: Android clears the cache itself when space runs low.
+    } on MissingPluginException {
+      // No app folders (widget tests).
+    }
+  }
+
+  Future<void> _emptyCache() async {
+    // Only Android gives the app a cache of its own; on Linux this is /tmp.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final cache = await getTemporaryDirectory();
+    final base = _baseDirectory ??= await _resolveBaseDirectory();
+    if (p.equals(cache.path, base.path) || p.isWithin(cache.path, base.path) || !await cache.exists()) return;
+    await for (final item in cache.list(followLinks: false)) {
+      await item.delete(recursive: true);
+    }
+  }
+
+  static const _draftFileName = 'editor-draft.json';
+
+  /// Keeps a half-filled beer on disk while the app is in the background, as
+  /// Android may end it there (say, while the camera is open).
+  Future<void> saveEditorDraft(Map<String, dynamic> draft) async {
+    final contents = jsonEncode(draft);
+    try {
+      await _writer.enqueue(() async {
+        final base = _baseDirectory ??= await _resolveBaseDirectory();
+        await SafeFileWriter.replace(File(p.join(base.path, _draftFileName)), contents);
+      });
+    } on FileSystemException {
+      // The editor still holds everything; only the safety copy is missing.
+    } on MissingPluginException {
+      // No app folders (widget tests).
+    }
+  }
+
+  /// The beer that was open when the app was ended, or null.
+  Future<Map<String, dynamic>?> readEditorDraft() async {
+    try {
+      final base = _baseDirectory ??= await _resolveBaseDirectory();
+      final file = File(p.join(base.path, _draftFileName));
+      if (!await file.exists()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map<String, dynamic>) return decoded;
+    } on FormatException {
+      // Unreadable: dropped below.
+    } on FileSystemException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+    await clearEditorDraft();
+    return null;
+  }
+
+  Future<void> clearEditorDraft() async {
+    try {
+      await _writer.enqueue(() async {
+        final base = _baseDirectory ??= await _resolveBaseDirectory();
+        // The .tmp is there if the phone died while the draft was being saved.
+        for (final name in [_draftFileName, '$_draftFileName.tmp']) {
+          final file = File(p.join(base.path, name));
+          if (await file.exists()) {
+            await file.delete();
+          }
+        }
+      });
+    } on MissingPluginException {
+      // No app folders (widget tests).
     }
   }
 

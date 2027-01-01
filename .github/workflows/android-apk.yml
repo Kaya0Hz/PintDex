@@ -31,7 +31,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@4cab68ce0f1c7c924f688bff4792e044f1aeb30c
         with:
-          flutter-version: 3.27.4
+          # F-Droid reads the version from this line: keep the quotes.
+          flutter-version: '3.27.4'
           cache: true
 
       - name: Install dependencies
@@ -56,6 +57,11 @@ jobs:
       - name: Build APK (release)
         if: github.event_name != 'pull_request'
         run: flutter build apk --release
+
+      # F-Droid rebuilds these and checks that they match.
+      - name: Build APK for each processor type (release)
+        if: github.event_name != 'pull_request'
+        run: flutter build apk --release --split-per-abi
 
       - name: Build App Bundle (release)
         if: github.event_name != 'pull_request'
@@ -87,6 +93,9 @@ jobs:
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/PintDex-${GITHUB_REF_NAME#v}.apk"
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "dist/PintDex-${GITHUB_REF_NAME#v}-$abi.apk"
+          done
           cp build/app/outputs/bundle/release/app-release.aab "dist/PintDex-${GITHUB_REF_NAME#v}.aab"
 
       - name: Create GitHub Release

@@ -69,6 +69,12 @@ double? parseNumberInput(String text) {
   return value != null && value.isFinite ? value : null;
 }
 
+final _unclearThousands = RegExp(r'^[1-9]\d{0,2}[.,]\d{3}$');
+
+/// Whether a price could mean two amounts: "1,200" is twelve hundred to some
+/// people and 1.20 to others.
+bool isUnclearPrice(String text) => _unclearThousands.hasMatch(text.trim());
+
 String formatMoney(BuildContext context, double? value) {
   if (value == null) {
     return 'Not set';

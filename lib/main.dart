@@ -107,6 +107,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _showDamagedFileNoticeIfNeeded();
       await _showFeatureLogIfNeeded();
+      await _resumeEditorDraft();
     });
   }
 
@@ -288,7 +289,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: readingPageMaxWidth),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                padding: EdgeInsets.fromLTRB(20, 18 + MediaQuery.paddingOf(context).top, 20, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -423,6 +424,8 @@ class _BeerHomePageState extends State<BeerHomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Clear of the status bar, which takes the taps meant for the gear.
+              SizedBox(height: MediaQuery.paddingOf(context).top),
               _TitleBackgroundHeader(
                 slogan: currentSlogan,
                 total: beers.length,
@@ -557,14 +560,24 @@ class _BeerHomePageState extends State<BeerHomePage> {
     }
   }
 
-  Future<void> _openEditor({BeerEntry? existing}) async {
+  /// Opens the beer that was being filled in when Android ended the app.
+  Future<void> _resumeEditorDraft() async {
+    final draft = await widget.repository.readEditorDraft();
+    if (draft == null || !mounted) return;
+    final existing = widget.repository.entries.where((beer) => beer.id == draft['beerId']).firstOrNull;
+    await _openEditor(existing: existing, draft: draft);
+  }
+
+  Future<void> _openEditor({BeerEntry? existing, Map<String, dynamic>? draft}) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Keeps the title and Cancel out from under the clock.
+      useSafeArea: true,
       // A swipe down must not throw away a half-filled card.
       enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (context) => BeerEditorSheet(repository: widget.repository, settings: widget.settings, initial: existing),
+      builder: (context) => BeerEditorSheet(repository: widget.repository, settings: widget.settings, initial: existing, draft: draft),
     );
   }
 
@@ -641,6 +654,7 @@ class _BeerHomePageState extends State<BeerHomePage> {
     final result = await showModalBottomSheet<_HomeControlsResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (context) => _HomeControlsSheet(

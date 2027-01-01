@@ -1,0 +1,7 @@
+PintDex 1.1.2:
+- Android no longer copies your beers to its own backup: export one before you change phones
+- Going back asks before throwing away a half-filled beer
+- A half-filled beer and its photo come back if Android closes the app
+- A backup is saved even if the app is closed meanwhile
+- Erase all data also clears leftover copies
+- A price like 1,200 asks what you mean

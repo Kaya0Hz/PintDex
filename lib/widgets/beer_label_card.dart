@@ -1018,7 +1018,8 @@ _FrontStatTile(label: 'IBU', value: _displayStatIbu(widget.beer), labelStyle: st
               // Write on the paper's rules. The image (stretched to fill) has
               // them 129.6px apart in its 1024px height; the first one below
               // the NOTES banner is at 349.5px.
-              const leftInset = 27.0;
+              // The red margin line is 14% across the paper.
+              final leftInset = constraints.maxWidth * 0.165;
               const rightInset = 12.0;
               final ruleGap = constraints.maxHeight * (129.6 / 1024);
               final firstRule = constraints.maxHeight * (349.5 / 1024);

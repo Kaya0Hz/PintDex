@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -23,11 +25,14 @@ import 'package:image_picker/image_picker.dart';
 DateTime Function() editorClock = DateTime.now;
 
 class BeerEditorSheet extends StatefulWidget {
-  const BeerEditorSheet({super.key, required this.repository, required this.settings, this.initial});
+  const BeerEditorSheet({super.key, required this.repository, required this.settings, this.initial, this.draft});
 
   final BeerRepository repository;
   final AppSettings settings;
   final BeerEntry? initial;
+
+  /// What was filled in when Android ended the app, to carry on with.
+  final Map<String, dynamic>? draft;
 
   @override
   State<BeerEditorSheet> createState() => _BeerEditorSheetState();
@@ -68,6 +73,15 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   bool _onBack = false;
   bool _updating = false;
 
+  /// The card as it was opened, to tell whether anything was changed.
+  late final String _untouched;
+  bool _draftKept = false;
+
+  /// The camera or gallery is open, or was when Android ended the app.
+  bool _awaitingPhoto = false;
+  Timer? _lostPhotoTimer;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +113,19 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       _applyDefaultPurchasePlace();
     }
     _purchaseSelection = _resolveInitialPurchaseSelection();
+    _untouched = jsonEncode(_toDraft());
+    if (widget.draft != null) {
+      _draftKept = true;
+      _applyDraft(widget.draft!);
+      if (widget.draft!['awaitingPhoto'] == true && defaultTargetPlatform == TargetPlatform.android) {
+        _awaitingPhoto = true;
+        _findLostPhoto();
+      }
+    }
+    _lifecycle = AppLifecycleListener(onHide: () {
+      // Kept once, it must stay up to date.
+      if ((_changed || _draftKept) && !_saving) _keepDraft();
+    });
     for (final controller in _controllers) {
       controller.addListener(_typed);
     }
@@ -106,6 +133,12 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _lostPhotoTimer?.cancel();
+    if (_draftKept) {
+      widget.repository.clearEditorDraft().ignore();
+      widget.repository.clearPickedCopies().ignore();
+    }
     _revision.dispose();
     _titleController.dispose();
     _breweryController.dispose();
@@ -117,6 +150,120 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     _pricePerUnitController.dispose();
     _totalCostController.dispose();
     super.dispose();
+  }
+
+  bool get _changed => jsonEncode(_toDraft()) != _untouched;
+
+  Future<void> _keepDraft() {
+    _draftKept = true;
+    return widget.repository.saveEditorDraft({..._toDraft(), 'awaitingPhoto': _awaitingPhoto});
+  }
+
+  /// Fetches the photo that was taken or chosen while the app was gone.
+  /// Android may still be handing it over when the card opens again, so this
+  /// keeps asking for a while, errors included. A cancelled camera never answers.
+  Future<void> _findLostPhoto([int tries = 60]) async {
+    XFile? photo;
+    try {
+      photo = (await ImagePicker().retrieveLostData()).file;
+    } on Exception {
+      // Perhaps still being written.
+    }
+    if (!mounted || !_awaitingPhoto || _saving) return;
+    if (photo == null && tries > 1) {
+      _lostPhotoTimer = Timer(const Duration(milliseconds: 250), () => _findLostPhoto(tries - 1));
+      return;
+    }
+    _awaitingPhoto = false;
+    if (photo != null) {
+      _update(() {
+        _image = photo;
+        _resetImageTransform();
+      });
+    }
+  }
+
+  /// Everything filled in so far, as typed.
+  Map<String, dynamic> _toDraft() => {
+        'beerId': widget.initial?.id,
+        'text': [for (final controller in _controllers) controller.text],
+        'type': _type.name,
+        'purchaseLocationType': _purchaseLocationType.name,
+        'purchaseSelection': _purchaseSelection,
+        'productFormat': _productFormat.name,
+        'flavors': _selectedFlavorProfiles,
+        'scores': [_sweetnessRating, _bitternessRating, _bodyRating, _acidityRating, _overallRating],
+        'purchaseDate': _purchaseDate?.toIso8601String(),
+        'drinks': _drinks?.map((when) => when.toIso8601String()).toList(),
+        'photo': _image?.path,
+        'photoFrame': [_imageScale, _imageOffsetX, _imageOffsetY],
+      };
+
+  /// Fills the card from [_toDraft]'s map. Anything missing or unknown (an
+  /// older version's draft) keeps the value it has.
+  void _applyDraft(Map<String, dynamic> draft) {
+    final text = draft['text'];
+    if (text is List && text.length == _controllers.length && text.every((item) => item is String)) {
+      for (final (i, controller) in _controllers.indexed) {
+        controller.text = text[i] as String;
+      }
+    }
+    _type = BeerType.values.asNameMap()[draft['type']] ?? _type;
+    _purchaseLocationType = PurchaseLocationType.values.asNameMap()[draft['purchaseLocationType']] ?? _purchaseLocationType;
+    _productFormat = ProductFormat.values.asNameMap()[draft['productFormat']] ?? _productFormat;
+    final place = draft['purchaseSelection'];
+    if (_purchaseSelectionItems().any((item) => item.value == place)) {
+      _purchaseSelection = place as String;
+    }
+    final flavors = draft['flavors'];
+    if (flavors is List) {
+      _selectedFlavorProfiles
+        ..clear()
+        ..addAll(flavors.whereType<String>());
+    }
+    final scores = draft['scores'];
+    if (scores is List && scores.length == 5 && scores.every((item) => item is int)) {
+      for (final (i, score) in BeerScore.values.indexed) {
+        _applyScore(score, scores[i] as int);
+      }
+    }
+    if (draft.containsKey('purchaseDate')) {
+      _purchaseDate = DateTime.tryParse('${draft['purchaseDate']}');
+    }
+    final drinks = draft['drinks'];
+    if (drinks is List) {
+      _drinks = [for (final when in drinks) DateTime.tryParse('$when')].nonNulls.toList();
+    }
+    final photo = draft['photo'];
+    if (photo is String) {
+      // Gone if Android cleared the cache; its framing is no use without it.
+      if (!File(photo).existsSync()) return;
+      _image = XFile(photo);
+    }
+    final frame = draft['photoFrame'];
+    if (frame is List && frame.length == 3 && frame.every((item) => item is num)) {
+      _imageScale = (frame[0] as num).toDouble();
+      _imageOffsetX = (frame[1] as num).toDouble();
+      _imageOffsetY = (frame[2] as num).toDouble();
+    }
+  }
+
+  /// Back, Cancel or a tap beside the sheet on a card with changes.
+  Future<void> _askToDiscard() async {
+    final isNew = widget.initial == null;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => BoardDialog(
+        title: isNew ? 'Throw this card away?' : 'Undo your changes?',
+        danger: true,
+        content: Text(isNew ? "This beer isn't saved yet." : "Your changes to this beer aren't saved yet."),
+        actions: [
+          PaintStrip(label: 'Keep editing', paint: StripPaint.off, onTap: () => Navigator.of(context).pop(false)),
+          PaintStrip(label: isNew ? 'Throw away' : 'Undo', paint: StripPaint.red, onTap: () => Navigator.of(context).pop(true)),
+        ],
+      ),
+    );
+    if (discard == true) _close();
   }
 
   Future<void> _pickImage() async {
@@ -183,7 +330,11 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
   }
 
   Future<void> _pickImageFromSource(ImageSource source) async {
+    _lostPhotoTimer?.cancel();
     try {
+      // Android may end the app while the camera or gallery is open.
+      _awaitingPhoto = true;
+      await _keepDraft();
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: source, imageQuality: 85, maxWidth: 1600);
       if (picked != null) {
@@ -197,6 +348,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not open ${source == ImageSource.camera ? 'camera' : 'photo library'}: $e')),
       );
+    } finally {
+      _awaitingPhoto = false;
     }
   }
 
@@ -227,11 +380,31 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
           if (controller.text.trim().isNotEmpty && parseNumberInput(controller.text) == null) label,
       ];
 
+  /// A price as typed, or null while it is not one clear amount. An untouched
+  /// field keeps the saved price.
+  double? _priceIn(TextEditingController controller, double? saved) {
+    if (saved != null && controller.text == saved.toString()) return saved;
+    return isUnclearPrice(controller.text) ? null : parseNumberInput(controller.text);
+  }
+
+  double? get _pricePerUnit => _priceIn(_pricePerUnitController, widget.initial?.pricePerUnit);
+  double? get _totalCost => _priceIn(_totalCostController, widget.initial?.totalCost);
+
   Future<void> _save() async {
     if (_saving) return;
     final invalid = _invalidNumberFields;
     if (invalid.isNotEmpty) {
       await _showProblem('Check these numbers', '${invalid.join(', ')}: use a plain number like 6.5, or leave it empty.');
+      return;
+    }
+    for (final (label, controller, price) in [
+      ('Price per unit', _pricePerUnitController, _pricePerUnit),
+      ('Total cost', _totalCostController, _totalCost),
+    ]) {
+      if (price != null || !isUnclearPrice(controller.text)) continue;
+      final typed = controller.text.trim();
+      final [whole, part] = typed.split(RegExp('[.,]'));
+      await _showProblem('Which price?', '$label: $typed can mean two amounts. Write $whole$part, or $whole.${part.substring(0, 2)}.');
       return;
     }
     _update(() => _saving = true);
@@ -260,8 +433,8 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
           purchaseLocation: purchaseLocation,
           purchaseDate: _purchaseDate,
           productFormat: _productFormat,
-          pricePerUnit: parseNumberInput(_pricePerUnitController.text),
-          totalCost: parseNumberInput(_totalCostController.text),
+          pricePerUnit: _pricePerUnit,
+          totalCost: _totalCost,
           image: _image,
           drinkHistory: _drinks ?? [_purchaseDate ?? editorClock()],
         ),
@@ -467,27 +640,29 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
         purchaseLocation: _usesCustomPurchaseLocation ? _purchaseLocationController.text : '',
         purchaseDate: _purchaseDate,
         productFormat: _productFormat,
-        pricePerUnit: parseNumberInput(_pricePerUnitController.text),
-        totalCost: parseNumberInput(_totalCostController.text),
+        pricePerUnit: _pricePerUnit,
+        totalCost: _totalCost,
         favorite: widget.initial?.favorite ?? false,
         drinkHistory: _drinks ?? [_purchaseDate ?? editorClock()],
         createdAt: widget.initial?.createdAt ?? editorClock(),
       );
 
-  void _setScore(BeerScore score, int value) => _update(() {
-        switch (score) {
-          case BeerScore.sweet:
-            _sweetnessRating = value;
-          case BeerScore.bitter:
-            _bitternessRating = value;
-          case BeerScore.body:
-            _bodyRating = value;
-          case BeerScore.acidity:
-            _acidityRating = value;
-          case BeerScore.overall:
-            _overallRating = value;
-        }
-      });
+  void _setScore(BeerScore score, int value) => _update(() => _applyScore(score, value));
+
+  void _applyScore(BeerScore score, int value) {
+    switch (score) {
+      case BeerScore.sweet:
+        _sweetnessRating = value;
+      case BeerScore.bitter:
+        _bitternessRating = value;
+      case BeerScore.body:
+        _bodyRating = value;
+      case BeerScore.acidity:
+        _acidityRating = value;
+      case BeerScore.overall:
+        _overallRating = value;
+    }
+  }
 
   Future<void> _openSlip(String title, int sheet, WidgetBuilder builder) => showModalBottomSheet<void>(
         context: context,
@@ -649,83 +824,89 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     final touch = defaultTargetPlatform == TargetPlatform.android;
     final tap = touch ? 'Tap' : 'Click';
 
-    return SafeArea(
-      child: Theme(
-        data: _editorTheme(Theme.of(context)),
-        child: _GrungeSheetFrame(
-          // The card keeps one text size, and the rows around it grow only a
-          // little. The slips you type on follow the phone's text size.
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.15,
-            child: AbsorbPointer(
-              // Nothing may open over the sheet while it is about to close.
-              absorbing: _saving,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          // Shrinks beside the buttons on small phones and with large text.
-                          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PageTitle(isNew ? 'New beer' : 'Edit beer')),
-                        ),
-                        if (!isNew)
-                          TextButton(
-                            onPressed: _saving ? null : _confirmDelete,
-                            style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
-                            child: const Text('Delete beer'),
+    return PopScope(
+      canPop: _saving || !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askToDiscard();
+      },
+      child: SafeArea(
+        child: Theme(
+          data: _editorTheme(Theme.of(context)),
+          child: _GrungeSheetFrame(
+            // The card keeps one text size, and the rows around it grow only a
+            // little. The slips you type on follow the phone's text size.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.15,
+              child: AbsorbPointer(
+                // Nothing may open over the sheet while it is about to close.
+                absorbing: _saving,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 8, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            // Shrinks beside the buttons on small phones and with large text.
+                            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PageTitle(isNew ? 'New beer' : 'Edit beer')),
                           ),
-                        TextButton(
-                          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                          style: TextButton.styleFrom(foregroundColor: _paper),
-                          child: const Text('Cancel'),
-                        ),
-                      ],
+                          if (!isNew)
+                            TextButton(
+                              onPressed: _saving ? null : _confirmDelete,
+                              style: TextButton.styleFrom(foregroundColor: const Color(0xFFE08A78)),
+                              child: const Text('Delete beer'),
+                            ),
+                          TextButton(
+                            onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+                            style: TextButton.styleFrom(foregroundColor: _paper),
+                            child: const Text('Cancel'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        // Short windows scroll instead of shrinking the card too far to use.
-                        child: SizedBox(
-                          height: math.max(constraints.maxHeight, 480),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                            child: Center(
-                              child: BeerLabelCard(
-                                beer: _preview,
-                                edits: BeerCardEdits(
-                                  saving: _saving,
-                                  onTitle: () => _openTextSlip(0),
-                                  onAbv: () => _openTextSlip(1),
-                                  onIbu: () => _openTextSlip(2),
-                                  onBrewery: () => _openTextSlip(3),
-                                  onStyle: () => _openTextSlip(4),
-                                  onNotes: _openNotesSlip,
-                                  onFlavors: _openFlavorPicker,
-                                  onScore: _setScore,
-                                  onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
-                                  onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
-                                  onSave: _save,
-                                  onSideChanged: (back) => _update(() => _onBack = back),
-                                  photo: _ImagePickerTile(
-                                    image: image,
-                                    colors: BeerCardColors.of(context, _type),
-                                    onTap: _pickImage,
-                                    imageScale: _imageScale,
-                                    imageOffsetX: _imageOffsetX,
-                                    imageOffsetY: _imageOffsetY,
-                                    onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
-                                      _imageScale = scale;
-                                      _imageOffsetX = offsetX;
-                                      _imageOffsetY = offsetY;
-                                    }),
-                                    onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
-                                    onPreview: image == null
-                                        ? null
-                                        : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                    _TypeStrip(selected: _type, onSelected: (type) => _update(() => _type = type)),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          // Short windows scroll instead of shrinking the card too far to use.
+                          child: SizedBox(
+                            height: math.max(constraints.maxHeight, 480),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                              child: Center(
+                                child: BeerLabelCard(
+                                  beer: _preview,
+                                  edits: BeerCardEdits(
+                                    saving: _saving,
+                                    onTitle: () => _openTextSlip(0),
+                                    onAbv: () => _openTextSlip(1),
+                                    onIbu: () => _openTextSlip(2),
+                                    onBrewery: () => _openTextSlip(3),
+                                    onStyle: () => _openTextSlip(4),
+                                    onNotes: _openNotesSlip,
+                                    onFlavors: _openFlavorPicker,
+                                    onScore: _setScore,
+                                    onPurchase: () => _openSlip('Purchase info', 1, _buildPurchaseSlip),
+                                    onDrinks: () => _openSlip('Drinks', 3, _buildDrinksSlip),
+                                    onSave: _save,
+                                    onSideChanged: (back) => _update(() => _onBack = back),
+                                    photo: _ImagePickerTile(
+                                      image: image,
+                                      colors: BeerCardColors.of(context, _type),
+                                      onTap: _pickImage,
+                                      imageScale: _imageScale,
+                                      imageOffsetX: _imageOffsetX,
+                                      imageOffsetY: _imageOffsetY,
+                                      onImageTransformChanged: (scale, offsetX, offsetY) => _update(() {
+                                        _imageScale = scale;
+                                        _imageOffsetX = offsetX;
+                                        _imageOffsetY = offsetY;
+                                      }),
+                                      onResetImageTransform: image == null ? null : () => _update(_resetImageTransform),
+                                      onPreview: image == null
+                                          ? null
+                                          : () => showImagePreview(context, image.path, title: _titleController.text.isEmpty ? 'Beer photo' : _titleController.text),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -734,29 +915,29 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
                         ),
                       ),
                     ),
-                  ),
-                  Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    // Shrinks to one line on narrow phones.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _onBack
-                          ? TextButton(
-                              onPressed: _openGuide,
-                              style: TextButton.styleFrom(foregroundColor: _paper),
-                              child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
-                            )
-                          : Text(
-                              image == null
-                                  ? '$tap anything on the card to fill it in'
-                                  : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
-                              maxLines: 1,
-                              style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
-                            ),
+                    Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      // Shrinks to one line on narrow phones.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _onBack
+                            ? TextButton(
+                                onPressed: _openGuide,
+                                style: TextButton.styleFrom(foregroundColor: _paper),
+                                child: Text('$tap the mugs to score. What do they mean?', maxLines: 1),
+                              )
+                            : Text(
+                                image == null
+                                    ? '$tap anything on the card to fill it in'
+                                    : 'Photo: ${touch ? 'drag / pinch to frame' : 'drag / scroll to frame'}',
+                                maxLines: 1,
+                                style: const TextStyle(fontFamily: _typewriter, fontSize: 14, color: _paper),
+                              ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -769,6 +950,7 @@ class _BeerEditorSheetState extends State<BeerEditorSheet> {
     final result = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       // A swipe down must not throw away the picks.
       enableDrag: false,
       backgroundColor: Colors.transparent,

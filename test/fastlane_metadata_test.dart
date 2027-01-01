@@ -36,13 +36,38 @@ void main() {
     expect(description.length, lessThanOrEqualTo(4000));
   });
 
-  test('changelog exists for the current versionCode', () {
-    final version = _pubspecVersion();
-    final file = File('$_metadataDir/changelogs/${version.code}.txt');
-    expect(file.existsSync(), isTrue, reason: 'Add ${file.path} when bumping the versionCode');
-    final bytes = file.readAsBytesSync().length;
-    expect(bytes, greaterThan(0));
-    expect(bytes, lessThanOrEqualTo(500));
+  test('changelog exists for the current versionCode of each processor type', () {
+    // F-Droid ships one APK per type: code * 10 + 1, 2 and 3 (build.gradle.kts).
+    final code = _pubspecVersion().code;
+    final texts = <String>{};
+    for (final abi in [1, 2, 3]) {
+      final file = File('$_metadataDir/changelogs/${code * 10 + abi}.txt');
+      expect(file.existsSync(), isTrue, reason: 'Add ${file.path} when bumping the versionCode');
+      final bytes = file.readAsBytesSync().length;
+      expect(bytes, greaterThan(0));
+      expect(bytes, lessThanOrEqualTo(500));
+      texts.add(file.readAsStringSync());
+    }
+    expect(texts, hasLength(1), reason: 'the same text for every type');
+  });
+
+  group('Android manifest', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+    test('keeps beers and photos out of Google backups', () {
+      expect(manifest, contains('android:allowBackup="false"'));
+    });
+
+    test('has no comment right before <application>', () {
+      // Gradle moves it by a line in some of the split APKs, and F-Droid's
+      // rebuild then no longer matches.
+      expect(manifest, isNot(matches(RegExp(r'-->\s*<application'))));
+    });
+  });
+
+  test('F-Droid can read the Flutter version from the workflow', () {
+    final workflow = File('.github/workflows/android-apk.yml').readAsStringSync();
+    expect(RegExp(r"flutter-version: '(\d+\.\d+\.\d+)'").allMatches(workflow), hasLength(1));
   });
 
   test('in-app version matches pubspec version', () {

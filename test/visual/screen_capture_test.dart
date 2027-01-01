@@ -16,6 +16,7 @@ import 'package:beer_tracker/services/app_settings.dart';
 import 'package:beer_tracker/services/beer_repository.dart';
 import 'package:beer_tracker/widgets/beer_editor_sheet.dart';
 import 'package:beer_tracker/widgets/beer_label_card.dart';
+import 'package:beer_tracker/widgets/feature_log_dialog.dart';
 import 'package:beer_tracker/widgets/grunge/grunge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -283,6 +284,37 @@ void main() {
       (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: _seed[0])),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  for (final initial in [null, _seed[0]]) {
+    final name = initial == null ? 'editor-throw-away' : 'editor-undo';
+    testWidgets(name, skip: skip != null, (tester) async {
+      await run(
+        tester,
+        name,
+        (r, s) => Scaffold(backgroundColor: Colors.black54, body: BeerEditorSheet(repository: r, settings: s, initial: initial)),
+        prepare: (tester) async {
+          await tester.tap(find.byKey(const ValueKey('type-stout')));
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.tap(find.text('Cancel'));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        },
+      );
+    });
+  }
+
+  testWidgets('whats-new', skip: skip != null, (tester) async {
+    await run(
+      tester,
+      'whats-new',
+      (r, s) => Builder(builder: (context) => Scaffold(body: TextButton(onPressed: () => showFeatureLogDialog(context, version: appVersion), child: const Text('open')))),
+      prepare: (tester) async {
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
   });
 
   testWidgets('editor-wide', skip: skip != null, (tester) async {

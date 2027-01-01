@@ -93,4 +93,13 @@ void main() {
       expect(parseNumberInput(text), isNull, reason: text);
     }
   });
+
+  test('a price that can mean two amounts is spotted', () {
+    for (final text in ['1,200', '1.200', '12,500', '999.999', ' 1,200 ']) {
+      expect(isUnclearPrice(text), isTrue, reason: text);
+    }
+    for (final text in ['', '1200', '1,20', '1.2', '0,500', '0.125', '1,2000', '1200.500', '12', '4.50']) {
+      expect(isUnclearPrice(text), isFalse, reason: text);
+    }
+  });
 }
